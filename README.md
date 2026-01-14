@@ -1,15 +1,16 @@
-# Questionify
+# Questionify.ai
 
-An AI-powered technical interview platform that uses rubric-based evaluation to provide fair, consistent feedback to candidates. Think of it as having a structured interviewer who never gets tired, maintains the same standards for everyone, and can actually explain *why* they gave the scores they did.
+An AI-powered question generation platform that uses agentic workflows to create high-quality educational content. Think of it as having a knowledgeable assistant who can research topics, understand your requirements, and generate comprehensive question banks with consistent quality.
 
 ## What's This About?
 
-Technical interviews are broken. Interviewers have bad days, candidates get nervous, and nobody really knows if the feedback was fair. Questionify tries to fix this by:
+Creating quality educational assessments is time-consuming. Educators spend countless hours writing questions, ensuring variety, and maintaining consistent difficulty levels. Questionify.ai solves this by:
 
-- Using multiple AI models (pick what works for you - GPT-4, Claude, Gemini, or run Llama locally if you're cost-conscious)
-- Applying actual rubrics instead of vibes-based scoring
-- Generating consistent, explainable evaluations
-- Giving candidates something useful to learn from
+- Using multiple AI models (GPT-4, Claude, Gemini, or local models via Ollama)
+- Implementing an agentic workflow for requirements gathering and clarification
+- Researching topics to avoid duplicate or low-quality questions
+- Generating questions with quality scoring and plagiarism checks
+- Supporting multiple export formats (JSON, CSV, PDF, Moodle, Canvas)
 
 ## Project Structure
 
@@ -17,26 +18,135 @@ This is a monorepo with three packages that work together:
 
 ```
 questionify/
-├── frontend/          # Next.js app - what candidates and interviewers see
-├── backend/           # Express API - handles interviews, evaluations, auth
+├── frontend/          # Next.js app - user interface for question generation
+├── backend/           # Express API - handles generation, auth, AI orchestration
 ├── shared/            # Types, validators, constants - shared between both
 ├── package.json       # Workspace config
 └── docker-compose.yml # MongoDB for local dev
 ```
 
-**Frontend** is built with Next.js 14, TailwindCSS, and shadcn/ui components. State management with Redux Toolkit because it works and the DevTools are nice.
+**Frontend** is built with Next.js 14, TailwindCSS, and shadcn/ui components. State management with Redux Toolkit.
 
-**Backend** follows a modular monolith pattern. Each feature (auth, evaluation) lives in its own module with clear boundaries. We're not doing microservices yet - that's premature optimization for where we are.
+**Backend** follows a modular monolith pattern with clear separation of concerns. Each feature lives in its own module with defined boundaries.
 
-**Shared** has TypeScript types and Zod schemas so we're not defining the same stuff in two places.
+**Shared** has TypeScript types and Zod schemas for consistent validation across packages.
+
+## Data Models Architecture
+
+The backend uses MongoDB with Mongoose for data persistence. Here's the core data model:
+
+### Entity Relationship
+
+```mermaid
+erDiagram
+    User ||--o{ Generation : creates
+    User ||--o{ Conversation : participates
+    Generation ||--o{ Question : produces
+    Generation ||--|| Conversation : has
+    Question ||--o| Question : "previous version"
+    
+    User {
+        ObjectId _id
+        string email
+        string passwordHash
+        object profile
+        object preferences
+        object subscription
+        object usage
+    }
+    
+    Generation {
+        ObjectId _id
+        ObjectId userId
+        string status
+        object input
+        object chat
+        object refinedRequirements
+        object research
+        array questions
+        string jobId
+        object progress
+    }
+    
+    Question {
+        ObjectId _id
+        ObjectId generationId
+        object content
+        object metadata
+        object quality
+        object userFeedback
+        number version
+    }
+    
+    Conversation {
+        ObjectId _id
+        ObjectId generationId
+        ObjectId userId
+        array messages
+        object context
+    }
+```
+
+### Core Models
+
+| Model | Purpose | Key Features |
+|-------|---------|--------------|
+| **User** | Authentication & profiles | Subscription tiers (free/pro/enterprise), usage tracking, preferences |
+| **Generation** | Question generation workflow | Status tracking, research audit trail, progress monitoring |
+| **Question** | Generated questions | Quality metrics, versioning, user feedback, Bloom's taxonomy |
+| **Conversation** | Clarification chat flow | Message history, stage tracking, pending clarifications |
+
+### Model Details
+
+#### User Model (`models/User.model.ts`)
+- **Authentication**: Email/password with bcrypt hashing
+- **Profile**: Name, organization, role
+- **Preferences**: Default difficulty, export format, questions per file
+- **Subscription**: Plan (free/pro/enterprise), status, expiration
+- **Usage Tracking**: Questions generated, monthly limits, reset dates
+
+#### Generation Model (`models/Generation.model.ts`)
+- **Status Workflow**: `requirements_gathering` → `researching` → `generating` → `completed`
+- **Input Tracking**: Source text, URLs, extracted topics, user requirements
+- **Research Audit**: Queries executed, sources found, existing questions detected
+- **Progress**: Real-time stage, percentage, sub-task tracking
+
+#### Question Model (`models/Question.model.ts`)
+- **Content**: Question text, type, options, correct answer, explanation, hints
+- **Metadata**: Topic, subtopics, difficulty, Bloom's level, estimated time, tags
+- **Quality Scores**: Uniqueness, relevance, clarity, plagiarism check, AI confidence
+- **Versioning**: Track edits with previous version references
+
+#### Conversation Model (`models/Conversation.model.ts`)
+- **Messages**: Role (user/assistant/system), content, metadata, attachments
+- **Context**: Current stage, pending clarifications, resolved issues
+- **Stages**: `topic_extraction` → `requirements_clarification` → `final_confirmation`
+
+### Database Indexes
+
+Optimized for common query patterns:
+
+```typescript
+// Generation: User history and status queries
+{ userId: 1, createdAt: -1 }
+{ status: 1, createdAt: -1 }
+{ jobId: 1 }
+
+// Question: Topic and difficulty filtering
+{ generationId: 1 }
+{ 'metadata.topic': 1, 'metadata.difficulty': 1 }
+
+// Conversation: Generation lookup
+{ generationId: 1 }
+```
 
 ## Getting Started
 
-### You'll Need
+### Prerequisites
 
-- Node.js 20+ (we use native fetch, so 18+ works but 20 is better)
-- Docker (for MongoDB, unless you have one running already)
-- An API key from OpenAI, Anthropic, or Google... OR just run Ollama locally
+- Node.js 20+ (we use native fetch)
+- Docker (for MongoDB, unless you have one running)
+- An API key from OpenAI, Anthropic, or Google... OR run Ollama locally
 
 ### Setup
 
@@ -48,150 +158,136 @@ cd questionify
 # Copy the env template
 cp .env.example .env
 
-# Open .env and configure your AI provider
-# Most people start with OpenAI:
+# Configure your AI provider in .env
 # AI_PROVIDER=openai
 # OPENAI_API_KEY=sk-...
 
-# Install everything
+# Install dependencies (from project root)
 npm install
-
-# You might need this for the backend to resolve paths correctly
-cd backend && npm install tsconfig-paths --save-dev && cd ..
 
 # Fire up MongoDB
 docker-compose up -d
 
-# Build the shared package (other packages depend on it)
+# Build the shared package
 npm run build:shared
 
-# Now you can run things
+# Run development servers
 npm run dev:frontend   # Opens at http://localhost:3000
 npm run dev:backend    # API at http://localhost:4000
 ```
 
-### If You Want to Use Local Models (No API Costs)
+### Local Models (No API Costs)
 
-Ollama lets you run open-source models on your machine. Surprisingly good for development and even some production use cases.
+Ollama lets you run open-source models locally:
 
 ```bash
-# macOS
-brew install ollama
+# Install
+brew install ollama  # macOS
+# or: curl -fsSL https://ollama.com/install.sh | sh  # Linux
 
-# Linux
-curl -fsSL https://ollama.com/install.sh | sh
-
-# Start the service
+# Start and pull models
 ollama serve
+ollama pull llama3.2
+ollama pull nomic-embed-text
 
-# Grab some models (do this once)
-ollama pull llama3.2        # Good general purpose
-ollama pull qwen2.5         # Also solid, slightly different style
-ollama pull nomic-embed-text # For embeddings
-
-# Update your .env
+# Update .env
 AI_PROVIDER=ollama
 OLLAMA_MODEL=llama3.2
 ```
 
-## Switching AI Providers
+## AI Provider Configuration
 
-One of the design goals was making it easy to swap providers. Your .env controls everything:
+Swap providers easily via environment variables:
 
 ```bash
-# OpenAI (most common)
+# OpenAI
 AI_PROVIDER=openai
 OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-4-turbo-preview
 
-# Anthropic Claude (better at following complex instructions, imo)
+# Anthropic Claude
 AI_PROVIDER=anthropic
 ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_MODEL=claude-3-5-sonnet-20241022
 
-# Google Gemini (good if you're already in GCP)
+# Google Gemini
 AI_PROVIDER=gemini
 GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-1.5-pro
 
-# Azure OpenAI (for enterprise/compliance needs)
+# Azure OpenAI
 AI_PROVIDER=azure-openai
 AZURE_OPENAI_API_KEY=...
 AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com
-AZURE_OPENAI_DEPLOYMENT=your-deployment-name
 
-# Ollama (free, runs locally)
+# Ollama (local)
 AI_PROVIDER=ollama
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=llama3.2
 ```
 
-You can even use different providers for different things. Want Anthropic for interviews but OpenAI for embeddings? That's possible - check the factory pattern in the codebase.
-
 ## Architecture Decisions
 
-A few things I chose deliberately:
+**Modular Monolith** - Code is organized for future splitting, but runs in one process for simplicity.
 
-**Modular Monolith over Microservices** - We're not at the scale where network boundaries between services make sense. Everything runs in one process, but the code is organized so we *could* split later if needed.
+**Factory Pattern for AI Providers** - Adding a new provider means implementing one interface.
 
-**Factory Pattern for Providers** - Adding a new AI provider means implementing one interface and adding a case to one factory. No shotgun surgery across the codebase.
+**Agentic Workflow** - Multi-step generation with clarification and research phases.
 
-**Zod for Validation** - TypeScript types are compile-time only. Zod gives us runtime validation that matches our types. One source of truth for what data should look like.
+**Quality Scoring** - Every generated question gets uniqueness, relevance, and clarity scores.
 
-**RTK Query on Frontend** - It handles caching, loading states, and cache invalidation. Writing that by hand is tedious and error-prone.
+**Version Control** - Questions can be edited while maintaining history.
 
 ## What's Working
 
-- [x] User auth (register, login, JWT tokens)
-- [x] Basic evaluation endpoints
+- [x] User authentication (register, login, JWT tokens)
+- [x] MongoDB models with Mongoose
 - [x] Multi-provider AI integration
-- [x] Frontend scaffolding (landing, auth, dashboard)
+- [x] Database connection management
+- [x] Frontend scaffolding
 
 ## What's Next
 
-- [ ] Actually conducting interviews (question flow, timing)
-- [ ] Recording and transcribing responses
-- [ ] Generating detailed evaluations against rubrics
-- [ ] Admin panel for creating rubrics
-- [ ] Analytics and reporting
+- [ ] Question generation workflow
+- [ ] Clarification conversation flow
+- [ ] Research agent for topic analysis
+- [ ] Quality scoring pipeline
+- [ ] Export to multiple formats
+- [ ] Admin dashboard
 
 ## Development
 
 ```bash
-# Run in dev mode
+# Development
 npm run dev:frontend
 npm run dev:backend
 
-# Linting and formatting
+# Quality checks
 npm run lint
 npm run format
-
-# Type checking
 npm run type-check
 
-# Build everything for production
+# Production
 npm run build
 ```
 
 ## Environment Variables
 
-All the env vars are documented in `.env.example`. The important ones:
+Key variables (see `.env.example` for full list):
 
-| Variable | What It Does |
-|----------|--------------|
-| `AI_PROVIDER` | Which AI backend to use (openai, anthropic, gemini, ollama, azure-openai, custom) |
+| Variable | Description |
+|----------|-------------|
+| `AI_PROVIDER` | AI backend: openai, anthropic, gemini, ollama, azure-openai |
 | `MONGODB_URI` | Database connection string |
-| `JWT_SECRET` | Make this long and random in production |
-| `CORS_ORIGIN` | Where your frontend runs |
+| `JWT_SECRET` | Authentication secret (32+ chars) |
+| `CORS_ORIGIN` | Frontend URL for CORS |
 
 ## Contributing
 
-Found a bug? Want to add something? PRs welcome. Just keep the code style consistent and add tests for anything non-trivial.
+PRs welcome. Keep code style consistent and add tests for non-trivial changes.
 
 ## License
 
-MIT - do what you want with it, just don't blame me if something breaks.
+MIT - Use freely, no liability.
 
 ---
 
-Built because I was tired of hearing "the interviewer just didn't like me" and having no data to back up or refute that claim.
+Built to help educators create better assessments in less time.
+
