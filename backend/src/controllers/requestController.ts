@@ -27,6 +27,8 @@ export const startMultiAgentGeneration = async (
 
     const result = await generationOrchestrator.startMultiAgentGeneration(generationId as string);
 
+    logger.info(`Multi-agent generation started: ${generationId}, requestId: ${result.requestId}`);
+
     res.status(202).json({
       success: true,
       message: 'Multi-agent generation started',
@@ -59,8 +61,11 @@ export const getRequestStatus = async (
     const status = await generationOrchestrator.getMultiAgentRequestStatus(requestId as string);
 
     if (!status) {
+      logger.warn(`Request not found: ${requestId}`);
       throw AppError.notFound('Request not found');
     }
+
+    logger.debug(`Request status fetched: ${requestId}, status: ${status.status}`);
 
     res.json({
       success: true,
@@ -133,6 +138,7 @@ export const editQuestion = async (
 
     const question = await Question.findOne({ questionId });
     if (!question) {
+      logger.warn(`Question not found for edit: ${questionId}`);
       throw AppError.notFound('Question not found');
     }
 
@@ -158,6 +164,8 @@ export const editQuestion = async (
     });
 
     await question.save();
+
+    logger.info(`Question edited: ${questionId} by user: ${userId}`);
 
     res.json({
       success: true,
@@ -188,12 +196,14 @@ export const regenerateQuestionV2 = async (
 
     const question = await Question.findOne({ questionId });
     if (!question) {
+      logger.warn(`Question not found for regeneration: ${questionId}`);
       throw AppError.notFound('Question not found');
     }
 
     // Get request tracking for context
     const tracking = await RequestTracking.findOne({ requestId: question.requestId });
     if (!tracking) {
+      logger.warn(`Request tracking not found for question: ${questionId}`);
       throw AppError.notFound('Request tracking not found');
     }
 
@@ -201,6 +211,8 @@ export const regenerateQuestionV2 = async (
     question.status = 'regenerating';
     question.currentVersion += 1;
     await question.save();
+
+    logger.info(`Question regeneration initiated: ${questionId}, version: ${question.currentVersion}`);
 
     // In a full implementation, this would publish to the feedback queue
     // For now, we'll use the V1 orchestrator's regeneration
@@ -239,8 +251,11 @@ export const bulkRegenerateQuestions = async (
     const questions = await Question.find({ questionId: { $in: questionIds } });
     
     if (questions.length === 0) {
+      logger.warn(`No questions found for bulk regeneration: ${questionIds.join(', ')}`);
       throw AppError.notFound('No questions found');
     }
+
+    logger.info(`Bulk regeneration started for ${questions.length} questions`);
 
     // Update status for all questions
     await Question.updateMany(

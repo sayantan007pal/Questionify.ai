@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
+import { apiLogger } from './logger';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
@@ -20,18 +21,31 @@ api.interceptors.request.use(
         config.headers.Authorization = `Bearer ${token}`;
       }
     }
+    apiLogger.debug(`${config.method?.toUpperCase()} ${config.url}`);
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    apiLogger.error('Request error:', error);
+    return Promise.reject(error);
+  }
 );
 
 // Response interceptor - handle errors
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    apiLogger.debug(`Response ${response.status} from ${response.config.url}`);
+    return response;
+  },
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const url = error.config?.url;
+    
+    apiLogger.error(`API Error: ${status} from ${url}`, error.message);
+    
+    if (status === 401) {
       // Token expired or invalid
       if (typeof window !== 'undefined') {
+        apiLogger.warn('Token expired, redirecting to login');
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         window.location.href = '/login';

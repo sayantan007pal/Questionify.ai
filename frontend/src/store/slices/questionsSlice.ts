@@ -1,6 +1,9 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { questionsAPI } from '@/lib/api';
 import { Question, QuestionsState } from '@/types';
+import { storeLogger } from '@/lib/logger';
+
+const questionsLogger = storeLogger.child('Questions');
 
 const initialState: QuestionsState = {
   questions: [],
@@ -14,10 +17,14 @@ export const fetchQuestions = createAsyncThunk(
   'questions/fetchAll',
   async (generationId: string, { rejectWithValue }) => {
     try {
+      questionsLogger.debug(`Fetching questions for generation: ${generationId}`);
       const response = await questionsAPI.getByGeneration(generationId);
-      return response.data.data.questions as Question[];
+      const questions = response.data.data.questions as Question[];
+      questionsLogger.info(`Fetched ${questions.length} questions for generation: ${generationId}`);
+      return questions;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      questionsLogger.error(`Failed to fetch questions for ${generationId}:`, err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to fetch questions');
     }
   }
@@ -27,10 +34,12 @@ export const updateQuestion = createAsyncThunk(
   'questions/update',
   async ({ id, data }: { id: string; data: Partial<Question> }, { rejectWithValue }) => {
     try {
+      questionsLogger.info(`Updating question: ${id}`);
       const response = await questionsAPI.update(id, data);
       return response.data.data.question as Question;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      questionsLogger.error(`Failed to update question ${id}:`, err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to update question');
     }
   }
@@ -40,10 +49,13 @@ export const regenerateQuestion = createAsyncThunk(
   'questions/regenerate',
   async ({ id, feedback }: { id: string; feedback?: string }, { rejectWithValue }) => {
     try {
+      questionsLogger.info(`Regenerating question: ${id}`);
       const response = await questionsAPI.regenerate(id, feedback);
+      questionsLogger.info(`Question regenerated successfully: ${id}`);
       return response.data.data.question as Question;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      questionsLogger.error(`Failed to regenerate question ${id}:`, err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to regenerate question');
     }
   }
@@ -53,10 +65,12 @@ export const deleteQuestion = createAsyncThunk(
   'questions/delete',
   async (id: string, { rejectWithValue }) => {
     try {
+      questionsLogger.info(`Deleting question: ${id}`);
       await questionsAPI.delete(id);
       return id;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      questionsLogger.error(`Failed to delete question ${id}:`, err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to delete question');
     }
   }

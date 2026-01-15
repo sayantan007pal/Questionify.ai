@@ -19,6 +19,7 @@ export const getQuestionsByGeneration = asyncHandler(async (req: Request, res: R
   });
 
   if (!generation) {
+    logger.warn(`Generation not found: ${generationId} for user: ${req.userId}`);
     throw AppError.notFound('Generation not found');
   }
 
@@ -47,12 +48,14 @@ export const getQuestion = asyncHandler(async (req: Request, res: Response) => {
   });
 
   if (!question) {
+    logger.warn(`Question not found: ${id}`);
     throw AppError.notFound('Question not found');
   }
 
   // Verify ownership
   const generation = question.generationId as unknown as { userId: string };
   if (generation.userId.toString() !== req.userId) {
+    logger.warn(`Access denied for question: ${id}, user: ${req.userId}`);
     throw AppError.forbidden('Access denied');
   }
 
@@ -76,6 +79,7 @@ export const updateQuestion = asyncHandler(async (req: Request, res: Response) =
   });
 
   if (!question) {
+    logger.warn(`Question not found for update: ${id}`);
     throw AppError.notFound('Question not found');
   }
 
@@ -115,6 +119,7 @@ export const regenerateQuestion = asyncHandler(async (req: Request, res: Respons
 
   const question = await Question.findById(id);
   if (!question) {
+    logger.warn(`Question not found for regeneration: ${id}`);
     throw AppError.notFound('Question not found');
   }
 
@@ -124,6 +129,7 @@ export const regenerateQuestion = asyncHandler(async (req: Request, res: Respons
   });
 
   if (!generation) {
+    logger.warn(`Access denied for question regeneration: ${id}, user: ${req.userId}`);
     throw AppError.forbidden('Access denied');
   }
 

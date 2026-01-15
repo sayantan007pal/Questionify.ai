@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { generationsAPI, conversationsAPI } from '@/lib/api';
 import { Generation, GenerationState, Requirements, Conversation, ClarificationStatus } from '@/types';
+import { generationLogger } from '@/lib/logger';
 
 interface ExtendedGenerationState extends GenerationState {
   conversation: Conversation | null;
@@ -23,10 +24,14 @@ export const createGeneration = createAsyncThunk(
   'generation/create',
   async (data: { sourceContent: string; requirements: Partial<Requirements> }, { rejectWithValue }) => {
     try {
+      generationLogger.info('Creating new generation');
       const response = await generationsAPI.create(data);
-      return response.data.data.generation as Generation;
+      const generation = response.data.data.generation as Generation;
+      generationLogger.info(`Generation created successfully`);
+      return generation;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      generationLogger.error('Failed to create generation:', err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to create generation');
     }
   }
@@ -75,10 +80,13 @@ export const startGeneration = createAsyncThunk(
   'generation/start',
   async (id: string, { rejectWithValue }) => {
     try {
+      generationLogger.info(`Starting generation: ${id}`);
       const response = await generationsAPI.start(id);
+      generationLogger.info(`Generation started successfully: ${id}`);
       return response.data;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      generationLogger.error(`Failed to start generation ${id}:`, err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to start generation');
     }
   }
@@ -118,6 +126,7 @@ export const startClarification = createAsyncThunk(
   'generation/startClarification',
   async (generationId: string, { rejectWithValue }) => {
     try {
+      generationLogger.info(`Starting clarification for generation: ${generationId}`);
       const response = await conversationsAPI.start(generationId);
       return response.data.data as {
         conversation: Conversation;
@@ -126,6 +135,7 @@ export const startClarification = createAsyncThunk(
       };
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      generationLogger.error(`Failed to start clarification for ${generationId}:`, err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to start clarification');
     }
   }
@@ -135,14 +145,18 @@ export const sendMessage = createAsyncThunk(
   'generation/sendMessage',
   async ({ generationId, message }: { generationId: string; message: string }, { rejectWithValue }) => {
     try {
+      generationLogger.debug(`Sending message for generation: ${generationId}`);
       const response = await conversationsAPI.sendMessage(generationId, message);
-      return response.data.data as {
+      const result = response.data.data as {
         conversation: Conversation;
         clarificationStatus: ClarificationStatus;
         readyToGenerate: boolean;
       };
+      generationLogger.info(`Clarification round ${result.clarificationStatus.roundsCompleted} completed for ${generationId}`);
+      return result;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      generationLogger.error(`Failed to send message for ${generationId}:`, err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to send message');
     }
   }

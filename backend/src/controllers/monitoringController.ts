@@ -66,6 +66,8 @@ export const getFullHealth = async (req: Request, res: Response): Promise<void> 
     health.status = 'degraded';
   }
 
+  logger.debug(`Health check completed: ${health.status}`);
+
   const statusCode = health.status === 'healthy' ? 200 : health.status === 'degraded' ? 200 : 503;
   res.status(statusCode).json(health);
 };
@@ -84,6 +86,7 @@ async function checkDatabaseHealth(): Promise<ComponentHealth> {
       latency,
     };
   } catch (error) {
+    logger.warn('Database health check failed:', error);
     return {
       status: 'down',
       message: error instanceof Error ? error.message : 'Database connection failed',
@@ -163,6 +166,7 @@ export const getMetrics = async (req: Request, res: Response): Promise<void> => 
       data: metrics,
     });
   } catch (error) {
+    logger.error('Failed to get metrics:', error);
     res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Failed to get metrics',

@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { authAPI } from '@/lib/api';
 import { AuthState, User, LoginCredentials, RegisterCredentials } from '@/types';
+import { authLogger } from '@/lib/logger';
 
 const initialState: AuthState = {
   user: null,
@@ -15,6 +16,7 @@ export const login = createAsyncThunk(
   'auth/login',
   async (credentials: LoginCredentials, { rejectWithValue }) => {
     try {
+      authLogger.info(`Login attempt for: ${credentials.email}`);
       const response = await authAPI.login(credentials);
       const { user, token } = response.data.data;
       
@@ -22,9 +24,11 @@ export const login = createAsyncThunk(
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
       
+      authLogger.info(`Login successful for: ${credentials.email}`);
       return { user, token };
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      authLogger.warn(`Login failed for: ${credentials.email}`);
       return rejectWithValue(err.response?.data?.message || 'Login failed');
     }
   }
@@ -34,15 +38,18 @@ export const register = createAsyncThunk(
   'auth/register',
   async (credentials: RegisterCredentials, { rejectWithValue }) => {
     try {
+      authLogger.info(`Registration attempt for: ${credentials.email}`);
       const response = await authAPI.register(credentials);
       const { user, token } = response.data.data;
       
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
       
+      authLogger.info(`Registration successful for: ${credentials.email}`);
       return { user, token };
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
+      authLogger.warn(`Registration failed for: ${credentials.email}`);
       return rejectWithValue(err.response?.data?.message || 'Registration failed');
     }
   }
@@ -51,6 +58,7 @@ export const register = createAsyncThunk(
 export const logout = createAsyncThunk(
   'auth/logout',
   async () => {
+    authLogger.info('User logging out');
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     return null;
@@ -64,14 +72,18 @@ export const checkAuth = createAsyncThunk(
     const userStr = localStorage.getItem('user');
     
     if (!token || !userStr) {
+      authLogger.debug('No stored token found');
       return rejectWithValue('No token found');
     }
     
     try {
       // Verify token is still valid
+      authLogger.debug('Verifying stored token');
       const response = await authAPI.getMe();
+      authLogger.info('Token verified successfully');
       return { user: response.data.data.user, token };
     } catch (error) {
+      authLogger.warn('Token verification failed, clearing stored auth');
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       return rejectWithValue('Token expired');

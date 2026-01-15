@@ -58,6 +58,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
   // Check password
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
+    logger.warn(`Failed login attempt for email: ${email}`);
     throw AppError.unauthorized('Invalid email or password');
   }
 
@@ -127,6 +128,8 @@ export const updatePassword = asyncHandler(async (req: Request, res: Response) =
   // Update password
   user.passwordHash = newPassword; // Will be hashed by pre-save hook
   await user.save();
+
+  logger.info(`Password updated for user: ${user.email}`);
 
   // Generate new token
   const token = generateToken(user);

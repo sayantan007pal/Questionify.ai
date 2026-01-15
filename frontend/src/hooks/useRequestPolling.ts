@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { requestsAPI } from '@/lib/api';
 import { RequestTracking, V2Question } from '@/types';
+import { generationLogger } from '@/lib/logger';
 
 /**
  * Hook configuration options
@@ -89,8 +90,12 @@ export function useRequestPolling(
       setError(null);
       setIsLoading(false);
 
+      generationLogger.debug(`Request ${requestId} status: ${statusData.status}`);
+
       // Check if complete
       if (statusData.status === 'complete' || statusData.status === 'failed' || statusData.status === 'partial') {
+        generationLogger.info(`Request ${requestId} finished with status: ${statusData.status}`);
+        
         if (stopOnComplete) {
           setIsPolling(false);
           if (intervalRef.current) {
@@ -107,6 +112,7 @@ export function useRequestPolling(
       }
     } catch (err) {
       const error = err instanceof Error ? err : new Error('Failed to fetch status');
+      generationLogger.error(`Failed to fetch status for ${requestId}:`, error.message);
       setError(error);
       setIsLoading(false);
       onErrorRef.current?.(error);
@@ -119,6 +125,7 @@ export function useRequestPolling(
   const startPolling = useCallback(() => {
     if (!requestId || intervalRef.current) return;
 
+    generationLogger.info(`Starting polling for request: ${requestId}`);
     setIsPolling(true);
     fetchStatus(); // Fetch immediately
 
@@ -129,12 +136,13 @@ export function useRequestPolling(
    * Stop polling
    */
   const stopPolling = useCallback(() => {
+    generationLogger.info(`Stopping polling for request: ${requestId || 'unknown'}`);
     setIsPolling(false);
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
-  }, []);
+  }, [requestId]);
 
   /**
    * Manual refetch
