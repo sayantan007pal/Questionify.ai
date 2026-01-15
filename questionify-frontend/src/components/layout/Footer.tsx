@@ -1,10 +1,13 @@
+'use client';
+
 /**
  * Footer Component
- * Reusable footer with links and social icons
+ * Premium footer with animations and hover effects
  */
 
 import * as React from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Container } from './Container';
 import { Separator } from '@/components/ui/separator';
@@ -27,9 +30,7 @@ interface FooterSection {
 }
 
 interface FooterProps extends React.HTMLAttributes<HTMLElement> {
-  /** Footer sections with links */
   sections?: FooterSection[];
-  /** Show social links */
   showSocial?: boolean;
 }
 
@@ -80,41 +81,57 @@ export function Footer({
 
   return (
     <footer
-      className={cn('relative border-t border-slate-800 bg-slate-950', className)}
+      className={cn(
+        'relative border-t',
+        'border-slate-200 dark:border-slate-800',
+        'bg-slate-50 dark:bg-slate-950',
+        className
+      )}
       {...props}
     >
-      <Container className="py-12 lg:py-16">
+      <Container size="wide" className="py-12 lg:py-16">
         <div className="grid gap-8 lg:grid-cols-5">
           {/* Brand Column */}
           <div className="lg:col-span-2">
             <Link href="/" className="flex items-center gap-2 group">
-              <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-violet to-cyan">
+              <motion.div 
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 via-violet-600 to-cyan-600 shadow-lg shadow-blue-500/25 group-hover:shadow-blue-500/40 transition-shadow"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
                 <Sparkles className="h-5 w-5 text-white" />
-              </div>
-              <span className="text-xl font-bold tracking-tight text-white">
+              </motion.div>
+              <span className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Questionify
-                <span className="text-primary">.ai</span>
+                <span className="bg-gradient-to-r from-blue-600 to-violet-600 bg-clip-text text-transparent">.ai</span>
               </span>
             </Link>
-            <p className="mt-4 max-w-xs text-sm text-slate-400">
+            <p className="mt-4 max-w-xs text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
               Generate unique, research-backed assessment questions that test deep understanding 
               without plagiarism concerns — tailored to your exact needs through AI-guided conversation.
             </p>
             
             {/* Social Links */}
             {showSocial && (
-              <div className="mt-6 flex items-center gap-3">
+              <div className="mt-6 flex items-center gap-2">
                 {socialLinks.map((social) => (
-                  <a
+                  <motion.a
                     key={social.label}
                     href={social.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+                    className={cn(
+                      'flex h-10 w-10 items-center justify-center rounded-lg transition-colors',
+                      'text-slate-500 dark:text-slate-400',
+                      'hover:bg-slate-200 dark:hover:bg-slate-800',
+                      'hover:text-slate-900 dark:hover:text-white'
+                    )}
                     aria-label={social.label}
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
                   >
                     <social.icon className="h-5 w-5" />
-                  </a>
+                  </motion.a>
                 ))}
               </div>
             )}
@@ -123,13 +140,19 @@ export function Footer({
           {/* Link Sections */}
           {sections.map((section) => (
             <div key={section.title}>
-              <h3 className="mb-4 text-sm font-semibold text-white">{section.title}</h3>
+              <h3 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">
+                {section.title}
+              </h3>
               <ul className="space-y-3">
                 {section.links.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-sm text-slate-400 transition-colors hover:text-white"
+                      className={cn(
+                        'text-sm transition-colors',
+                        'text-slate-600 dark:text-slate-400',
+                        'hover:text-slate-900 dark:hover:text-white'
+                      )}
                     >
                       {link.label}
                     </Link>
@@ -140,19 +163,28 @@ export function Footer({
           ))}
         </div>
 
-        <Separator className="my-8 bg-slate-800" />
+        <Separator className="my-8 bg-slate-200 dark:bg-slate-800" />
 
         {/* Bottom Bar */}
-        <div className="flex flex-col items-center justify-between gap-4 text-sm text-slate-500 sm:flex-row">
+        <div className="flex flex-col items-center justify-between gap-4 text-sm text-slate-500 dark:text-slate-500 sm:flex-row">
           <p>© {currentYear} Questionify. All rights reserved.</p>
           <div className="flex items-center gap-4">
-            <Link href="/privacy" className="hover:text-white transition-colors">
+            <Link 
+              href="/privacy" 
+              className="hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
               Privacy Policy
             </Link>
-            <Link href="/terms" className="hover:text-white transition-colors">
+            <Link 
+              href="/terms" 
+              className="hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
               Terms of Service
             </Link>
-            <Link href="/cookies" className="hover:text-white transition-colors">
+            <Link 
+              href="/cookies" 
+              className="hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
               Cookie Policy
             </Link>
           </div>

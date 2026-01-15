@@ -12,8 +12,8 @@ interface ContainerProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const containerSizes = {
-  default: 'max-w-6xl',
   tight: 'max-w-4xl',
+  default: 'max-w-6xl',
   wide: 'max-w-7xl',
   full: 'max-w-full',
 };

@@ -1,20 +1,60 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import '@/styles/globals.css';
 import { Providers } from '@/components/providers';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const inter = Inter({ 
+  subsets: ['latin'], 
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
+  ],
+};
 
 export const metadata: Metadata = {
   title: {
-    default: 'Questionify - AI-Powered Interview Platform',
-    template: '%s | Questionify',
+    default: 'Questionify.ai - Research-Backed Question Generation',
+    template: '%s | Questionify.ai',
   },
   description:
-    'Questionify is an AI-powered interview platform with Rubric-Based AI Evaluation for better hiring decisions.',
-  keywords: ['interview', 'ai', 'evaluation', 'hiring', 'rubric'],
+    'Generate unique, research-backed assessment questions that test deep understanding without plagiarism concerns — tailored to your exact needs through AI-guided conversation.',
+  keywords: [
+    'AI question generation',
+    'assessment questions',
+    'plagiarism-free',
+    'research-backed',
+    'education technology',
+    'exam creation',
+    'quiz generator',
+    'learning assessment',
+  ],
   authors: [{ name: 'Questionify Team' }],
-  viewport: 'width=device-width, initial-scale=1',
+  creator: 'Questionify.ai',
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: 'https://questionify.ai',
+    title: 'Questionify.ai - Research-Backed Question Generation',
+    description: 'Generate unique, research-backed assessment questions that test deep understanding without plagiarism concerns.',
+    siteName: 'Questionify.ai',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Questionify.ai - Research-Backed Question Generation',
+    description: 'Generate unique, research-backed assessment questions that test deep understanding without plagiarism concerns.',
+    creator: '@questionify',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

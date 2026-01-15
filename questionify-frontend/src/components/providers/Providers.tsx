@@ -1,16 +1,29 @@
 'use client';
 
 /**
- * Redux Provider Wrapper
+ * Providers Wrapper
+ * Combines Redux, Theme, and other providers
  */
 
 import { Provider } from 'react-redux';
+import { ThemeProvider } from 'next-themes';
 import { store } from '@/store';
 
-interface ProviderProps {
+interface ProvidersProps {
   children: React.ReactNode;
 }
 
-export function Providers({ children }: ProviderProps) {
-  return <Provider store={store}>{children}</Provider>;
+export function Providers({ children }: ProvidersProps) {
+  return (
+    <Provider store={store}>
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="dark"
+        enableSystem
+        disableTransitionOnChange={false}
+      >
+        {children}
+      </ThemeProvider>
+    </Provider>
+  );
 }

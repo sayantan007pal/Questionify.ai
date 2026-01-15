@@ -1,6 +1,7 @@
 /**
  * Landing Page
- * Main entry point for the Questionify.ai marketing website
+ * Premium landing page for Questionify.ai
+ * Apple-grade design with cinematic animations
  */
 
 import { Navbar, Footer } from '@/components/layout';
@@ -16,7 +17,7 @@ import {
 
 export default function HomePage() {
   return (
-    <div className="dark bg-slate-950 min-h-screen">
+    <div className="min-h-screen bg-white dark:bg-slate-950">
       {/* Navigation */}
       <Navbar variant="transparent" />
 
@@ -24,7 +25,7 @@ export default function HomePage() {
         {/* Hero Section */}
         <Hero />
 
-        {/* Key Benefits Stats Section */}
+        {/* Trust Indicators / Key Benefits */}
         <Stats />
 
         {/* Features Section */}
@@ -33,13 +34,13 @@ export default function HomePage() {
         {/* How It Works Section */}
         <HowItWorks />
 
-        {/* Value Proposition / Blue Ocean Section */}
+        {/* Blue Ocean Strategy / Value Proposition */}
         <ValueProposition />
 
         {/* Use Cases Section */}
         <UseCases />
 
-        {/* CTA Section */}
+        {/* Final CTA Section */}
         <CTA />
       </main>
 
