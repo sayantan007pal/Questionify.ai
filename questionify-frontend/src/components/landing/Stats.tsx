@@ -1,49 +1,50 @@
 /**
  * Stats Component
- * Metrics and statistics display section
+ * Key benefits and value propositions display section
  */
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { Container } from '@/components/layout/Container';
+import { Shield, Search, MessageSquare, FileCheck } from 'lucide-react';
 
-interface Stat {
-  value: string;
-  label: string;
-  description?: string;
+interface Benefit {
+  icon: React.ElementType;
+  title: string;
+  description: string;
 }
 
 interface StatsProps extends React.HTMLAttributes<HTMLElement> {
-  /** Stats to display */
-  stats?: Stat[];
+  /** Benefits to display */
+  benefits?: Benefit[];
 }
 
-const defaultStats: Stat[] = [
+const defaultBenefits: Benefit[] = [
   {
-    value: '10,000+',
-    label: 'Interviews Evaluated',
-    description: 'And counting',
+    icon: Shield,
+    title: 'Zero Plagiarism',
+    description: 'Original questions synthesized from research',
   },
   {
-    value: '80%',
-    label: 'Time Saved',
-    description: 'On average',
+    icon: Search,
+    title: 'Research-Backed',
+    description: 'Grounded in verified, current information',
   },
   {
-    value: '95%',
-    label: 'Accuracy Rate',
-    description: 'AI scoring precision',
+    icon: MessageSquare,
+    title: 'Conversational',
+    description: 'Natural language requirement gathering',
   },
   {
-    value: '500+',
-    label: 'Companies',
-    description: 'Trust Questionify',
+    icon: FileCheck,
+    title: 'Production-Ready',
+    description: 'Export-ready formats for immediate use',
   },
 ];
 
 export function Stats({
   className,
-  stats = defaultStats,
+  benefits = defaultBenefits,
   ...props
 }: StatsProps) {
   return (
@@ -59,25 +60,26 @@ export function Stats({
       
       <Container className="relative py-16 lg:py-20">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          {stats.map((stat, index) => (
-            <div
-              key={stat.label}
-              className={cn(
-                'text-center',
-                index !== stats.length - 1 && 'lg:border-r lg:border-slate-800'
-              )}
-            >
-              <div className="mb-2 bg-gradient-to-r from-primary via-violet to-cyan bg-clip-text text-4xl font-bold tracking-tight text-transparent lg:text-5xl">
-                {stat.value}
-              </div>
-              <div className="text-lg font-semibold text-white">{stat.label}</div>
-              {stat.description && (
-                <div className="mt-1 text-sm text-slate-400">
-                  {stat.description}
+          {benefits.map((benefit, index) => {
+            const Icon = benefit.icon;
+            return (
+              <div
+                key={benefit.title}
+                className={cn(
+                  'text-center',
+                  index !== benefits.length - 1 && 'lg:border-r lg:border-slate-800'
+                )}
+              >
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 via-violet/20 to-cyan/20">
+                  <Icon className="h-7 w-7 text-primary" />
                 </div>
-              )}
-            </div>
-          ))}
+                <div className="text-lg font-semibold text-white">{benefit.title}</div>
+                <div className="mt-1 text-sm text-slate-400">
+                  {benefit.description}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </Container>
     </section>

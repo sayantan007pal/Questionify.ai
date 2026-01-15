@@ -2,7 +2,7 @@
 
 /**
  * Hero Component
- * Main hero section with animated elements and gradient background
+ * Main hero section for Questionify.ai - AI-powered question generation platform
  */
 
 import * as React from 'react';
@@ -13,11 +13,13 @@ import { Badge } from '@/components/ui/badge';
 import { Container } from '@/components/layout/Container';
 import {
   ArrowRight,
-  Play,
+  BookOpen,
   Sparkles,
-  Zap,
+  Search,
   Shield,
-  BarChart3,
+  MessageSquare,
+  Brain,
+  FileQuestion,
 } from 'lucide-react';
 
 interface HeroProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
@@ -64,11 +66,11 @@ function FloatingIcon({
 
 export function Hero({
   className,
-  badge = "🚀 Now with GPT-4 & Claude Integration",
+  badge = "✨ Agentic AI Question Generation",
   heroTitle,
-  description = "Transform your hiring process with AI-powered, rubric-based interview evaluation. Get objective, consistent, and insightful candidate assessments in minutes, not hours.",
-  primaryCTA = { text: "Start Free Trial", href: "/register" },
-  secondaryCTA = { text: "Watch Demo", href: "#demo" },
+  description = "Generate unique, research-backed assessment questions that test deep understanding without plagiarism concerns — tailored to your exact needs through AI-guided conversation.",
+  primaryCTA = { text: "Get Started", href: "/register" },
+  secondaryCTA = { text: "Learn More", href: "#how-it-works" },
   ...props
 }: HeroProps) {
   return (
@@ -101,9 +103,9 @@ export function Hero({
           <h1 className="mb-6 animate-fade-in-up text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl">
             {heroTitle || (
               <>
-                AI-Powered
+                Research-Backed
                 <span className="block bg-gradient-to-r from-blue-400 via-violet-400 to-cyan-400 bg-clip-text text-transparent">
-                  Interview Platform
+                  Question Generation
                 </span>
               </>
             )}
@@ -128,30 +130,36 @@ export function Hero({
                 variant="outline"
                 className="h-12 border-white/20 px-8 text-base text-white hover:bg-white/10 hover:text-white"
               >
-                <Play className="mr-2 h-4 w-4" />
+                <BookOpen className="mr-2 h-4 w-4" />
                 {secondaryCTA.text}
               </Button>
             </Link>
           </div>
 
-          {/* Trust Indicators */}
+          {/* Value Highlights */}
           <div className="mt-16 animate-fade-in-up animation-delay-500">
-            <p className="mb-4 text-sm text-slate-500">Trusted by leading companies worldwide</p>
-            <div className="flex flex-wrap items-center justify-center gap-8 opacity-50 grayscale">
-              {['Google', 'Microsoft', 'Amazon', 'Meta', 'Netflix'].map((company) => (
-                <div key={company} className="text-lg font-semibold text-slate-400">
-                  {company}
-                </div>
-              ))}
+            <div className="flex flex-wrap items-center justify-center gap-6 lg:gap-10">
+              <div className="flex items-center gap-2 text-slate-400">
+                <Shield className="h-5 w-5 text-primary" />
+                <span className="text-sm font-medium">Plagiarism-Free</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-400">
+                <Search className="h-5 w-5 text-violet" />
+                <span className="text-sm font-medium">Research-Driven</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-400">
+                <MessageSquare className="h-5 w-5 text-cyan" />
+                <span className="text-sm font-medium">Conversational AI</span>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Floating Icons - Decorative */}
-        <FloatingIcon icon={Sparkles} className="left-[10%] top-[30%] hidden lg:flex" delay="0s" />
-        <FloatingIcon icon={Zap} className="right-[10%] top-[25%] hidden lg:flex" delay="0.5s" />
-        <FloatingIcon icon={Shield} className="left-[15%] bottom-[25%] hidden lg:flex" delay="1s" />
-        <FloatingIcon icon={BarChart3} className="right-[15%] bottom-[30%] hidden lg:flex" delay="1.5s" />
+        <FloatingIcon icon={Brain} className="left-[10%] top-[30%] hidden lg:flex" delay="0s" />
+        <FloatingIcon icon={FileQuestion} className="right-[10%] top-[25%] hidden lg:flex" delay="0.5s" />
+        <FloatingIcon icon={Sparkles} className="left-[15%] bottom-[25%] hidden lg:flex" delay="1s" />
+        <FloatingIcon icon={Search} className="right-[15%] bottom-[30%] hidden lg:flex" delay="1.5s" />
       </Container>
 
       {/* Bottom Gradient Fade */}

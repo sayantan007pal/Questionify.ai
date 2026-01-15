@@ -9,8 +9,8 @@ import {
   Features,
   Stats,
   HowItWorks,
-  Testimonials,
-  Pricing,
+  ValueProposition,
+  UseCases,
   CTA,
 } from '@/components/landing';
 
@@ -24,7 +24,7 @@ export default function HomePage() {
         {/* Hero Section */}
         <Hero />
 
-        {/* Stats Section */}
+        {/* Key Benefits Stats Section */}
         <Stats />
 
         {/* Features Section */}
@@ -33,11 +33,11 @@ export default function HomePage() {
         {/* How It Works Section */}
         <HowItWorks />
 
-        {/* Testimonials Section */}
-        <Testimonials />
+        {/* Value Proposition / Blue Ocean Section */}
+        <ValueProposition />
 
-        {/* Pricing Section */}
-        <Pricing />
+        {/* Use Cases Section */}
+        <UseCases />
 
         {/* CTA Section */}
         <CTA />

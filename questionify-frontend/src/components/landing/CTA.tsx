@@ -1,6 +1,6 @@
 /**
  * CTA Component
- * Call-to-action section
+ * Call-to-action section for Questionify
  */
 
 import * as React from 'react';
@@ -29,10 +29,10 @@ interface CTAProps extends React.HTMLAttributes<HTMLElement> {
 
 export function CTA({
   className,
-  title = "Ready to transform your hiring?",
-  description = "Join thousands of companies using Questionify to make better, faster, and fairer hiring decisions.",
-  primaryCTA = { text: "Start Free Trial", href: "/register" },
-  secondaryCTA = { text: "Schedule a Demo", href: "/demo" },
+  title = "Ready to create original assessments?",
+  description = "Start generating research-backed, plagiarism-free questions tailored to your exact specifications.",
+  primaryCTA = { text: "Get Started", href: "/register" },
+  secondaryCTA = { text: "Learn More", href: "#features" },
   ...props
 }: CTAProps) {
   return (
@@ -94,7 +94,7 @@ export function CTA({
 
         {/* Trust text */}
         <p className="mt-8 text-sm text-white/60">
-          No credit card required • 14-day free trial • Cancel anytime
+          Research-backed • Plagiarism-free • AI-powered
         </p>
       </Container>
     </section>

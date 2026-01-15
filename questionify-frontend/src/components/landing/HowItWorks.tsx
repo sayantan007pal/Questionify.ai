@@ -1,6 +1,6 @@
 /**
  * HowItWorks Component
- * Step-by-step process visualization
+ * Step-by-step process visualization for Questionify
  */
 
 import * as React from 'react';
@@ -9,10 +9,10 @@ import { Container } from '@/components/layout/Container';
 import { Section } from '@/components/layout/Section';
 import { Badge } from '@/components/ui/badge';
 import {
-  FileText,
   MessageSquare,
-  BarChart3,
-  CheckCircle,
+  Search,
+  Brain,
+  FileDown,
 } from 'lucide-react';
 
 interface Step {
@@ -36,35 +36,35 @@ interface HowItWorksProps extends React.HTMLAttributes<HTMLElement> {
 const defaultSteps: Step[] = [
   {
     number: '01',
-    icon: FileText,
-    title: 'Create Your Rubric',
-    description: 'Define evaluation criteria, scoring guidelines, and competencies you want to assess for the role.',
+    icon: MessageSquare,
+    title: 'Describe Your Needs',
+    description: 'Tell our AI what you need through natural conversation — topic, difficulty level, question types, and learning objectives.',
   },
   {
     number: '02',
-    icon: MessageSquare,
-    title: 'Conduct Interviews',
-    description: 'Use our AI-powered platform to conduct live or async interviews with seamless recording.',
+    icon: Search,
+    title: 'AI Research Phase',
+    description: 'Our agentic AI conducts comprehensive web research to gather current, verified information on your specified topics.',
   },
   {
     number: '03',
-    icon: BarChart3,
-    title: 'AI Evaluation',
-    description: 'Our AI analyzes responses against your rubric, providing detailed scores and insights.',
+    icon: Brain,
+    title: 'Question Synthesis',
+    description: 'Advanced AI synthesizes unique questions from research data, ensuring plagiarism-free content with deep concept coverage.',
   },
   {
     number: '04',
-    icon: CheckCircle,
-    title: 'Make Decisions',
-    description: 'Review comprehensive reports, compare candidates, and make confident hiring decisions.',
+    icon: FileDown,
+    title: 'Export & Deploy',
+    description: 'Review, refine, and export your questions in production-ready formats — PDF, Word, or LMS-compatible files.',
   },
 ];
 
 export function HowItWorks({
   className,
   badge = "How It Works",
-  title = "Simple yet powerful workflow",
-  description = "Get started in minutes with our intuitive four-step process designed for modern hiring teams.",
+  title = "From conversation to questions in minutes",
+  description = "Our agentic AI handles the research and synthesis while you focus on what matters — creating assessments that truly test understanding.",
   steps = defaultSteps,
   ...props
 }: HowItWorksProps) {

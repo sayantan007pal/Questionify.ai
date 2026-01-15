@@ -1,6 +1,6 @@
 /**
  * Features Component
- * Features section with multiple feature cards
+ * Features section highlighting Questionify's unique capabilities
  */
 
 import * as React from 'react';
@@ -10,14 +10,14 @@ import { Section } from '@/components/layout/Section';
 import { Badge } from '@/components/ui/badge';
 import { FeatureCard } from './FeatureCard';
 import {
-  ClipboardCheck,
-  Zap,
-  Clock,
-  BarChart3,
-  Users,
-  Lock,
+  Search,
+  Shield,
+  MessageSquare,
+  FileDown,
   Brain,
   Target,
+  Layers,
+  Lightbulb,
 } from 'lucide-react';
 
 interface FeaturesProps extends React.HTMLAttributes<HTMLElement> {
@@ -31,51 +31,51 @@ interface FeaturesProps extends React.HTMLAttributes<HTMLElement> {
 
 const features = [
   {
-    icon: ClipboardCheck,
-    title: 'Rubric-Based Evaluation',
-    description: 'Define custom rubrics with specific criteria to ensure objective and consistent candidate assessment across all interviews.',
+    icon: Search,
+    title: 'Research-First Approach',
+    description: 'Our AI conducts intelligent web research to gather latest information, ensuring questions are grounded in current knowledge.',
     iconColor: 'primary' as const,
   },
   {
-    icon: Brain,
-    title: 'AI-Powered Analysis',
-    description: 'Leverage advanced AI to analyze responses, identify patterns, and provide detailed insights about candidate performance.',
+    icon: Shield,
+    title: 'Plagiarism Prevention',
+    description: 'Questions are synthesized from multiple sources, not rephrased from existing content, eliminating plagiarism concerns.',
     iconColor: 'violet' as const,
   },
   {
-    icon: Clock,
-    title: 'Save 80% Time',
-    description: 'Reduce evaluation time from hours to minutes with automated scoring and instant feedback generation.',
+    icon: MessageSquare,
+    title: 'Conversational Requirements',
+    description: 'Define your needs through natural conversation, not rigid forms. Our AI understands context and refines questions accordingly.',
     iconColor: 'cyan' as const,
   },
   {
-    icon: BarChart3,
-    title: 'Detailed Analytics',
-    description: 'Get comprehensive analytics dashboards to track hiring metrics, identify trends, and optimize your interview process.',
+    icon: FileDown,
+    title: 'Production-Grade Exports',
+    description: 'Export questions in multiple formats including PDF, Word, and LMS-compatible files ready for immediate use.',
     iconColor: 'success' as const,
   },
   {
-    icon: Users,
-    title: 'Team Collaboration',
-    description: 'Collaborate seamlessly with your hiring team. Share evaluations, comments, and make informed decisions together.',
+    icon: Brain,
+    title: 'Agentic Architecture',
+    description: 'Autonomous AI agents work together to research, synthesize, and validate questions for comprehensive coverage.',
     iconColor: 'warning' as const,
   },
   {
     icon: Target,
-    title: 'Bias Reduction',
-    description: 'Minimize unconscious bias with standardized evaluation criteria and AI-assisted objective scoring.',
+    title: 'Concept Coverage',
+    description: 'Intelligent analysis ensures comprehensive coverage of all specified topics and learning objectives.',
     iconColor: 'primary' as const,
   },
   {
-    icon: Zap,
-    title: 'Real-time Processing',
-    description: 'Get instant evaluation results as interviews happen. No more waiting for manual assessments.',
+    icon: Layers,
+    title: 'Bloom\'s Taxonomy Aligned',
+    description: 'Generate questions across cognitive levels from knowledge recall to analysis and evaluation.',
     iconColor: 'violet' as const,
   },
   {
-    icon: Lock,
-    title: 'Enterprise Security',
-    description: 'Bank-grade encryption and compliance with SOC 2, GDPR, and other security standards to protect your data.',
+    icon: Lightbulb,
+    title: 'Deep Understanding Focus',
+    description: 'Questions designed to test genuine comprehension, not surface-level memorization or pattern matching.',
     iconColor: 'cyan' as const,
   },
 ];
@@ -83,8 +83,8 @@ const features = [
 export function Features({
   className,
   badge = "Features",
-  title = "Everything you need for better hiring",
-  description = "Questionify combines AI-powered evaluation with customizable rubrics to transform how you assess candidates. Here's what makes us different.",
+  title = "What makes Questionify different",
+  description = "Questionify combines research-driven AI with conversational design to generate truly unique assessment questions tailored to your specifications.",
   ...props
 }: FeaturesProps) {
   return (

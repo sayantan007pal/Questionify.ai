@@ -38,9 +38,9 @@ const defaultSections: FooterSection[] = [
     title: 'Product',
     links: [
       { label: 'Features', href: '#features' },
-      { label: 'Pricing', href: '#pricing' },
-      { label: 'Integrations', href: '#integrations' },
-      { label: 'Changelog', href: '/changelog' },
+      { label: 'How It Works', href: '#how-it-works' },
+      { label: 'Use Cases', href: '#use-cases' },
+      { label: 'Why Questionify', href: '#value-proposition' },
     ],
   },
   {
@@ -97,8 +97,8 @@ export function Footer({
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm text-slate-400">
-              Transform your hiring process with AI-powered, rubric-based interview evaluation. 
-              Get objective, consistent, and insightful candidate assessments.
+              Generate unique, research-backed assessment questions that test deep understanding 
+              without plagiarism concerns — tailored to your exact needs through AI-guided conversation.
             </p>
             
             {/* Social Links */}
