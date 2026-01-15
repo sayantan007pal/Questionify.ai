@@ -123,12 +123,42 @@ export default function ResultsPage() {
       });
       
       const fileId = response.data?.data?.files?.[0]?.id;
+      const fileName = response.data?.data?.files?.[0]?.fileName || `download.${format}`;
+      
       if (fileId) {
         const downloadResponse = await filesAPI.getDownloadUrl(fileId);
-        const downloadUrl = downloadResponse.data?.data?.url;
+        const downloadUrl = downloadResponse.data?.data?.downloadUrl;
+        
         if (downloadUrl) {
-          window.open(downloadUrl, '_blank');
-          toast.success(`${format.toUpperCase()} file ready for download`);
+          // Check if it's an API stream endpoint (for LocalStack)
+          if (downloadUrl.includes('/api/files/') && downloadUrl.includes('/stream')) {
+            // Use fetch with auth token for stream endpoint
+            const token = localStorage.getItem('token');
+            const streamResponse = await fetch(downloadUrl, {
+              headers: {
+                'Authorization': `Bearer ${token}`,
+              },
+            });
+            
+            if (streamResponse.ok) {
+              const blob = await streamResponse.blob();
+              const url = window.URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName;
+              document.body.appendChild(a);
+              a.click();
+              window.URL.revokeObjectURL(url);
+              document.body.removeChild(a);
+              toast.success(`${format.toUpperCase()} file downloaded!`);
+            } else {
+              throw new Error('Download failed');
+            }
+          } else {
+            // For production S3 signed URLs, open in new tab
+            window.open(downloadUrl, '_blank');
+            toast.success(`${format.toUpperCase()} file ready for download`);
+          }
         }
       }
     } catch {

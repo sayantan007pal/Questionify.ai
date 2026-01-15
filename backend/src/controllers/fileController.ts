@@ -5,6 +5,7 @@ import { getStorageProvider } from '../providers/cloud';
 import { asyncHandler } from '../middleware';
 import { AppError } from '../utils';
 import logger from '../config/logger';
+import config from '../config';
 import mongoose from 'mongoose';
 
 /**
@@ -116,6 +117,22 @@ export const getDownloadUrl = asyncHandler(async (req: Request, res: Response) =
     throw AppError.forbidden('Access denied');
   }
 
+  // For LocalStack, return a direct download endpoint
+  const isLocalStack = config.cloud.provider === 'localstack';
+  if (isLocalStack) {
+    // Return API endpoint for direct download
+    const apiBaseUrl = process.env.API_BASE_URL || `http://localhost:${process.env.PORT || 5001}`;
+    res.json({
+      success: true,
+      data: {
+        downloadUrl: `${apiBaseUrl}/api/files/${id}/stream`,
+        expiresAt: new Date(Date.now() + 3600000),
+        fileName: file.fileName,
+      },
+    });
+    return;
+  }
+
   // Check if existing URL is still valid
   if (file.downloadUrl && file.expiresAt && file.expiresAt > new Date()) {
     return res.json({
@@ -149,6 +166,55 @@ export const getDownloadUrl = asyncHandler(async (req: Request, res: Response) =
     throw AppError.serviceUnavailable('Unable to generate download URL');
   }
 });
+
+/**
+ * Stream file directly (for LocalStack development)
+ * GET /api/files/:id/stream
+ */
+export const streamFile = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const file = await GeneratedFile.findById(id);
+  if (!file) {
+    throw AppError.notFound('File not found');
+  }
+
+  // Verify ownership through generation
+  const generation = await Generation.findOne({
+    _id: file.generationId,
+    userId: req.userId,
+  });
+
+  if (!generation) {
+    throw AppError.forbidden('Access denied');
+  }
+
+  try {
+    const storage = getStorageProvider();
+    const buffer = await storage.download(file.s3Key);
+
+    // Set headers for download
+    res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+    res.setHeader('Content-Type', getContentType(file.format));
+    res.setHeader('Content-Length', buffer.length);
+
+    res.send(buffer);
+  } catch (error) {
+    logger.error(`Failed to stream file ${id}:`, error);
+    throw AppError.serviceUnavailable('Unable to download file');
+  }
+});
+
+function getContentType(format: string): string {
+  const contentTypes: Record<string, string> = {
+    pdf: 'application/pdf',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    json: 'application/json',
+    csv: 'text/csv',
+    txt: 'text/plain',
+  };
+  return contentTypes[format] || 'application/octet-stream';
+}
 
 /**
  * Delete a file

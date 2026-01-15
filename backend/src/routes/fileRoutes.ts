@@ -4,6 +4,7 @@ import {
   generateFiles,
   getFiles,
   getDownloadUrl,
+  streamFile,
   deleteFile,
 } from '../controllers/fileController';
 import { authenticate, validate } from '../middleware';
@@ -39,6 +40,8 @@ const generateValidation = [
 router.post('/generate', validate(generateValidation), generateFiles);
 router.get('/generation/:generationId', getFiles);
 router.get('/:id/download', getDownloadUrl);
+router.get('/:id/stream', streamFile);
 router.delete('/:id', deleteFile);
 
 export default router;
+

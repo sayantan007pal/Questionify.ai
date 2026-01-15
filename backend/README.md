@@ -95,3 +95,47 @@ Before question generation, users must complete a clarification process:
 ## API Documentation
 
 See [API.md](../docs/API.md) for detailed endpoint documentation.
+
+---
+
+## LocalStack Development
+
+### Initial Setup
+
+```bash
+# Start LocalStack
+cd infrastructure/localstack && docker-compose up -d
+
+# Initialize resources (bucket, queues, topics)
+./init-aws.sh
+
+# Or manually:
+aws --endpoint-url=http://localhost:4566 s3 mb s3://questionify-files --region us-east-1
+aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name generation-queue --region us-east-1
+aws --endpoint-url=http://localhost:4566 sns create-topic --name generation-events --region us-east-1
+```
+
+### Downloading Generated Files
+
+Files are stored in LocalStack S3. To manually download a generated file:
+
+```bash
+# List files in bucket
+aws --endpoint-url=http://localhost:4566 s3 ls s3://questionify-files/generations/ --recursive --region us-east-1
+
+# Download a specific file (use the path from backend logs)
+# Example: S3: Generating signed URL for generations/xxx/questionify_xxx.pdf
+aws --endpoint-url=http://localhost:4566 s3 cp \
+  s3://questionify-files/generations/{generationId}/questionify_{generationId}_{hash}.pdf \
+  ./downloaded_file.pdf \
+  --region us-east-1
+```
+
+### Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| `NoSuchBucket` | Run: `aws --endpoint-url=http://localhost:4566 s3 mb s3://questionify-files --region us-east-1` |
+| `QueueDoesNotExist` | Run: `aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name generation-queue --region us-east-1` |
+| `Topic does not exist` | Run: `aws --endpoint-url=http://localhost:4566 sns create-topic --name generation-events --region us-east-1` |
+
