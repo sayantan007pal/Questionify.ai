@@ -307,10 +307,10 @@ const requestTrackingSchema = new Schema<IRequestTrackingDocument>(
   {
     timestamps: true,
     toJSON: {
-      transform: (_, ret) => {
-        ret.id = ret._id.toString();
-        ret.userId = ret.userId.toString();
-        ret.generationId = ret.generationId.toString();
+      transform: (_, ret: Record<string, unknown>) => {
+        ret.id = (ret._id as mongoose.Types.ObjectId).toString();
+        ret.userId = (ret.userId as mongoose.Types.ObjectId).toString();
+        ret.generationId = (ret.generationId as mongoose.Types.ObjectId).toString();
         delete ret._id;
         delete ret.__v;
         return ret;

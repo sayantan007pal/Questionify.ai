@@ -261,7 +261,7 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
       order: index,
     }));
 
-    return Question.insertMany(questionDocs);
+    return Question.insertMany(questionDocs) as unknown as Promise<IQuestionDocument[]>;
   }
 
   /**

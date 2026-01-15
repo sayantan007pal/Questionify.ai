@@ -191,7 +191,7 @@ export const bulkRegenerate = asyncHandler(async (req: Request, res: Response) =
   }
 
   const regenerated = await generationOrchestrator.regenerateQuestions(
-    generationId,
+    generationId as string,
     questionIds
   );
 

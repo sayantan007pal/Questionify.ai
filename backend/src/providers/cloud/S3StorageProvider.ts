@@ -60,7 +60,7 @@ export class S3StorageProvider implements IStorageProvider {
       );
 
       return key;
-    } catch (_error) {
+    } catch (error) {
       logger.error(`S3: Upload failed for ${key}`, error);
       throw error;
     }
@@ -90,7 +90,7 @@ export class S3StorageProvider implements IStorageProvider {
       }
       
       return Buffer.concat(chunks);
-    } catch (_error) {
+    } catch (error) {
       logger.error(`S3: Download failed for ${key}`, error);
       throw error;
     }
@@ -106,7 +106,7 @@ export class S3StorageProvider implements IStorageProvider {
           Key: key,
         })
       );
-    } catch (_error) {
+    } catch (error) {
       logger.error(`S3: Delete failed for ${key}`, error);
       throw error;
     }
@@ -123,7 +123,7 @@ export class S3StorageProvider implements IStorageProvider {
 
       const url = await getSignedUrl(this.client, command, { expiresIn });
       return url;
-    } catch (_error) {
+    } catch (error) {
       logger.error(`S3: Failed to generate signed URL for ${key}`, error);
       throw error;
     }

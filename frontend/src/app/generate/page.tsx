@@ -16,15 +16,16 @@ import { createGeneration } from '@/store/slices/generationSlice';
 import { checkAuth } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
+import { DifficultyLevel, QuestionType } from '@/types';
 
-const difficultyOptions = [
+const difficultyOptions: { value: DifficultyLevel; label: string; description: string }[] = [
   { value: 'auto', label: 'Auto-detect', description: 'AI determines appropriate difficulty' },
   { value: 'easy', label: 'Easy', description: 'Basic recall and understanding' },
   { value: 'medium', label: 'Medium', description: 'Application and analysis' },
   { value: 'hard', label: 'Hard', description: 'Evaluation and synthesis' },
 ];
 
-const questionTypes = [
+const questionTypes: { value: QuestionType; label: string }[] = [
   { value: 'mcq', label: 'Multiple Choice' },
   { value: 'short_answer', label: 'Short Answer' },
   { value: 'long_answer', label: 'Long Answer' },
@@ -41,8 +42,8 @@ export default function GeneratePage() {
   const [sourceContent, setSourceContent] = useState('');
   const [topic, setTopic] = useState('');
   const [useCase, setUseCase] = useState('');
-  const [difficulty, setDifficulty] = useState('auto');
-  const [selectedTypes, setSelectedTypes] = useState(['mcq', 'short_answer']);
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>('auto');
+  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(['mcq', 'short_answer']);
   const [questionsCount, setQuestionsCount] = useState(10);
   const [additionalInstructions, setAdditionalInstructions] = useState('');
 
@@ -50,7 +51,7 @@ export default function GeneratePage() {
     dispatch(checkAuth());
   }, [dispatch]);
 
-  const handleTypeToggle = (type: string) => {
+  const handleTypeToggle = (type: QuestionType) => {
     setSelectedTypes(prev => 
       prev.includes(type) 
         ? prev.filter(t => t !== type)

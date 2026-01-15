@@ -50,8 +50,8 @@ const userSchema = new Schema<IUserDocument>(
   {
     timestamps: true,
     toJSON: {
-      transform: (_, ret) => {
-        ret.id = ret._id.toString();
+      transform: (_, ret: Record<string, unknown>) => {
+        ret.id = (ret._id as mongoose.Types.ObjectId).toString();
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;
