@@ -5,10 +5,11 @@ import questionRoutes from './questionRoutes';
 import conversationRoutes from './conversationRoutes';
 import fileRoutes from './fileRoutes';
 import requestRoutes from './requestRoutes';
+import healthRoutes from './healthRoutes';
 
 const router = Router();
 
-// Health check
+// Health check (simple)
 router.get('/health', (req, res) => {
   res.json({
     success: true,
@@ -24,6 +25,8 @@ router.use('/questions', questionRoutes);
 router.use('/conversations', conversationRoutes);
 router.use('/files', fileRoutes);
 router.use('/requests', requestRoutes); // V2 multi-agent routes
+router.use('/health', healthRoutes);    // V2 monitoring routes
 
 export default router;
+
 
