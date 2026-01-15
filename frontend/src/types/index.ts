@@ -1,0 +1,159 @@
+// User types
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string;
+}
+
+// Auth types
+export interface AuthState {
+  user: User | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  error: string | null;
+}
+
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+export interface RegisterCredentials {
+  email: string;
+  name: string;
+  password: string;
+}
+
+// Generation types
+export type GenerationStatus = 
+  | 'pending'
+  | 'clarifying'
+  | 'researching'
+  | 'generating'
+  | 'completed'
+  | 'failed';
+
+export type QuestionType = 
+  | 'mcq'
+  | 'short_answer'
+  | 'long_answer'
+  | 'true_false'
+  | 'fill_blank';
+
+export type DifficultyLevel = 'easy' | 'medium' | 'hard' | 'auto';
+
+export type OutputFormat = 'pdf' | 'docx' | 'json' | 'csv' | 'txt';
+
+export interface Requirements {
+  topic: string;
+  useCase: string;
+  difficultyLevel: DifficultyLevel;
+  outputFormats: OutputFormat[];
+  questionsPerFile: number;
+  questionTypes: QuestionType[];
+  additionalInstructions?: string;
+}
+
+export interface Generation {
+  id: string;
+  userId: string;
+  status: GenerationStatus;
+  sourceContent: string;
+  requirements: Requirements;
+  extractedTopics: string[];
+  progress: number;
+  errorMessage?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GenerationState {
+  currentGeneration: Generation | null;
+  generations: Generation[];
+  isLoading: boolean;
+  error: string | null;
+}
+
+// Question types
+export interface QuestionOption {
+  text: string;
+  isCorrect: boolean;
+}
+
+export interface Question {
+  id: string;
+  generationId: string;
+  content: string;
+  type: QuestionType;
+  difficulty: DifficultyLevel;
+  concept: string;
+  explanation?: string;
+  options?: QuestionOption[];
+  correctAnswer?: string;
+  isEdited: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QuestionsState {
+  questions: Question[];
+  selectedQuestion: Question | null;
+  isLoading: boolean;
+  error: string | null;
+}
+
+// Conversation types
+export interface ConversationMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+}
+
+export interface Conversation {
+  id: string;
+  generationId: string;
+  messages: ConversationMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// File types
+export interface GeneratedFile {
+  id: string;
+  generationId: string;
+  format: OutputFormat;
+  fileName: string;
+  fileSize: number;
+  downloadUrl?: string;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+// API Response types
+export interface ApiResponse<T = unknown> {
+  success: boolean;
+  data?: T;
+  message?: string;
+  error?: string;
+}
+
+export interface PaginatedResponse<T> {
+  success: boolean;
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+// UI State types
+export interface UIState {
+  sidebarOpen: boolean;
+  chatPanelOpen: boolean;
+  theme: 'light' | 'dark' | 'system';
+}

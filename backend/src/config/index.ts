@@ -1,0 +1,182 @@
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+// Load environment variables
+dotenv.config();
+
+// Environment validation schema
+const envSchema = z.object({
+  // Server
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.string().transform(Number).default('5000'),
+  HOST: z.string().default('localhost'),
+
+  // Database
+  MONGODB_URI: z.string().url(),
+
+  // Authentication
+  JWT_SECRET: z.string().min(32),
+  JWT_EXPIRES_IN: z.string().default('7d'),
+
+  // Cloud Provider
+  CLOUD_PROVIDER: z.enum(['aws', 'gcp', 'azure', 'localstack']).default('localstack'),
+  AWS_REGION: z.string().default('us-east-1'),
+  AWS_ACCESS_KEY_ID: z.string().optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  LOCALSTACK_ENDPOINT: z.string().url().optional(),
+
+  // S3
+  S3_BUCKET_NAME: z.string().default('questionify-files'),
+
+  // SQS
+  SQS_GENERATION_QUEUE_URL: z.string().optional(),
+  SQS_FILE_QUEUE_URL: z.string().optional(),
+
+  // SNS
+  SNS_GENERATION_TOPIC_ARN: z.string().optional(),
+
+  // LLM Provider
+  LLM_PROVIDER: z.enum(['claude', 'openai', 'gemini', 'ollama']).default('claude'),
+
+  // Claude
+  CLAUDE_API_KEY: z.string().optional(),
+  CLAUDE_MODEL: z.string().default('claude-sonnet-4-5-20250929'),
+
+  // OpenAI
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_MODEL: z.string().default('gpt-4o'),
+
+  // Gemini
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
+
+  // Ollama
+  OLLAMA_BASE_URL: z.string().url().optional(),
+  OLLAMA_MODEL: z.string().default('llama3.2'),
+
+  // Search Provider
+  SEARCH_PROVIDER: z.enum(['serper', 'brave']).default('serper'),
+  SERPER_API_KEY: z.string().optional(),
+  SERPER_API_URL: z.string().url().default('https://google.serper.dev/search'),
+  BRAVE_API_KEY: z.string().optional(),
+  BRAVE_API_URL: z.string().url().default('https://api.search.brave.com/res/v1/web/search'),
+
+  // Rate Limiting
+  RATE_LIMIT_WINDOW_MS: z.string().transform(Number).default('900000'),
+  RATE_LIMIT_MAX_REQUESTS: z.string().transform(Number).default('100'),
+
+  // Logging
+  LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('debug'),
+  LOG_FORMAT: z.string().default('dev'),
+});
+
+// Parse and validate environment
+const parsedEnv = envSchema.safeParse(process.env);
+
+if (!parsedEnv.success) {
+  console.error('❌ Invalid environment variables:');
+  console.error(parsedEnv.error.format());
+  process.exit(1);
+}
+
+const env = parsedEnv.data;
+
+// Configuration object
+export const config = {
+  // Server
+  nodeEnv: env.NODE_ENV,
+  port: env.PORT,
+  host: env.HOST,
+  isDevelopment: env.NODE_ENV === 'development',
+  isProduction: env.NODE_ENV === 'production',
+  isTest: env.NODE_ENV === 'test',
+
+  // Database
+  database: {
+    uri: env.MONGODB_URI,
+  },
+
+  // Authentication
+  auth: {
+    jwtSecret: env.JWT_SECRET,
+    jwtExpiresIn: env.JWT_EXPIRES_IN,
+  },
+
+  // Cloud Provider
+  cloud: {
+    provider: env.CLOUD_PROVIDER,
+    aws: {
+      region: env.AWS_REGION,
+      accessKeyId: env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+    },
+    localstack: {
+      endpoint: env.LOCALSTACK_ENDPOINT,
+    },
+  },
+
+  // Storage (S3)
+  storage: {
+    bucketName: env.S3_BUCKET_NAME,
+  },
+
+  // Queue (SQS)
+  queue: {
+    generationQueueUrl: env.SQS_GENERATION_QUEUE_URL,
+    fileQueueUrl: env.SQS_FILE_QUEUE_URL,
+  },
+
+  // Pub/Sub (SNS)
+  pubsub: {
+    generationTopicArn: env.SNS_GENERATION_TOPIC_ARN,
+  },
+
+  // LLM Provider
+  llm: {
+    provider: env.LLM_PROVIDER,
+    claude: {
+      apiKey: env.CLAUDE_API_KEY,
+      model: env.CLAUDE_MODEL,
+    },
+    openai: {
+      apiKey: env.OPENAI_API_KEY,
+      model: env.OPENAI_MODEL,
+    },
+    gemini: {
+      apiKey: env.GEMINI_API_KEY,
+      model: env.GEMINI_MODEL,
+    },
+    ollama: {
+      baseUrl: env.OLLAMA_BASE_URL,
+      model: env.OLLAMA_MODEL,
+    },
+  },
+
+  // Search Provider
+  search: {
+    provider: env.SEARCH_PROVIDER,
+    serper: {
+      apiKey: env.SERPER_API_KEY,
+      apiUrl: env.SERPER_API_URL,
+    },
+    brave: {
+      apiKey: env.BRAVE_API_KEY,
+      apiUrl: env.BRAVE_API_URL,
+    },
+  },
+
+  // Rate Limiting
+  rateLimit: {
+    windowMs: env.RATE_LIMIT_WINDOW_MS,
+    maxRequests: env.RATE_LIMIT_MAX_REQUESTS,
+  },
+
+  // Logging
+  logging: {
+    level: env.LOG_LEVEL,
+    format: env.LOG_FORMAT,
+  },
+} as const;
+
+export type Config = typeof config;
+export default config;

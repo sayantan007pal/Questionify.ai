@@ -1,0 +1,366 @@
+import { Generation, Question, Conversation, IGenerationDocument, IQuestionDocument } from '../../models';
+import { aiAgentService, GeneratedQuestion, TopicExtractionResult } from '../ai';
+import { webResearchService, ResearchResult } from '../research';
+import { getQueueProvider, getPubSubProvider } from '../../providers/cloud';
+import config from '../../config';
+import logger from '../../config/logger';
+import { AppError } from '../../utils';
+import mongoose from 'mongoose';
+
+/**
+ * Generation Status Update
+ */
+interface StatusUpdate {
+  status: string;
+  progress: number;
+  message?: string;
+}
+
+/**
+ * Question Generation Orchestrator
+ * Coordinates the entire question generation workflow
+ */
+export class GenerationOrchestrator {
+  private static instance: GenerationOrchestrator;
+
+  private constructor() {}
+
+  public static getInstance(): GenerationOrchestrator {
+    if (!GenerationOrchestrator.instance) {
+      GenerationOrchestrator.instance = new GenerationOrchestrator();
+    }
+    return GenerationOrchestrator.instance;
+  }
+
+  /**
+   * Start a new generation process
+   */
+  async startGeneration(generationId: string): Promise<void> {
+    logger.info(`Starting generation process for: ${generationId}`);
+
+    const generation = await Generation.findById(generationId);
+    if (!generation) {
+      throw AppError.notFound('Generation not found');
+    }
+
+    try {
+      // Update status to processing
+      await this.updateStatus(generationId, {
+        status: 'researching',
+        progress: 5,
+      });
+
+      // Step 1: Extract topics from source content
+      const topicAnalysis = await this.extractTopics(generation);
+      await this.updateProgress(generationId, 15);
+
+      // Step 2: Check if clarification is needed
+      const needsClarification = await this.checkClarification(generation, topicAnalysis);
+      
+      if (needsClarification) {
+        await this.updateStatus(generationId, {
+          status: 'clarifying',
+          progress: 20,
+        });
+        return; // Wait for user input
+      }
+
+      // Step 3: Perform web research
+      await this.updateStatus(generationId, {
+        status: 'researching',
+        progress: 25,
+      });
+      
+      const research = await this.performResearch(generation);
+      await this.updateProgress(generationId, 40);
+
+      // Step 4: Generate questions
+      await this.updateStatus(generationId, {
+        status: 'generating',
+        progress: 50,
+      });
+      
+      const questions = await this.generateQuestions(
+        generation,
+        topicAnalysis,
+        research
+      );
+      await this.updateProgress(generationId, 75);
+
+      // Step 5: Quality check
+      const qualityResult = await aiAgentService.checkQuality(
+        questions,
+        research.rawContent.substring(0, 5000)
+      );
+      await this.updateProgress(generationId, 85);
+
+      // Step 6: Save questions to database
+      await this.saveQuestions(generationId, questions);
+      await this.updateProgress(generationId, 95);
+
+      // Step 7: Mark as completed
+      await this.updateStatus(generationId, {
+        status: 'completed',
+        progress: 100,
+      });
+
+      logger.info(`Generation completed successfully: ${generationId}`);
+    } catch (error) {
+      logger.error(`Generation failed for ${generationId}:`, error);
+      
+      await this.updateStatus(generationId, {
+        status: 'failed',
+        progress: 0,
+        message: error instanceof Error ? error.message : 'Unknown error occurred',
+      });
+
+      throw error;
+    }
+  }
+
+  /**
+   * Queue a generation job for async processing
+   */
+  async queueGenerationJob(generationId: string): Promise<string> {
+    try {
+      const queue = getQueueProvider();
+      
+      return await queue.sendMessage(config.queue.generationQueueUrl!, {
+        type: 'generation',
+        generationId,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      logger.warn('Queue not available, processing synchronously');
+      // If queue is not available, start synchronously
+      await this.startGeneration(generationId);
+      return 'sync';
+    }
+  }
+
+  /**
+   * Extract topics from source content
+   */
+  private async extractTopics(
+    generation: IGenerationDocument
+  ): Promise<TopicExtractionResult> {
+    logger.info('Extracting topics from source content');
+
+    const result = await aiAgentService.extractTopics(generation.sourceContent);
+
+    // Update generation with extracted topics
+    generation.extractedTopics = result.topics.map(t => t.name);
+    await generation.save();
+
+    return result;
+  }
+
+  /**
+   * Check if clarification is needed
+   */
+  private async checkClarification(
+    generation: IGenerationDocument,
+    topicAnalysis: TopicExtractionResult
+  ): Promise<boolean> {
+    const contentSummary = `
+Topic: ${topicAnalysis.overallTheme}
+Sub-topics: ${topicAnalysis.topics.map(t => t.name).join(', ')}
+Estimated questions: ${topicAnalysis.estimatedQuestionCount}
+    `.trim();
+
+    const result = await aiAgentService.checkClarificationNeeded(
+      generation.requirements.topic,
+      generation.requirements.useCase,
+      generation.requirements.difficultyLevel,
+      contentSummary
+    );
+
+    if (result.needsClarification) {
+      // Create conversation with clarifying questions
+      const conversation = new Conversation({
+        generationId: generation._id,
+        messages: [{
+          role: 'assistant',
+          content: result.questions.join('\n\n'),
+          timestamp: new Date(),
+        }],
+      });
+      await conversation.save();
+    }
+
+    return result.needsClarification;
+  }
+
+  /**
+   * Perform web research
+   */
+  private async performResearch(
+    generation: IGenerationDocument
+  ): Promise<ResearchResult> {
+    return webResearchService.performComprehensiveResearch(
+      generation.requirements.topic,
+      generation.requirements.difficultyLevel,
+      generation.requirements.useCase
+    );
+  }
+
+  /**
+   * Generate questions using AI
+   */
+  private async generateQuestions(
+    generation: IGenerationDocument,
+    topicAnalysis: TopicExtractionResult,
+    research: ResearchResult
+  ): Promise<GeneratedQuestion[]> {
+    const researchSummary = await webResearchService.getResearchSummary(research);
+
+    const result = await aiAgentService.synthesizeQuestions(
+      topicAnalysis,
+      researchSummary,
+      {
+        topic: generation.requirements.topic,
+        useCase: generation.requirements.useCase,
+        difficulty: generation.requirements.difficultyLevel,
+        questionTypes: generation.requirements.questionTypes,
+        questionCount: generation.requirements.questionsPerFile,
+        additionalInstructions: generation.requirements.additionalInstructions,
+      }
+    );
+
+    return result.questions;
+  }
+
+  /**
+   * Save generated questions to database
+   */
+  private async saveQuestions(
+    generationId: string,
+    questions: GeneratedQuestion[]
+  ): Promise<IQuestionDocument[]> {
+    const questionDocs = questions.map((q, index) => ({
+      generationId: new mongoose.Types.ObjectId(generationId),
+      content: q.content,
+      type: q.type,
+      difficulty: q.difficulty,
+      concept: q.concept,
+      explanation: q.explanation,
+      options: q.options,
+      correctAnswer: q.correctAnswer,
+      isEdited: false,
+      order: index,
+    }));
+
+    return Question.insertMany(questionDocs);
+  }
+
+  /**
+   * Update generation status
+   */
+  private async updateStatus(
+    generationId: string,
+    update: StatusUpdate
+  ): Promise<void> {
+    const updateData: Record<string, unknown> = {
+      status: update.status,
+      progress: update.progress,
+    };
+
+    if (update.message) {
+      updateData.errorMessage = update.message;
+    }
+
+    await Generation.findByIdAndUpdate(generationId, updateData);
+
+    // Publish status update event
+    try {
+      const pubsub = getPubSubProvider();
+      await pubsub.publish(config.pubsub.generationTopicArn!, {
+        type: 'status_update',
+        generationId,
+        ...update,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      // PubSub might not be available in development
+      logger.debug('PubSub not available for status update');
+    }
+  }
+
+  /**
+   * Update generation progress
+   */
+  private async updateProgress(generationId: string, progress: number): Promise<void> {
+    await Generation.findByIdAndUpdate(generationId, { progress });
+  }
+
+  /**
+   * Continue generation after clarification
+   */
+  async continueAfterClarification(generationId: string): Promise<void> {
+    const generation = await Generation.findById(generationId);
+    if (!generation) {
+      throw AppError.notFound('Generation not found');
+    }
+
+    if (generation.status !== 'clarifying') {
+      throw AppError.badRequest('Generation is not in clarifying state');
+    }
+
+    // Resume the generation process
+    await this.startGeneration(generationId);
+  }
+
+  /**
+   * Regenerate specific questions
+   */
+  async regenerateQuestions(
+    generationId: string,
+    questionIds: string[]
+  ): Promise<IQuestionDocument[]> {
+    const generation = await Generation.findById(generationId);
+    if (!generation) {
+      throw AppError.notFound('Generation not found');
+    }
+
+    const questions = await Question.find({
+      _id: { $in: questionIds },
+      generationId,
+    });
+
+    const regenerated: IQuestionDocument[] = [];
+
+    for (const question of questions) {
+      const refined = await aiAgentService.refineQuestion(
+        {
+          content: question.content,
+          type: question.type,
+          difficulty: question.difficulty,
+          concept: question.concept,
+          explanation: question.explanation,
+          options: question.options?.map(o => ({ text: o.text, isCorrect: o.isCorrect })),
+          correctAnswer: question.correctAnswer,
+        },
+        'Please regenerate this question with a different approach while testing the same concept.',
+        {
+          topic: generation.requirements.topic,
+          difficulty: generation.requirements.difficultyLevel,
+          questionType: question.type,
+        }
+      );
+
+      question.content = refined.content;
+      question.explanation = refined.explanation;
+      question.options = refined.options;
+      question.correctAnswer = refined.correctAnswer;
+      question.isEdited = true;
+
+      await question.save();
+      regenerated.push(question);
+    }
+
+    return regenerated;
+  }
+}
+
+export const generationOrchestrator = GenerationOrchestrator.getInstance();
+export default generationOrchestrator;

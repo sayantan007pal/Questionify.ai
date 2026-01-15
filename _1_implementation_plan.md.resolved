@@ -1,0 +1,491 @@
+# Questionify - AI-Powered Question Generation Platform
+
+## Implementation Plan
+
+### Overview
+Build a production-ready AI-powered question generation platform that creates unique, research-backed assessment questions through agentic architecture, eliminating plagiarism while ensuring comprehensive concept coverage.
+
+---
+
+## Project Structure
+
+```
+Questionify.ai/
+├── frontend/                    # Next.js Frontend
+│   ├── src/
+│   │   ├── app/                 # App Router pages
+│   │   ├── components/          # Reusable UI components
+│   │   │   ├── common/          # Buttons, Inputs, Cards
+│   │   │   ├── layout/          # Header, Footer, Sidebar
+│   │   │   ├── pages/           # Page-specific components
+│   │   │   └── ai/              # AI Chat components
+│   │   ├── store/               # Redux Toolkit store
+│   │   │   ├── slices/          # Feature slices
+│   │   │   └── hooks.ts         # Typed hooks
+│   │   ├── lib/                 # Utilities, API clients
+│   │   ├── types/               # TypeScript types
+│   │   └── styles/              # Global styles
+│   ├── public/                  # Static assets
+│   ├── next.config.js
+│   ├── tailwind.config.js
+│   └── package.json
+│
+├── backend/                     # Node.js Backend
+│   ├── src/
+│   │   ├── config/              # Configuration management
+│   │   ├── controllers/         # Route handlers
+│   │   ├── services/            # Business logic (SOLID)
+│   │   │   ├── ai/              # LLM provider abstraction
+│   │   │   ├── research/        # Web research module
+│   │   │   ├── generation/      # Question generation
+│   │   │   ├── quality/         # QA & plagiarism detection
+│   │   │   ├── file/            # File generation (PDF, DOCX)
+│   │   │   └── queue/           # Async job processing
+│   │   ├── models/              # MongoDB/Mongoose models
+│   │   ├── routes/              # Express routes
+│   │   ├── middleware/          # Auth, validation, error handling
+│   │   ├── providers/           # Cloud & AI provider abstractions
+│   │   │   ├── cloud/           # S3, SNS, SQS abstractions
+│   │   │   └── llm/             # Multi-LLM providers
+│   │   ├── jobs/                # Background job processors
+│   │   ├── utils/               # Helper functions
+│   │   └── types/               # TypeScript types
+│   ├── tests/                   # Test suites
+│   └── package.json
+│
+├── infrastructure/              # Local development infra
+│   ├── docker-compose.yml       # LocalStack, MongoDB
+│   └── localstack/              # AWS LocalStack config
+│
+├── .github/                     # CI/CD workflows
+│   └── workflows/
+│       ├── frontend.yml
+│       └── backend.yml
+│
+└── docs/                        # Documentation
+    ├── API.md
+    ├── ARCHITECTURE.md
+    └── DEPLOYMENT.md
+```
+
+---
+
+## Phase 1: Backend Core
+
+### [NEW] [backend/src/config/index.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/config/index.ts)
+Environment configuration with cloud-agnostic settings:
+- Database connection (MongoDB)
+- Cloud provider selection (AWS/GCP/Azure via env)
+- LLM provider selection (Claude/GPT/Gemini/Llama/Qwen via env)
+- Queue configuration (SQS/LocalStack)
+- Storage configuration (S3/LocalStack)
+
+### [NEW] [backend/src/providers/llm/LLMProvider.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/providers/llm/LLMProvider.ts)
+Abstract LLM provider interface implementing Strategy Pattern:
+```typescript
+interface LLMProvider {
+  generateCompletion(prompt: string, options?: LLMOptions): Promise<LLMResponse>;
+  streamCompletion(prompt: string, options?: LLMOptions): AsyncGenerator<string>;
+}
+```
+
+### [NEW] [backend/src/providers/llm/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/providers/llm/)
+Provider implementations:
+- `ClaudeProvider.ts` - Anthropic Claude API
+- `OpenAIProvider.ts` - GPT models
+- `GeminiProvider.ts` - Google Gemini
+- `OllamaProvider.ts` - Local Llama/Qwen via Ollama
+- `ProviderFactory.ts` - Factory for provider selection
+
+### [NEW] [backend/src/providers/cloud/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/providers/cloud/)
+Cloud-agnostic infrastructure:
+- `StorageProvider.ts` - Abstract storage interface
+- `QueueProvider.ts` - Abstract queue interface
+- `aws/` - AWS implementations (S3, SNS, SQS)
+- `gcp/` - GCP implementations (Cloud Storage, Pub/Sub)
+- `azure/` - Azure implementations (Blob Storage, Service Bus)
+- `ProviderFactory.ts` - Factory based on env config
+
+---
+
+### [NEW] [backend/src/models/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/models/)
+MongoDB Mongoose models:
+
+#### User.ts
+```typescript
+{
+  email: string;
+  name: string;
+  passwordHash: string;
+  generations: ObjectId[];  // Reference to generations
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+#### Generation.ts
+```typescript
+{
+  userId: ObjectId;
+  status: 'pending' | 'clarifying' | 'researching' | 'generating' | 'completed' | 'failed';
+  sourceContent: string;
+  requirements: {
+    topic: string;
+    useCase: string;
+    difficultyLevel: string;
+    outputFormats: string[];
+    questionsPerFile: number;
+  };
+  conversation: ConversationMessage[];
+  questions: ObjectId[];  // Reference to questions
+  progress: number;       // 0-100
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+#### Question.ts
+```typescript
+{
+  generationId: ObjectId;
+  content: string;
+  type: 'mcq' | 'short_answer' | 'long_answer' | 'true_false';
+  difficulty: 'easy' | 'medium' | 'hard';
+  concept: string;
+  explanation?: string;
+  options?: string[];     // For MCQ
+  correctAnswer?: string;
+  isEdited: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+#### Conversation.ts
+```typescript
+{
+  generationId: ObjectId;
+  messages: {
+    role: 'user' | 'assistant';
+    content: string;
+    timestamp: Date;
+  }[];
+}
+```
+
+---
+
+### [NEW] [backend/src/services/ai/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/ai/)
+
+#### AgenticOrchestrator.ts
+Main orchestration service managing the agentic workflow:
+1. **TopicExtractor** - Extracts key topics from user content
+2. **ClarificationAgent** - Manages clarifying questions
+3. **ResearchAgent** - Performs web research
+4. **SynthesisAgent** - Generates unique questions
+5. **QualityAgent** - Validates questions
+
+#### Specialized Prompts (prompts/)
+```
+prompts/
+├── topic-extraction.ts
+├── clarification.ts
+├── research-analysis.ts
+├── question-synthesis.ts
+├── quality-check.ts
+└── refinement.ts
+```
+
+### [NEW] [backend/src/services/research/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/research/)
+
+#### WebResearchService.ts
+- Search for existing questions on topics
+- Analyze question patterns & difficulty
+- Store research results for synthesis
+- Uses web search API (configurable)
+
+#### ResearchAnalyzer.ts
+- Analyze found questions
+- Extract patterns and approaches
+- Identify concept coverage
+
+---
+
+### [NEW] [backend/src/services/generation/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/)
+
+#### QuestionGenerator.ts
+- Generate unique questions based on research
+- Ensure no plagiarism (paraphrase & synthesize)
+- Test deep understanding concepts
+- Maintain difficulty level consistency
+
+#### ConceptMapper.ts
+- Map concepts to questions
+- Ensure comprehensive coverage
+- Track which concepts are tested
+
+---
+
+### [NEW] [backend/src/services/quality/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/quality/)
+
+#### PlagiarismChecker.ts
+- Compare generated questions against research
+- Similarity detection algorithms
+- Ensure uniqueness threshold
+
+#### QualityValidator.ts
+- Validate difficulty alignment
+- Check concept coverage
+- Verify user requirement matching
+
+---
+
+### [NEW] [backend/src/services/file/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/file/)
+
+#### FileGeneratorService.ts
+Factory for different file formats:
+- `PDFGenerator.ts` - Using pdfkit
+- `DOCXGenerator.ts` - Using docx
+- `JSONGenerator.ts` - Structured JSON output
+- `CSVGenerator.ts` - Spreadsheet format
+
+All with professional formatting templates.
+
+---
+
+### [NEW] [backend/src/services/queue/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/queue/)
+
+#### JobQueueService.ts
+- Publish jobs to SNS/SQS
+- Job status tracking
+- Progress updates
+- Error handling & retries
+
+#### JobProcessors/
+- `GenerationProcessor.ts` - Handles generation jobs
+- `FileProcessor.ts` - Handles file generation jobs
+
+---
+
+### [NEW] [backend/src/routes/](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/routes/)
+
+#### API Endpoints
+
+**Auth Routes** (`/api/auth/`)
+- `POST /register` - User registration
+- `POST /login` - User login
+- `POST /logout` - User logout
+- `GET /me` - Current user
+
+**Generation Routes** (`/api/generations/`)
+- `POST /` - Create new generation
+- `GET /:id` - Get generation status
+- `GET /:id/progress` - Poll progress (async)
+- `PUT /:id/requirements` - Update requirements
+- `POST /:id/start` - Start generation
+
+**Conversation Routes** (`/api/conversations/`)
+- `GET /:generationId` - Get conversation
+- `POST /:generationId/message` - Send message
+
+**Questions Routes** (`/api/questions/`)
+- `GET /generation/:generationId` - Get all questions
+- `PUT /:id` - Update question
+- `POST /:id/regenerate` - Regenerate single question
+- `POST /generation/:generationId/regenerate` - Bulk regenerate
+
+**Files Routes** (`/api/files/`)
+- `POST /generate` - Generate output files
+- `GET /:id/download` - Download file
+
+---
+
+## Phase 2: Frontend Development
+
+### [NEW] [frontend/src/store/](file:///Users/sayantanpal100/Desktop/Questionify.ai/frontend/src/store/)
+
+#### Redux Toolkit Store Structure
+```
+store/
+├── index.ts              # Store configuration
+├── hooks.ts              # useAppDispatch, useAppSelector
+└── slices/
+    ├── authSlice.ts      # Authentication state
+    ├── generationSlice.ts # Current generation state
+    ├── questionsSlice.ts  # Questions management
+    └── uiSlice.ts         # UI state (modals, panels)
+```
+
+---
+
+### [NEW] [frontend/src/app/](file:///Users/sayantanpal100/Desktop/Questionify.ai/frontend/src/app/)
+
+#### Page Structure (App Router)
+```
+app/
+├── page.tsx              # Page 1: Landing & Input
+├── generate/
+│   ├── page.tsx          # Page 2: Requirements Review
+│   └── [id]/
+│       ├── processing/   # Page 3: Generation Progress
+│       ├── review/       # Page 4: Review & Refinement
+│       └── complete/     # Page 5: Finalization
+├── layout.tsx            # Root layout
+└── providers.tsx         # Redux & Theme providers
+```
+
+---
+
+### [NEW] [frontend/src/components/](file:///Users/sayantanpal100/Desktop/Questionify.ai/frontend/src/components/)
+
+#### Common Components
+- `Button.tsx` - Styled button variants
+- `Input.tsx` - Text input with validation
+- `TextArea.tsx` - Large text input
+- `Card.tsx` - Content card
+- `Modal.tsx` - Modal dialog
+- `Spinner.tsx` - Loading indicator
+- `Progress.tsx` - Progress bar/indicator
+
+#### Layout Components
+- `Header.tsx` - Navigation header
+- `Footer.tsx` - Footer
+- `Sidebar.tsx` - AI Chat sidebar panel
+- `Container.tsx` - Page container
+
+#### AI Components
+- `ChatPanel.tsx` - AI conversation interface
+- `ChatMessage.tsx` - Individual message
+- `ChatInput.tsx` - Message input
+
+#### Page Components
+
+**Page 1:**
+- `Hero.tsx` - Hero section
+- `ContentInput.tsx` - Large text paste area
+- `RequirementsForm.tsx` - Topic, use case, difficulty
+
+**Page 2:**
+- `RequirementBox.tsx` - Editable requirement display
+- `OutputConfig.tsx` - File format configuration
+- `ExtractedRequirements.tsx` - AI-extracted data
+
+**Page 3:**
+- `GenerationProgress.tsx` - Progress tracking
+- `StatusIndicator.tsx` - Current stage indicator
+
+**Page 4:**
+- `QuestionCard.tsx` - Individual question display/edit
+- `QuestionList.tsx` - List of all questions
+- `RefinePanel.tsx` - AI refinement chat
+
+**Page 5:**
+- `DownloadSection.tsx` - File download options
+- `Summary.tsx` - Generation summary
+
+---
+
+## Phase 3: Infrastructure
+
+### [NEW] [infrastructure/docker-compose.yml](file:///Users/sayantanpal100/Desktop/Questionify.ai/infrastructure/docker-compose.yml)
+```yaml
+services:
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+  
+  localstack:
+    image: localstack/localstack
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3,sqs,sns
+      - DEBUG=1
+    volumes:
+      - "./localstack:/docker-entrypoint-initaws.d"
+
+volumes:
+  mongodb_data:
+```
+
+### [NEW] [infrastructure/localstack/](file:///Users/sayantanpal100/Desktop/Questionify.ai/infrastructure/localstack/)
+Init scripts for:
+- S3 bucket creation (questionify-files)
+- SQS queues (generation-queue, file-generation-queue)
+- SNS topics (generation-events)
+
+---
+
+## Phase 4: CI/CD
+
+### [NEW] [.github/workflows/frontend.yml](file:///Users/sayantanpal100/Desktop/Questionify.ai/.github/workflows/frontend.yml)
+- Build & test on PR/push
+- Lint & type check
+- Deploy to staging/production
+- Environment-based config
+
+### [NEW] [.github/workflows/backend.yml](file:///Users/sayantanpal100/Desktop/Questionify.ai/.github/workflows/backend.yml)
+- Build & test on PR/push
+- Lint & type check
+- Deploy to EC2
+- Environment-based config
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> **LLM Provider API Keys**: You'll need to provide API keys for the LLM providers you want to use (Claude, OpenAI, Gemini). Local providers (Llama, Qwen) require Ollama installed locally.
+
+> [!IMPORTANT]
+> **Web Research API**: The research module needs a web search API. Options include:
+> - Serper API (Google Search)
+> - SerpAPI
+> - Tavily API
+> - Brave Search API
+> 
+> Please confirm which search API you'd like to use.
+
+> [!WARNING]
+> **MongoDB**: Local development uses Docker Compose. For production, please provide MongoDB Atlas connection string or self-hosted MongoDB details.
+
+---
+
+## Verification Plan
+
+### Automated Tests
+1. **Backend Unit Tests**
+   - All services with Jest
+   - Provider abstractions
+   - Business logic validation
+
+2. **API Integration Tests**
+   - Route testing with Supertest
+   - Auth flow testing
+   - Async job testing
+
+3. **Frontend Tests**
+   - Component tests with React Testing Library
+   - Redux store tests
+   - E2E tests with Playwright
+
+### Manual Verification
+1. Run full user flow from landing to download
+2. Test all LLM provider switching
+3. Verify async generation works correctly
+4. Test file generation in all formats
+5. Validate AI conversation quality
+
+---
+
+## Success Criteria
+- [ ] Zero plagiarism in generated questions (verified by similarity check)
+- [ ] Cloud provider switching works via env config
+- [ ] LLM provider switching works via env config
+- [ ] All 5 pages functional with full user flow
+- [ ] Async generation with real-time progress updates
+- [ ] Professional file output in all supported formats
+- [ ] CI/CD pipelines for independent deployment
