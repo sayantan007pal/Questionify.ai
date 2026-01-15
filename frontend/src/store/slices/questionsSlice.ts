@@ -128,4 +128,5 @@ const questionsSlice = createSlice({
 });
 
 export const { clearError, setSelectedQuestion, clearQuestions } = questionsSlice.actions;
+export { fetchQuestions as fetchQuestionsByGeneration };
 export default questionsSlice.reducer;
