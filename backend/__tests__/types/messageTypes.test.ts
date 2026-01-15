@@ -1,4 +1,4 @@
-import { createResearchRequest, createQuestionApproved, createQuestionRejected, validateMessage, ResearchRequestMessageSchema, QuestionApprovedMessageSchema } from '../../src/types/messageTypes';
+import { createResearchRequest, createQuestionApproved, validateMessage, ResearchRequestMessageSchema, QuestionApprovedMessageSchema } from '../../src/types/messageTypes';
 
 describe('Message Types', () => {
   describe('createResearchRequest', () => {
@@ -23,7 +23,7 @@ describe('Message Types', () => {
         'Sample source content'
       );
 
-      expect(message.type).toBe('RESEARCH_REQUEST');
+      expect(message.messageType).toBe('RESEARCH_REQUEST');
       expect(message.payload.generationId).toBe('gen-123');
       expect(message.requestId).toBeDefined();
       expect(message.timestamp).toBeDefined();
@@ -82,24 +82,24 @@ describe('Message Types', () => {
         },
         {
           topic: 'JavaScript',
+          concept: 'JavaScript basics',
           difficulty: 'easy',
-          totalExpected: 10,
-          questionIndex: 0,
+          type: 'mcq',
         },
         1
       );
 
-      expect(message.type).toBe('QUESTION_APPROVED');
+      expect(message.messageType).toBe('QUESTION_APPROVED');
       expect(message.questionId).toBe('q-001');
-      expect(message.payload.question.content).toBe('What is JavaScript?');
+      expect(message.payload.approvedQuestion.content).toBe('What is JavaScript?');
     });
   });
 
   describe('validateMessage', () => {
     it('should validate a correct message', () => {
       const message = createQuestionApproved(
-        'req-789',
-        'q-001',
+        '550e8400-e29b-41d4-a716-446655440000', // Valid UUID for requestId
+        '550e8400-e29b-41d4-a716-446655440001', // Valid UUID for questionId
         'gen-123',
         { content: 'Test', type: 'mcq', difficulty: 'easy', concept: 'Test' },
         {
@@ -111,24 +111,28 @@ describe('Message Types', () => {
           industryStandardsComparison: 85,
           overallScore: 85,
         },
-        { topic: 'Test', difficulty: 'easy', totalExpected: 1, questionIndex: 0 },
+        { topic: 'Test', concept: 'Test', difficulty: 'easy', type: 'mcq' },
         1
       );
 
       const result = validateMessage(QuestionApprovedMessageSchema, message);
-      expect(result.valid).toBe(true);
-      expect(result.data).toBeDefined();
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data).toBeDefined();
+      }
     });
 
     it('should reject an invalid message', () => {
       const invalidMessage = {
-        type: 'QUESTION_APPROVED',
+        messageType: 'QUESTION_APPROVED',
         // Missing required fields
       };
 
       const result = validateMessage(QuestionApprovedMessageSchema, invalidMessage);
-      expect(result.valid).toBe(false);
-      expect(result.errors).toBeDefined();
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.errors).toBeDefined();
+      }
     });
   });
 });
