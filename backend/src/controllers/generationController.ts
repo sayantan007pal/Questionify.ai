@@ -60,8 +60,11 @@ export const getGeneration = asyncHandler(async (req: Request, res: Response) =>
   });
 
   if (!generation) {
+    logger.warn(`Generation not found: ${id} for user: ${req.userId}`);
     throw AppError.notFound('Generation not found');
   }
+
+  logger.info(`Fetched generation: ${id}`);
 
   res.json({
     success: true,
@@ -140,6 +143,7 @@ export const updateRequirements = asyncHandler(async (req: Request, res: Respons
   });
 
   if (!generation) {
+    logger.warn(`Generation not found or cannot be modified: ${id}`);
     throw AppError.notFound('Generation not found or cannot be modified');
   }
 
@@ -155,6 +159,8 @@ export const updateRequirements = asyncHandler(async (req: Request, res: Respons
   }
 
   await generation.save();
+
+  logger.info(`Requirements updated for generation: ${id}`);
 
   res.json({
     success: true,
@@ -177,6 +183,7 @@ export const startGeneration = asyncHandler(async (req: Request, res: Response) 
   });
 
   if (!generation) {
+    logger.warn(`Cannot start generation - not found or already started: ${id}`);
     throw AppError.notFound('Generation not found or already started');
   }
 

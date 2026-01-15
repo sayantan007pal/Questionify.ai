@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
+import { apiLogger } from './logger';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
@@ -20,18 +21,31 @@ api.interceptors.request.use(
         config.headers.Authorization = `Bearer ${token}`;
       }
     }
+    apiLogger.debug(`${config.method?.toUpperCase()} ${config.url}`);
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    apiLogger.error('Request error:', error);
+    return Promise.reject(error);
+  }
 );
 
 // Response interceptor - handle errors
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    apiLogger.debug(`Response ${response.status} from ${response.config.url}`);
+    return response;
+  },
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const url = error.config?.url;
+    
+    apiLogger.error(`API Error: ${status} from ${url}`, error.message);
+    
+    if (status === 401) {
       // Token expired or invalid
       if (typeof window !== 'undefined') {
+        apiLogger.warn('Token expired, redirecting to login');
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         window.location.href = '/login';
@@ -132,4 +146,69 @@ export const filesAPI = {
     api.delete(`/files/${id}`),
 };
 
+// ===========================================
+// V2 Multi-Agent Requests API
+// ===========================================
+export const requestsAPI = {
+  /**
+   * Start a new V2 multi-agent generation workflow
+   * @param generationId - The generation ID to start processing
+   * @returns { requestId: string } - Unique request ID for tracking
+   */
+  startMultiAgent: (generationId: string) =>
+    api.post(`/requests/${generationId}/start`),
+  
+  /**
+   * Get the status of a multi-agent request (for polling)
+   * @param requestId - The unique request tracking ID
+   */
+  getStatus: (requestId: string) =>
+    api.get(`/requests/${requestId}/status`),
+  
+  /**
+   * Get questions for a request
+   * @param requestId - The unique request tracking ID
+   * @param statusFilter - Optional: 'approved' | 'all' (default: 'approved')
+   */
+  getQuestions: (requestId: string, statusFilter: 'approved' | 'all' = 'approved') =>
+    api.get(`/requests/${requestId}/questions`, { params: { status: statusFilter } }),
+  
+  /**
+   * Edit a question manually
+   * @param questionId - The question's unique ID (not MongoDB _id)
+   * @param data - The updated question data
+   */
+  editQuestion: (questionId: string, data: {
+    content?: string;
+    explanation?: string;
+    options?: Array<{ text: string; isCorrect: boolean }>;
+    correctAnswer?: string;
+    editReason?: string;
+  }) =>
+    api.put(`/requests/questions/${questionId}/edit`, data),
+  
+  /**
+   * Trigger regeneration for a specific question
+   * @param questionId - The question's unique ID
+   * @param feedback - Optional feedback to guide regeneration
+   */
+  regenerateQuestion: (questionId: string, feedback?: string) =>
+    api.post(`/requests/questions/${questionId}/regenerate`, { feedback }),
+  
+  /**
+   * Bulk regenerate multiple questions
+   * @param questionIds - Array of question IDs to regenerate
+   * @param feedback - Optional feedback to guide regeneration
+   */
+  bulkRegenerate: (questionIds: string[], feedback?: string) =>
+    api.post('/requests/questions/bulk-regenerate', { questionIds, feedback }),
+  
+  /**
+   * Get agent health status
+   */
+  getAgentHealth: () =>
+    api.get('/requests/agents/health'),
+};
+
 export default api;
+

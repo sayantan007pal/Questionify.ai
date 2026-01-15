@@ -1,4 +1,4 @@
-import { Generation, Question, Conversation, IGenerationDocument, IQuestionDocument } from '../../models';
+import { Generation, Question, Conversation, IGenerationDocument, IQuestionDocument, RequestTracking } from '../../models';
 import { aiAgentService, GeneratedQuestion, TopicExtractionResult } from '../ai';
 import { webResearchService, ResearchResult } from '../research';
 import { getQueueProvider, getPubSubProvider } from '../../providers/cloud';
@@ -6,6 +6,12 @@ import config from '../../config';
 import logger from '../../config/logger';
 import { AppError } from '../../utils';
 import mongoose from 'mongoose';
+import { v4 as uuidv4 } from 'uuid';
+import {
+  createResearchRequest,
+  ClarificationData,
+  UserRequirements,
+} from '../../types/messageTypes';
 
 /**
  * Generation Status Update
@@ -365,7 +371,241 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
 
     return regenerated;
   }
+
+  // ===========================================
+  // V2 Multi-Agent Flow Methods
+  // ===========================================
+
+  /**
+   * Start the V2 multi-agent generation workflow
+   * This publishes to the Research Agent queue instead of inline processing
+   */
+  async startMultiAgentGeneration(generationId: string): Promise<{ requestId: string }> {
+    logger.info(`Starting V2 multi-agent generation for: ${generationId}`);
+
+    const generation = await Generation.findById(generationId);
+    if (!generation) {
+      throw AppError.notFound('Generation not found');
+    }
+
+    try {
+      // Generate unique request ID for tracking
+      const requestId = uuidv4();
+
+      // Step 1: Extract topics
+      const topicAnalysis = await this.extractTopics(generation);
+
+      // Step 2: Aggregate clarification data from conversation
+      const clarificationData = await this.aggregateClarificationData(generationId);
+
+      // Step 3: Build user requirements from generation
+      const userRequirements = this.buildUserRequirements(generation);
+
+      // Step 4: Create RequestTracking record
+      await RequestTracking.create({
+        requestId,
+        userId: generation.userId,
+        generationId: generation._id,
+        status: 'researching',
+        totalQuestions: generation.requirements.questionsPerFile || 10,
+        approvedQuestions: 0,
+        rejectedQuestions: 0,
+        stuckQuestions: 0,
+        stages: {
+          clarification: {
+            status: 'completed',
+            conversationId: clarificationData.conversationId,
+            messageCount: clarificationData.messages.length,
+            contextConfirmed: clarificationData.contextConfirmed,
+            completedAt: new Date(),
+          },
+          research: { status: 'pending' },
+          generation: { status: 'pending' },
+          review: { status: 'pending' },
+        },
+        clarificationData,
+        userRequirements,
+        sourceContentPreview: generation.sourceContent.substring(0, 5000),
+        topics: topicAnalysis.topics.map(t => t.name),
+      });
+
+      // Step 5: Update generation status
+      await this.updateStatus(generationId, {
+        status: 'researching',
+        progress: 10,
+      });
+
+      // Step 6: Publish to Research Agent queue
+      await this.publishToResearchQueue(
+        requestId,
+        generationId,
+        clarificationData,
+        userRequirements,
+        topicAnalysis.topics.map(t => t.name),
+        generation.sourceContent.substring(0, 5000)
+      );
+
+      logger.info(`V2 generation initiated with requestId: ${requestId}`);
+      return { requestId };
+
+    } catch (error) {
+      logger.error(`V2 generation failed for ${generationId}:`, error);
+      
+      await this.updateStatus(generationId, {
+        status: 'failed',
+        progress: 0,
+        message: error instanceof Error ? error.message : 'Unknown error occurred',
+      });
+
+      throw error;
+    }
+  }
+
+  /**
+   * Aggregate clarification data from conversation
+   */
+  private async aggregateClarificationData(generationId: string): Promise<ClarificationData> {
+    const conversation = await Conversation.findOne({ 
+      generationId: new mongoose.Types.ObjectId(generationId) 
+    });
+
+    if (!conversation) {
+      return {
+        conversationId: '',
+        messages: [],
+        extractedRequirements: '',
+        contextConfirmed: false,
+      };
+    }
+
+    return {
+      conversationId: conversation._id.toString(),
+      messages: conversation.messages.map(m => ({
+        role: m.role as 'user' | 'assistant' | 'system',
+        content: m.content,
+        timestamp: m.timestamp.toISOString(),
+      })),
+      extractedRequirements: this.extractRequirementsFromConversation(conversation.messages),
+      contextConfirmed: true, // If we're starting generation, context is confirmed
+    };
+  }
+
+  /**
+   * Extract requirements from conversation messages
+   */
+  private extractRequirementsFromConversation(messages: Array<{ role: string; content: string }>): string {
+    // Combine user messages to form the extracted requirements
+    const userMessages = messages
+      .filter(m => m.role === 'user')
+      .map(m => m.content);
+    
+    return userMessages.join('\n\n');
+  }
+
+  /**
+   * Build UserRequirements from generation document
+   */
+  private buildUserRequirements(generation: IGenerationDocument): UserRequirements {
+    const validQuestionTypes = ['mcq', 'short_answer', 'long_answer', 'true_false', 'fill_blank'] as const;
+    const validOutputFormats = ['pdf', 'docx', 'json', 'csv', 'txt'] as const;
+    const validDifficulty = ['easy', 'medium', 'hard', 'auto'] as const;
+
+    return {
+      topic: generation.requirements.topic,
+      useCase: generation.requirements.useCase,
+      difficultyLevel: (validDifficulty.includes(generation.requirements.difficultyLevel as typeof validDifficulty[number]) 
+        ? generation.requirements.difficultyLevel 
+        : 'auto') as typeof validDifficulty[number],
+      outputFormats: (generation.requirements.outputFormats || ['json']).filter(
+        (f): f is typeof validOutputFormats[number] => validOutputFormats.includes(f as typeof validOutputFormats[number])
+      ),
+      questionsPerFile: generation.requirements.questionsPerFile || 10,
+      questionTypes: (generation.requirements.questionTypes || ['mcq']).filter(
+        (t): t is typeof validQuestionTypes[number] => validQuestionTypes.includes(t as typeof validQuestionTypes[number])
+      ),
+      additionalInstructions: generation.requirements.additionalInstructions,
+    };
+  }
+
+  /**
+   * Publish research request to Research Agent queue
+   */
+  private async publishToResearchQueue(
+    requestId: string,
+    generationId: string,
+    clarificationData: ClarificationData,
+    userRequirements: UserRequirements,
+    topics: string[],
+    sourceContentPreview: string
+  ): Promise<void> {
+    const queueUrl = config.queue.researchQueueUrl;
+    
+    if (!queueUrl) {
+      throw new Error('Research queue URL not configured');
+    }
+
+    const message = createResearchRequest(
+      generationId,
+      clarificationData,
+      userRequirements,
+      topics,
+      sourceContentPreview
+    );
+
+    // Override requestId to use the tracking ID
+    (message as unknown as { requestId: string }).requestId = requestId;
+
+    const queue = getQueueProvider();
+    await queue.sendMessage(queueUrl, message as unknown as Record<string, unknown>);
+    
+    logger.info(`Published research request to queue for generation ${generationId}`);
+  }
+
+  /**
+   * Get the status of a multi-agent generation request
+   */
+  async getMultiAgentRequestStatus(requestId: string): Promise<{
+    status: string;
+    progress: number;
+    totalQuestions: number;
+    approvedQuestions: number;
+    rejectedQuestions: number;
+    stuckQuestions: number;
+    stages: Record<string, unknown>;
+  } | null> {
+    const tracking = await RequestTracking.findOne({ requestId });
+    
+    if (!tracking) {
+      return null;
+    }
+
+    // Calculate overall progress based on stages
+    let progress = 0;
+    if (tracking.stages.clarification.status === 'completed') progress += 15;
+    if (tracking.stages.research.status === 'completed') progress += 25;
+    if (tracking.stages.generation.status === 'completed') progress += 30;
+    if (tracking.status === 'complete') {
+      progress = 100;
+    } else if (tracking.stages.review.status === 'in_progress') {
+      // Calculate based on approved questions
+      const reviewProgress = tracking.totalQuestions > 0 
+        ? (tracking.approvedQuestions / tracking.totalQuestions) * 30
+        : 0;
+      progress = 70 + Math.round(reviewProgress);
+    }
+
+    return {
+      status: tracking.status,
+      progress,
+      totalQuestions: tracking.totalQuestions,
+      approvedQuestions: tracking.approvedQuestions,
+      rejectedQuestions: tracking.rejectedQuestions,
+      stuckQuestions: tracking.stuckQuestions,
+      stages: tracking.stages,
+    };
+  }
 }
 
 export const generationOrchestrator = GenerationOrchestrator.getInstance();
 export default generationOrchestrator;
+

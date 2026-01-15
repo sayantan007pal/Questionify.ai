@@ -61,7 +61,7 @@ export interface GeneratedQuestion {
   type: string;
   difficulty: string;
   concept: string;
-  explanation: string;
+  explanation?: string;
   options?: Array<{ text: string; isCorrect: boolean }>;
   correctAnswer?: string;
 }
@@ -324,6 +324,49 @@ Format your response as a friendly message with numbered questions.`;
     });
 
     return this.generateAndParseJSON<GeneratedQuestion>(prompt);
+  }
+
+  /**
+   * Refine multiple questions based on feedback (for Judge Agent feedback loop)
+   */
+  async refineQuestions(
+    questions: Array<GeneratedQuestion & { options: Array<{ text: string; isCorrect: boolean }> }>,
+    feedback: string
+  ): Promise<{ questions: GeneratedQuestion[] }> {
+    logger.info(`Refining ${questions.length} questions based on feedback`);
+
+    const prompt = `You are refining assessment questions based on quality feedback.
+
+ORIGINAL QUESTIONS:
+${JSON.stringify(questions, null, 2)}
+
+FEEDBACK TO ADDRESS:
+${feedback}
+
+Please refine the questions to address all the feedback issues while maintaining:
+- The original question type and format
+- The target difficulty level
+- Accurate content and explanations
+
+Return a JSON object:
+{
+  "questions": [
+    {
+      "content": "refined question text",
+      "type": "mcq" | "short_answer" | "long_answer" | "true_false" | "fill_blank",
+      "difficulty": "easy" | "medium" | "hard",
+      "concept": "main concept tested",
+      "explanation": "explanation of the answer",
+      "options": [{"text": "option text", "isCorrect": boolean}] (for MCQ),
+      "correctAnswer": "correct answer text" (for non-MCQ)
+    }
+  ]
+}`;
+
+    return this.generateAndParseJSON<{ questions: GeneratedQuestion[] }>(prompt, SYSTEM_PROMPT, {
+      maxTokens: 4000,
+      temperature: 0.5,
+    });
   }
 
   /**

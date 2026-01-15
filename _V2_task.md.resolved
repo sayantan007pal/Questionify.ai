@@ -1,0 +1,147 @@
+# Questionify V2 - Multi-Agent Communication Architecture
+
+## Current Status: Planning Phase
+
+---
+
+## Phase 1: Core Infrastructure & Message Queue Setup
+- [ ] **Queue Infrastructure Enhancement**
+  - [ ] Create additional SQS queues (research, judge, feedback, approval, user-update)
+  - [ ] Add Dead Letter Queues (DLQ) for each main queue
+  - [ ] Update `init-aws.sh` for LocalStack queue creation
+  - [ ] Add new queue URLs to config and [.env.example](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/.env.example)
+
+---
+
+## Phase 2: Database Schema Updates
+- [ ] **Question Model Enhancement**
+  - [ ] Add `status` field (generating, reviewing, approved, rejected, user_editing)
+  - [ ] Add `questionId` (unique identifier across system)
+  - [ ] Add `currentVersion` and `evaluationHistory` fields
+  - [ ] Add `requestId` for tracking
+  - [ ] Add `userEdits` array for edit history
+
+- [ ] **New RequestTracking Model**
+  - [ ] Create schema with stages tracking (clarification, research, generation, review)
+  - [ ] Add progress metrics (totalQuestions, approvedQuestions, rejectedQuestions)
+
+---
+
+## Phase 3: Message Schema & Types
+- [ ] **Define Message Interfaces**
+  - [ ] `ResearchRequestMessage`
+  - [ ] `ResearchCompleteMessage`
+  - [ ] `QuestionGeneratedMessage`
+  - [ ] `QuestionRejectedMessage`
+  - [ ] `QuestionApprovedMessage`
+  - [ ] `UserRegenerationRequestMessage`
+
+- [ ] **Create Message Validators**
+  - [ ] Zod schemas for message validation
+
+---
+
+## Phase 4: Agent Services Implementation
+- [ ] **Research Agent**
+  - [ ] Enhance [WebResearchService](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/research/WebResearchService.ts#33-208) with SQS consumer
+  - [ ] Add research request handler
+  - [ ] Implement research-complete message publisher
+
+- [ ] **Question Generation Agent**
+  - [ ] Create `QuestionGenerationAgent` service
+  - [ ] SQS consumer for research-complete and feedback messages
+  - [ ] Per-question SQS message publishing to Judge queue
+  - [ ] Feedback incorporation logic
+
+- [ ] **Judge Agent**
+  - [ ] Create `JudgeAgent` service
+  - [ ] Multi-criteria evaluation system
+  - [ ] Approve/reject decision logic
+  - [ ] Feedback generation for rejections
+  - [ ] Conditional routing (approval vs feedback queue)
+
+---
+
+## Phase 5: Worker Infrastructure
+- [ ] **Multi-Queue Workers**
+  - [ ] `ResearchWorker` - polls research queue
+  - [ ] `QuestionGenerationWorker` - polls generation queue
+  - [ ] `JudgeWorker` - polls judge queue
+  - [ ] Generic worker factory pattern
+
+- [ ] **Worker Coordinator**
+  - [ ] Unified worker startup script
+  - [ ] Health check endpoints
+
+---
+
+## Phase 6: Orchestrator Enhancement
+- [ ] **GenerationOrchestrator V2**
+  - [ ] Modify [startGeneration](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts#35-120) to initiate multi-agent flow
+  - [ ] Aggregate clarification data
+  - [ ] Publish to Research Agent queue
+  - [ ] Status update mechanisms
+
+---
+
+## Phase 7: API Endpoints
+- [ ] **New Endpoints**
+  - [ ] `POST /api/generation/start` - initiate multi-agent workflow
+  - [ ] `GET /api/requests/:requestId/status` - polling endpoint
+  - [ ] `GET /api/requests/:requestId/questions` - get approved questions
+  - [ ] `PUT /api/questions/:questionId/edit` - manual user edit
+  - [ ] `POST /api/questions/:questionId/regenerate` - user-triggered regeneration
+  - [ ] `POST /api/questions/bulk-regenerate` - multiple question regeneration
+  - [ ] `GET /api/agents/health` - agent health monitoring
+
+- [ ] **Routes & Controllers**
+  - [ ] Create `agentController.ts`
+  - [ ] Create `requestController.ts`
+  - [ ] Update route index
+
+---
+
+## Phase 8: Frontend Enhancement
+- [ ] **Polling & Status Updates**
+  - [ ] Add API client for status polling
+  - [ ] Implement polling hook with configurable interval
+  - [ ] Real-time question status display
+
+- [ ] **User Regeneration Interface**
+  - [ ] Question selection component
+  - [ ] Feedback input modal
+  - [ ] Regeneration trigger and status
+
+---
+
+## Phase 9: Environment & Configuration
+- [ ] **New Environment Variables**
+  - [ ] Search API keys (already exist)
+  - [ ] Agent-specific queue URLs
+  - [ ] Quality thresholds
+  - [ ] Max regeneration attempts
+
+---
+
+## Phase 10: Testing & Documentation
+- [ ] **Unit Tests**
+  - [ ] Agent service tests
+  - [ ] Message queue producer/consumer tests
+  - [ ] Evaluation algorithm tests
+
+- [ ] **Integration Tests**
+  - [ ] Agent-to-agent workflow test
+  - [ ] Full pipeline test with LocalStack
+
+- [ ] **Documentation**
+  - [ ] Update README with multi-agent architecture
+  - [ ] API documentation for new endpoints
+  - [ ] Queue setup guide
+
+---
+
+## Notes
+- Start with LocalStack for local development
+- Each agent should be independently deployable
+- Use exponential backoff for retries
+- Implement idempotency for message handling

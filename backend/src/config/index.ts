@@ -28,9 +28,17 @@ const envSchema = z.object({
   // S3
   S3_BUCKET_NAME: z.string().default('questionify-files'),
 
-  // SQS
+  // SQS - V1 Queues
   SQS_GENERATION_QUEUE_URL: z.string().optional(),
   SQS_FILE_QUEUE_URL: z.string().optional(),
+
+  // SQS - V2 Multi-Agent Queues
+  SQS_RESEARCH_QUEUE_URL: z.string().optional(),
+  SQS_QUESTION_GEN_QUEUE_URL: z.string().optional(),
+  SQS_JUDGE_QUEUE_URL: z.string().optional(),
+  SQS_FEEDBACK_QUEUE_URL: z.string().optional(),
+  SQS_APPROVAL_QUEUE_URL: z.string().optional(),
+  SQS_USER_UPDATE_QUEUE_URL: z.string().optional(),
 
   // SNS
   SNS_GENERATION_TOPIC_ARN: z.string().optional(),
@@ -68,6 +76,11 @@ const envSchema = z.object({
   // Logging
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('debug'),
   LOG_FORMAT: z.string().default('dev'),
+
+  // Agent Configuration
+  JUDGE_QUALITY_THRESHOLD: z.string().transform(Number).default('85'),
+  MAX_REGENERATION_ATTEMPTS: z.string().transform(Number).default('5'),
+  FRONTEND_POLL_INTERVAL: z.string().transform(Number).default('3000'),
 });
 
 // Parse and validate environment
@@ -122,8 +135,16 @@ export const config = {
 
   // Queue (SQS)
   queue: {
+    // V1 Queues
     generationQueueUrl: env.SQS_GENERATION_QUEUE_URL,
     fileQueueUrl: env.SQS_FILE_QUEUE_URL,
+    // V2 Multi-Agent Queues
+    researchQueueUrl: env.SQS_RESEARCH_QUEUE_URL,
+    questionGenQueueUrl: env.SQS_QUESTION_GEN_QUEUE_URL,
+    judgeQueueUrl: env.SQS_JUDGE_QUEUE_URL,
+    feedbackQueueUrl: env.SQS_FEEDBACK_QUEUE_URL,
+    approvalQueueUrl: env.SQS_APPROVAL_QUEUE_URL,
+    userUpdateQueueUrl: env.SQS_USER_UPDATE_QUEUE_URL,
   },
 
   // Pub/Sub (SNS)
@@ -175,6 +196,13 @@ export const config = {
   logging: {
     level: env.LOG_LEVEL,
     format: env.LOG_FORMAT,
+  },
+
+  // Agent Configuration
+  agents: {
+    judgeQualityThreshold: env.JUDGE_QUALITY_THRESHOLD,
+    maxRegenerationAttempts: env.MAX_REGENERATION_ATTEMPTS,
+    frontendPollInterval: env.FRONTEND_POLL_INTERVAL,
   },
 } as const;
 

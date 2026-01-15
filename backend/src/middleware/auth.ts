@@ -36,6 +36,7 @@ export const authenticate = async (
     const authHeader = req.headers.authorization;
     
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      logger.debug('Authentication failed: No token provided');
       throw AppError.unauthorized('No token provided');
     }
 
@@ -47,9 +48,11 @@ export const authenticate = async (
       decoded = jwt.verify(token, config.auth.jwtSecret) as JWTPayload;
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
+        logger.debug('Authentication failed: Token expired');
         throw AppError.unauthorized('Token expired');
       }
       if (error instanceof jwt.JsonWebTokenError) {
+        logger.debug('Authentication failed: Invalid token');
         throw AppError.unauthorized('Invalid token');
       }
       throw error;
@@ -59,12 +62,15 @@ export const authenticate = async (
     const user = await User.findById(decoded.userId);
     
     if (!user) {
+      logger.warn(`Authentication failed: User not found for ID ${decoded.userId}`);
       throw AppError.unauthorized('User not found');
     }
 
     // Attach user to request
     req.user = user;
     req.userId = user._id.toString();
+
+    logger.debug(`User authenticated: ${user.email}`);
 
     next();
   } catch (error) {

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { validationResult, ValidationChain } from 'express-validator';
 import { AppError } from '../utils/AppError';
+import logger from '../config/logger';
 
 /**
  * Validation middleware factory
@@ -29,6 +30,8 @@ export const validate = (validations: ValidationChain[]) => {
       return { message: err.msg };
     });
 
+    logger.debug(`Validation failed: ${formattedErrors.map(e => e.field || 'unknown').join(', ')}`);
+
     // Return validation error
     res.status(400).json({
       success: false,
@@ -46,6 +49,7 @@ export const requireFields = (fields: string[]) => {
     const missing = fields.filter(field => !(field in req.body));
     
     if (missing.length > 0) {
+      logger.debug(`Missing required fields: ${missing.join(', ')}`);
       next(AppError.badRequest(`Missing required fields: ${missing.join(', ')}`));
       return;
     }

@@ -1,0 +1,204 @@
+# Questionify V2 - Multi-Agent Architecture Walkthrough
+
+## Overview
+
+This document summarizes the implementation of the multi-agent communication architecture for Questionify V2, focusing on asynchronous agent-to-agent workflows for question generation, quality assurance, and iterative refinement.
+
+---
+
+## What Was Implemented
+
+### Phase 1: Queue Infrastructure ✅
+
+**Files Modified/Created:**
+- [init-aws.sh](file:///Users/sayantanpal100/Desktop/Questionify.ai/infrastructure/localstack/init-aws.sh) - Extended with 6 new SQS queues + 8 DLQs
+- [config/index.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/config/index.ts) - Added queue URLs and agent configuration
+- [.env.example](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/.env.example) - New environment variables
+
+**Queues Created:**
+| Queue | Purpose |
+|-------|---------|
+| `research-requests-queue` | Research Agent input |
+| `question-generation-queue` | Question Generation Agent input |
+| `judge-evaluation-queue` | Judge Agent input |
+| `feedback-queue` | Rejected questions for regeneration |
+| `approval-queue` | Approved questions |
+| `user-update-queue` | Frontend status updates |
+
+Each queue has a corresponding DLQ with max 5 retries.
+
+---
+
+### Phase 2: Database Schema Updates ✅
+
+**Files Created/Modified:**
+- [Question.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/models/Question.ts) - Enhanced with multi-agent tracking
+- [RequestTracking.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/models/RequestTracking.ts) - **NEW** - Tracks pipeline progress
+
+**New Question Fields:**
+- `status`: pending | generating | reviewing | approved | rejected | user_editing | regenerating
+- `questionId`: UUID for cross-system tracking
+- `requestId`: Links to RequestTracking
+- `currentVersion`: Iteration count
+- `evaluationHistory[]`: Judge evaluation history with quality scores
+- `userEdits[]`: User modification history
+
+---
+
+### Phase 3: Message Types ✅
+
+**File Created:**
+- [messageTypes.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/types/messageTypes.ts)
+
+**Message Schemas (Zod-validated):**
+1. [ResearchRequestMessage](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/types/messageTypes.ts#185-186) - Orchestrator → Research Agent
+2. [ResearchCompleteMessage](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/types/messageTypes.ts#201-202) - Research Agent → Question Generation Agent
+3. [QuestionGeneratedMessage](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/types/messageTypes.ts#222-223) - Question Generation Agent → Judge Agent (per question)
+4. [QuestionRejectedMessage](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/types/messageTypes.ts#244-245) - Judge Agent → Question Generation Agent (with feedback)
+5. [QuestionApprovedMessage](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/types/messageTypes.ts#262-263) - Judge Agent → Approval Queue
+6. [UserRegenerationRequestMessage](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/types/messageTypes.ts#282-283) - Frontend → Question Generation Agent
+
+Includes factory functions and validation helpers.
+
+---
+
+### Phase 4: Agent Services ✅
+
+**Files Created:**
+- [IAgent.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/agents/IAgent.ts) - Interface and BaseAgent class
+- [ResearchAgent.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/agents/ResearchAgent.ts)
+- [QuestionGenerationAgent.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/agents/QuestionGenerationAgent.ts)
+- [JudgeAgent.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/agents/JudgeAgent.ts)
+
+**Agent Capabilities:**
+
+| Agent | Key Features |
+|-------|-------------|
+| **ResearchAgent** | Web research via Serper/Brave, industry standards search |
+| **QuestionGenerationAgent** | AI-powered generation, feedback incorporation, per-question publishing |
+| **JudgeAgent** | Multi-criteria evaluation, independent research, quality scoring |
+
+**JudgeAgent Quality Criteria:**
+- Requirements alignment (25% weight)
+- Research accuracy (15%)
+- Difficulty match (15%)
+- Uniqueness (15%)
+- Clarity & grammar (15%)
+- Industry standards comparison (15%)
+
+---
+
+### Phase 5: Worker Infrastructure ✅
+
+**Files Created:**
+- [AgentWorker.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/workers/AgentWorker.ts) - Generic SQS polling worker
+- [agentWorkerMain.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/workers/agentWorkerMain.ts) - Unified entry point
+
+**NPM Scripts Added:**
+```bash
+npm run worker:agents    # Start multi-agent workers
+npm run worker:all       # Start both V1 and V2 workers
+```
+
+---
+
+## Architecture Diagram
+
+```mermaid
+graph TD
+    A[User Request] --> B[Orchestrator]
+    B --> C[Research Queue]
+    C --> D[Research Agent]
+    D --> E[Question Gen Queue]
+    E --> F[Question Gen Agent]
+    F --> |Per Question| G[Judge Queue]
+    G --> H[Judge Agent]
+    H --> |Approved| I[Approval Queue]
+    H --> |Rejected| J[Feedback Queue]
+    J --> F
+    I --> K[Database]
+    
+    H -.-> |Industry Research| L[Web Search]
+    D -.-> L
+```
+
+---
+
+## Configuration
+
+New environment variables in [.env.example](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/.env.example):
+
+```bash
+# Multi-Agent Queue URLs
+SQS_RESEARCH_QUEUE_URL=http://localhost:4566/000000000000/research-requests-queue
+SQS_QUESTION_GEN_QUEUE_URL=http://localhost:4566/000000000000/question-generation-queue
+SQS_JUDGE_QUEUE_URL=http://localhost:4566/000000000000/judge-evaluation-queue
+SQS_FEEDBACK_QUEUE_URL=http://localhost:4566/000000000000/feedback-queue
+SQS_APPROVAL_QUEUE_URL=http://localhost:4566/000000000000/approval-queue
+SQS_USER_UPDATE_QUEUE_URL=http://localhost:4566/000000000000/user-update-queue
+
+# Agent Configuration
+JUDGE_QUALITY_THRESHOLD=85     # Minimum score to approve (0-100)
+MAX_REGENERATION_ATTEMPTS=5    # Max retries before marking stuck
+FRONTEND_POLL_INTERVAL=3000    # Polling interval in ms
+```
+
+---
+
+## Microservices-Ready Design
+
+The implementation uses a **monolith-with-workers** approach designed for easy migration:
+
+1. **Common IAgent Interface** - All agents implement the same contract
+2. **Message-based Communication** - Well-defined Zod schemas
+3. **Externalized Configuration** - Queue URLs via environment variables
+4. **Independent Workers** - Each agent can run as a separate process
+
+To extract to microservices:
+1. Create new repo with agent code
+2. Install dependencies
+3. Configure queue URLs
+4. Deploy independently
+
+---
+
+### Phase 6: Orchestrator Enhancement ✅
+
+**Files Modified:**
+- [GenerationOrchestrator.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts)
+
+**New Methods:**
+| Method | Purpose |
+|--------|---------|
+| [startMultiAgentGeneration()](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts#379-463) | Initiates V2 workflow, creates RequestTracking, publishes to Research queue |
+| [aggregateClarificationData()](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts#464-492) | Collects conversation data for agents |
+| [buildUserRequirements()](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts#505-529) | Transforms generation requirements to message format |
+| [publishToResearchQueue()](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts#530-563) | Publishes to Research Agent queue |
+| [getMultiAgentRequestStatus()](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts#564-607) | Returns pipeline progress for polling |
+
+---
+
+### Phase 7: API Endpoints ✅
+
+**Files Created:**
+- [requestController.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/controllers/requestController.ts)
+- [requestRoutes.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/routes/requestRoutes.ts)
+
+**New Endpoints:**
+| Method | Route | Purpose |
+|--------|-------|---------|
+| POST | `/api/requests/:generationId/start` | Start multi-agent workflow |
+| GET | `/api/requests/:requestId/status` | Get pipeline status (for polling) |
+| GET | `/api/requests/:requestId/questions` | Get approved questions |
+| PUT | `/api/requests/questions/:questionId/edit` | Manual user edit |
+| POST | `/api/requests/questions/:questionId/regenerate` | User-triggered regeneration |
+| POST | `/api/requests/questions/bulk-regenerate` | Bulk regeneration |
+| GET | `/api/requests/agents/health` | Agent health status |
+
+---
+
+## Next Steps (Remaining Phases)
+
+- **Phase 8**: Frontend enhancements for real-time updates and polling
+- **Phase 9**: Additional configuration and monitoring
+- **Phase 10**: Testing and documentation
