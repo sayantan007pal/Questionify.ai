@@ -100,11 +100,11 @@ async function checkDatabaseHealth(): Promise<ComponentHealth> {
 async function checkQueueHealth(): Promise<ComponentHealth> {
   try {
     // Just check if queue provider is available
-    const queue = getQueueProvider();
+    const _queue = getQueueProvider();
     return {
       status: 'up',
     };
-  } catch (error) {
+  } catch (_error) {
     return {
       status: 'down',
       message: 'Queue provider not available',
@@ -131,7 +131,7 @@ async function checkAgentsHealth(): Promise<AgentHealthSummary> {
       activeWorkers: activeCount,
       totalWorkers: 4,
     };
-  } catch (error) {
+  } catch (_error) {
     return {
       status: 'down',
       activeWorkers: 0,

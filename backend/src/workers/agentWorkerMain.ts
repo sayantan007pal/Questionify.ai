@@ -1,6 +1,6 @@
 import logger from '../config/logger';
 import { createAgentWorkers } from './AgentWorker';
-import { generationWorker } from './generationWorker';
+// generationWorker is used for the V1 flow, not imported here for V2 agent workers
 
 /**
  * Multi-Agent Worker Main

@@ -1,5 +1,4 @@
-import { Request, Response, NextFunction } from 'express';
-import bcrypt from 'bcryptjs';
+import { Request, Response } from 'express';
 import { User } from '../models';
 import { generateToken, asyncHandler } from '../middleware';
 import { AppError } from '../utils';

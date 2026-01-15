@@ -6,12 +6,10 @@ import config from '../config';
 import logger from '../config/logger';
 
 // Extend Express Request to include user
-declare global {
-  namespace Express {
-    interface Request {
-      user?: IUserDocument;
-      userId?: string;
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    user?: IUserDocument;
+    userId?: string;
   }
 }
 
@@ -104,7 +102,7 @@ export const optionalAuth = async (
         req.user = user;
         req.userId = user._id.toString();
       }
-    } catch (error) {
+    } catch (_error) {
       // Silently ignore invalid tokens for optional auth
       logger.debug('Optional auth: Invalid token ignored');
     }

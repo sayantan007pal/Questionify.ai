@@ -87,7 +87,7 @@ export class ResearchAgent extends BaseAgent {
   /**
    * Update request tracking to researching status
    */
-  private async updateRequestStatus(requestId: string, generationId: string): Promise<void> {
+  private async updateRequestStatus(requestId: string, _generationId: string): Promise<void> {
     try {
       await RequestTracking.findOneAndUpdate(
         { requestId },
@@ -113,7 +113,7 @@ export class ResearchAgent extends BaseAgent {
     mainTopic: string,
     difficulty: string,
     useCase: string,
-    sourceContentPreview: string
+    _sourceContentPreview: string
   ): Promise<ResearchData> {
     logger.info(`${this.name}: Researching topics: ${topics.join(', ')}`);
 

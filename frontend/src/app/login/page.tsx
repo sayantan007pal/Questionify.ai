@@ -166,7 +166,7 @@ export default function LoginPage() {
 
           {/* Register Link */}
           <p className="mt-8 text-center text-dark-500 dark:text-dark-400">
-            Don't have an account?{' '}
+            Don&apos;t have an account?{' '}
             <Link href="/register" className="text-primary-500 hover:text-primary-600 font-medium">
               Create one
             </Link>

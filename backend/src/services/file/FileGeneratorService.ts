@@ -4,7 +4,7 @@ import { IQuestionDocument } from '../../models';
 import { getStorageProvider } from '../../providers/cloud';
 import { OutputFormat } from '../../types';
 import { generateId } from '../../utils';
-import config from '../../config';
+// config not used - output formats configured elsewhere
 import logger from '../../config/logger';
 
 /**
@@ -130,7 +130,7 @@ export class FileGeneratorService {
         fileSize: buffer.length,
         downloadUrl,
       };
-    } catch (error) {
+    } catch (_error) {
       logger.warn('Storage not available, returning buffer info only');
       return {
         fileName,

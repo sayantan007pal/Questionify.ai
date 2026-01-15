@@ -162,7 +162,7 @@ export const getDownloadUrl = asyncHandler(async (req: Request, res: Response) =
         expiresAt,
       },
     });
-  } catch (error) {
+  } catch (_error) {
     throw AppError.serviceUnavailable('Unable to generate download URL');
   }
 });
@@ -242,7 +242,7 @@ export const deleteFile = asyncHandler(async (req: Request, res: Response) => {
   try {
     const storage = getStorageProvider();
     await storage.delete(file.s3Key);
-  } catch (error) {
+  } catch (_error) {
     logger.warn(`Failed to delete file from storage: ${file.s3Key}`);
   }
 

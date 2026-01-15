@@ -188,7 +188,7 @@ export const regenerateQuestionV2 = async (
 ): Promise<void> => {
   try {
     const { questionId } = req.params;
-    const { feedback } = req.body;
+    const { feedback: _feedback } = req.body;
 
     if (!questionId) {
       throw AppError.badRequest('Question ID is required');
@@ -241,7 +241,7 @@ export const bulkRegenerateQuestions = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { questionIds, feedback } = req.body;
+    const { questionIds, feedback: _feedback } = req.body;
 
     if (!questionIds || !Array.isArray(questionIds) || questionIds.length === 0) {
       throw AppError.badRequest('Question IDs array is required');

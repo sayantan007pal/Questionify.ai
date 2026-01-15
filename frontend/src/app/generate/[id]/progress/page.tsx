@@ -35,7 +35,7 @@ export default function ProgressPage() {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
   const { currentGeneration } = useAppSelector((state) => state.generation);
   
-  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
+
 
   useEffect(() => {
     dispatch(checkAuth());
@@ -49,17 +49,15 @@ export default function ProgressPage() {
 
   // Poll for progress updates
   useEffect(() => {
-    if (id && currentGeneration?.status !== 'completed' && currentGeneration?.status !== 'failed') {
-      const interval = setInterval(() => {
-        dispatch(pollProgress(id));
-      }, 3000); // Poll every 3 seconds
-      
-      setPollingInterval(interval);
-      
-      return () => clearInterval(interval);
-    } else if (pollingInterval) {
-      clearInterval(pollingInterval);
+    if (!id || currentGeneration?.status === 'completed' || currentGeneration?.status === 'failed') {
+      return;
     }
+    
+    const interval = setInterval(() => {
+      dispatch(pollProgress(id));
+    }, 3000); // Poll every 3 seconds
+    
+    return () => clearInterval(interval);
   }, [dispatch, id, currentGeneration?.status]);
 
   // Redirect to results when completed

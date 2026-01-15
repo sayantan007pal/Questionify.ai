@@ -94,7 +94,7 @@ export class GenerationOrchestrator {
       await this.updateProgress(generationId, 75);
 
       // Step 5: Quality check
-      const qualityResult = await aiAgentService.checkQuality(
+      const _qualityResult = await aiAgentService.checkQuality(
         questions,
         research.rawContent.substring(0, 5000)
       );
@@ -136,7 +136,7 @@ export class GenerationOrchestrator {
         generationId,
         timestamp: new Date().toISOString(),
       });
-    } catch (error) {
+    } catch (_error) {
       logger.warn('Queue not available, processing synchronously');
       // If queue is not available, start synchronously
       await this.startGeneration(generationId);
@@ -291,7 +291,7 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
         ...update,
         timestamp: new Date().toISOString(),
       });
-    } catch (error) {
+    } catch (_error) {
       // PubSub might not be available in development
       logger.debug('PubSub not available for status update');
     }

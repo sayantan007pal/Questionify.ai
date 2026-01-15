@@ -131,6 +131,7 @@ export function createAgentWorkers(): {
   judgeWorker: AgentWorker;
   feedbackWorker: AgentWorker;
 } {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { getResearchAgent, getQuestionGenerationAgent, getJudgeAgent } = require('../services/agents');
 
   return {

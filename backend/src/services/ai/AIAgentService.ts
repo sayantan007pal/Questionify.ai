@@ -129,7 +129,7 @@ export class AIAgentService {
       }
 
       return JSON.parse(jsonStr.trim()) as T;
-    } catch (error) {
+    } catch (_error) {
       logger.error('Failed to parse AI response as JSON:', response.content);
       throw new Error('Failed to parse AI response');
     }

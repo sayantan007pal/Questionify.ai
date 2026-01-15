@@ -61,6 +61,7 @@ export function sanitizeString(str: string): string {
   return str
     .trim()
     .replace(/[<>]/g, '') // Remove potential HTML
+    // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x1F\x7F]/g, ''); // Remove control characters
 }
 

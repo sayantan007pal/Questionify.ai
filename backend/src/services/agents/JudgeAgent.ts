@@ -1,6 +1,6 @@
 import { BaseAgent, QueueMessage } from './IAgent';
 import { getQueueProvider } from '../../providers/cloud';
-import { webResearchService } from '../research';
+// webResearchService not used directly in JudgeAgent - research is done inline
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
@@ -109,7 +109,7 @@ export class JudgeAgent extends BaseAgent {
 
       const questionMsg: QuestionGeneratedMessage = validation.data;
       const { 
-        generationId, 
+        generationId: _generationId, 
         question, 
         metadata, 
         clarificationData, 
@@ -469,7 +469,7 @@ export class JudgeAgent extends BaseAgent {
   private async updateRequestTracking(
     requestId: string,
     approved: boolean,
-    attemptNumber: number
+    _attemptNumber: number
   ): Promise<void> {
     try {
       const update: Record<string, unknown> = {

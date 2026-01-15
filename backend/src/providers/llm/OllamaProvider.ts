@@ -127,7 +127,7 @@ export class OllamaProvider extends BaseLLMProvider {
               if (data.response) {
                 yield data.response;
               }
-            } catch (parseError) {
+            } catch (_parseError) {
               // Skip malformed JSON lines
               logger.warn('Ollama: Failed to parse streaming response line');
             }
@@ -142,7 +142,7 @@ export class OllamaProvider extends BaseLLMProvider {
           if (data.response) {
             yield data.response;
           }
-        } catch (parseError) {
+        } catch (_parseError) {
           // Skip malformed JSON
         }
       }

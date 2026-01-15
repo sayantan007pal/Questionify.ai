@@ -88,7 +88,7 @@ export class WebResearchService {
   async performComprehensiveResearch(
     topic: string,
     difficulty: string,
-    useCase: string
+    _useCase: string
   ): Promise<ResearchResult> {
     logger.info(`Performing comprehensive research for: ${topic}`);
 
