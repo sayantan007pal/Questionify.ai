@@ -1,293 +1,229 @@
-# Questionify.ai
+# Questionify.ai 🎯
 
-An AI-powered question generation platform that uses agentic workflows to create high-quality educational content. Think of it as having a knowledgeable assistant who can research topics, understand your requirements, and generate comprehensive question banks with consistent quality.
+> AI-powered interview platform with Rubric-Based AI Evaluation
 
-## What's This About?
-
-Creating quality educational assessments is time-consuming. Educators spend countless hours writing questions, ensuring variety, and maintaining consistent difficulty levels. Questionify.ai solves this by:
-
-- Using multiple AI models (GPT-4, Claude, Gemini, or local models via Ollama)
-- Implementing an agentic workflow for requirements gathering and clarification
-- Researching topics to avoid duplicate or low-quality questions
-- Generating questions with quality scoring and plagiarism checks
-- Supporting multiple export formats (JSON, CSV, PDF, Moodle, Canvas)
-
-## Project Structure
-
-This is a monorepo with three packages that work together:
-
-```
-questionify/
-├── frontend/          # Next.js app - user interface for question generation
-├── backend/           # Express API - handles generation, auth, AI orchestration
-├── shared/            # Types, validators, constants - shared between both
-├── package.json       # Workspace config
-└── docker-compose.yml # MongoDB for local dev
-```
-
-**Frontend** is built with Next.js 14, TailwindCSS, and shadcn/ui components. State management with Redux Toolkit.
-
-**Backend** follows a modular monolith pattern with clear separation of concerns. Each feature lives in its own module with defined boundaries.
-
-**Shared** has TypeScript types and Zod schemas for consistent validation across packages.
-
-## Data Models Architecture
-
-The backend uses MongoDB with Mongoose for data persistence. Here's the core data model:
-
-### Entity Relationship
-
-```mermaid
-erDiagram
-    User ||--o{ Generation : creates
-    User ||--o{ Conversation : participates
-    Generation ||--o{ Question : produces
-    Generation ||--|| Conversation : has
-    Question ||--o| Question : "previous version"
-    
-    User {
-        ObjectId _id
-        string email
-        string passwordHash
-        object profile
-        object preferences
-        object subscription
-        object usage
-    }
-    
-    Generation {
-        ObjectId _id
-        ObjectId userId
-        string status
-        object input
-        object chat
-        object refinedRequirements
-        object research
-        array questions
-        string jobId
-        object progress
-    }
-    
-    Question {
-        ObjectId _id
-        ObjectId generationId
-        object content
-        object metadata
-        object quality
-        object userFeedback
-        number version
-    }
-    
-    Conversation {
-        ObjectId _id
-        ObjectId generationId
-        ObjectId userId
-        array messages
-        object context
-    }
-```
-
-### Core Models
-
-| Model | Purpose | Key Features |
-|-------|---------|--------------|
-| **User** | Authentication & profiles | Subscription tiers (free/pro/enterprise), usage tracking, preferences |
-| **Generation** | Question generation workflow | Status tracking, research audit trail, progress monitoring |
-| **Question** | Generated questions | Quality metrics, versioning, user feedback, Bloom's taxonomy |
-| **Conversation** | Clarification chat flow | Message history, stage tracking, pending clarifications |
-
-### Model Details
-
-#### User Model (`models/User.model.ts`)
-- **Authentication**: Email/password with bcrypt hashing
-- **Profile**: Name, organization, role
-- **Preferences**: Default difficulty, export format, questions per file
-- **Subscription**: Plan (free/pro/enterprise), status, expiration
-- **Usage Tracking**: Questions generated, monthly limits, reset dates
-
-#### Generation Model (`models/Generation.model.ts`)
-- **Status Workflow**: `requirements_gathering` → `researching` → `generating` → `completed`
-- **Input Tracking**: Source text, URLs, extracted topics, user requirements
-- **Research Audit**: Queries executed, sources found, existing questions detected
-- **Progress**: Real-time stage, percentage, sub-task tracking
-
-#### Question Model (`models/Question.model.ts`)
-- **Content**: Question text, type, options, correct answer, explanation, hints
-- **Metadata**: Topic, subtopics, difficulty, Bloom's level, estimated time, tags
-- **Quality Scores**: Uniqueness, relevance, clarity, plagiarism check, AI confidence
-- **Versioning**: Track edits with previous version references
-
-#### Conversation Model (`models/Conversation.model.ts`)
-- **Messages**: Role (user/assistant/system), content, metadata, attachments
-- **Context**: Current stage, pending clarifications, resolved issues
-- **Stages**: `topic_extraction` → `requirements_clarification` → `final_confirmation`
-
-### Database Indexes
-
-Optimized for common query patterns:
-
-```typescript
-// Generation: User history and status queries
-{ userId: 1, createdAt: -1 }
-{ status: 1, createdAt: -1 }
-{ jobId: 1 }
-
-// Question: Topic and difficulty filtering
-{ generationId: 1 }
-{ 'metadata.topic': 1, 'metadata.difficulty': 1 }
-
-// Conversation: Generation lookup
-{ generationId: 1 }
-```
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20+ (we use native fetch)
-- Docker (for MongoDB, unless you have one running)
-- An API key from OpenAI, Anthropic, or Google... OR run Ollama locally
-
-### Setup
-
-```bash
-# Clone and enter
-git clone <your-repo-url>
-cd questionify
-
-# Copy the env template
-cp .env.example .env
-
-# Configure your AI provider in .env
-# AI_PROVIDER=openai
-# OPENAI_API_KEY=sk-...
-
-# Install dependencies (from project root)
-npm install
-
-# Fire up MongoDB
-docker-compose up -d
-
-# Build the shared package
-npm run build:shared
-
-# Run development servers
-npm run dev:frontend   # Opens at http://localhost:3000
-npm run dev:backend    # API at http://localhost:4000
-```
-
-### Local Models (No API Costs)
-
-Ollama lets you run open-source models locally:
-
-```bash
-# Install
-brew install ollama  # macOS
-# or: curl -fsSL https://ollama.com/install.sh | sh  # Linux
-
-# Start and pull models
-ollama serve
-ollama pull llama3.2
-ollama pull nomic-embed-text
-
-# Update .env
-AI_PROVIDER=ollama
-OLLAMA_MODEL=llama3.2
-```
-
-## AI Provider Configuration
-
-Swap providers easily via environment variables:
-
-```bash
-# OpenAI
-AI_PROVIDER=openai
-OPENAI_API_KEY=sk-...
-
-# Anthropic Claude
-AI_PROVIDER=anthropic
-ANTHROPIC_API_KEY=sk-ant-...
-
-# Google Gemini
-AI_PROVIDER=gemini
-GEMINI_API_KEY=...
-
-# Azure OpenAI
-AI_PROVIDER=azure-openai
-AZURE_OPENAI_API_KEY=...
-AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com
-
-# Ollama (local)
-AI_PROVIDER=ollama
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=llama3.2
-```
-
-## Architecture Decisions
-
-**Modular Monolith** - Code is organized for future splitting, but runs in one process for simplicity.
-
-**Factory Pattern for AI Providers** - Adding a new provider means implementing one interface.
-
-**Agentic Workflow** - Multi-step generation with clarification and research phases.
-
-**Quality Scoring** - Every generated question gets uniqueness, relevance, and clarity scores.
-
-**Version Control** - Questions can be edited while maintaining history.
-
-## What's Working
-
-- [x] User authentication (register, login, JWT tokens)
-- [x] MongoDB models with Mongoose
-- [x] Multi-provider AI integration
-- [x] Database connection management
-- [x] Frontend scaffolding
-
-## What's Next
-
-- [ ] Question generation workflow
-- [ ] Clarification conversation flow
-- [ ] Research agent for topic analysis
-- [ ] Quality scoring pipeline
-- [ ] Export to multiple formats
-- [ ] Admin dashboard
-
-## Development
-
-```bash
-# Development
-npm run dev:frontend
-npm run dev:backend
-
-# Quality checks
-npm run lint
-npm run format
-npm run type-check
-
-# Production
-npm run build
-```
-
-## Environment Variables
-
-Key variables (see `.env.example` for full list):
-
-| Variable | Description |
-|----------|-------------|
-| `AI_PROVIDER` | AI backend: openai, anthropic, gemini, ollama, azure-openai |
-| `MONGODB_URI` | Database connection string |
-| `JWT_SECRET` | Authentication secret (32+ chars) |
-| `CORS_ORIGIN` | Frontend URL for CORS |
-
-## Contributing
-
-PRs welcome. Keep code style consistent and add tests for non-trivial changes.
-
-## License
-
-MIT - Use freely, no liability.
+[![Backend Build](https://img.shields.io/badge/backend-passing-brightgreen)](./questionify-backend)
+[![Frontend Build](https://img.shields.io/badge/frontend-passing-brightgreen)](./questionify-frontend)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.4+-blue)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-20+-green)](https://nodejs.org/)
 
 ---
 
-Built to help educators create better assessments in less time.
+## 📁 Project Structure
 
+This repository contains two independently deployable applications:
+
+```text
+questionify.ai/
+├── questionify-backend/     # Express.js TypeScript API
+│   ├── src/
+│   │   ├── config/          # Configuration files
+│   │   ├── core/            # Core classes (BaseService, BaseController)
+│   │   ├── infrastructure/  # Database, middleware, providers
+│   │   ├── modules/         # Feature modules
+│   │   └── shared/          # Shared types, validators, constants
+│   ├── Dockerfile           # Production Docker build
+│   ├── docker-compose.yml   # Local dev with MongoDB
+│   └── README.md            # Backend documentation
+│
+├── questionify-frontend/    # Next.js 14+ TypeScript app
+│   ├── src/
+│   │   ├── app/             # Next.js App Router pages
+│   │   ├── components/      # React components
+│   │   ├── lib/             # Utility functions
+│   │   ├── store/           # Redux store
+│   │   └── shared/          # Shared types, validators, constants
+│   ├── Dockerfile           # Production Docker build
+│   └── README.md            # Frontend documentation
+│
+└── implementation plans/    # Project documentation
+```
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- Node.js 20+
+- npm 10+
+- MongoDB (local or cloud)
+
+### Backend
+
+```bash
+cd questionify-backend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Backend will be available at `http://localhost:4000`
+
+### Frontend
+
+```bash
+cd questionify-frontend
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Frontend will be available at `http://localhost:3000`
+
+## 🐳 Docker Deployment
+
+### Backend with MongoDB
+
+```bash
+cd questionify-backend
+docker-compose up -d
+```
+
+### Frontend
+
+```bash
+cd questionify-frontend
+docker build -t questionify-frontend .
+docker run -p 3000:3000 questionify-frontend
+```
+
+## 🏗️ Architecture
+
+### Backend Architecture
+
+The backend follows a **modular monolith** architecture with clean separation:
+
+- **Modules**: Feature-based organization (auth, evaluation, interview, etc.)
+- **Core**: Base classes for services and controllers
+- **Infrastructure**: Database models, providers, middleware
+- **Shared**: Types, validators, constants shared across modules
+
+### Type System
+
+The project uses a hybrid typing approach for Mongoose:
+
+- **Mongoose Models**: Use `Types.ObjectId` for document references
+- **API Types**: Use `string` IDs (after `toJSON` transformation)
+- **Runtime Safety**: `toJSON` transforms automatically convert ObjectId → string
+
+### AI Provider Architecture
+
+AI providers are designed as pluggable modules using native `fetch`:
+
+| Provider | Status | SDK Required |
+|----------|--------|--------------|
+| OpenAI | ✅ Ready | No (REST API) |
+| Anthropic | ✅ Ready | No (REST API) |
+| Google Gemini | ✅ Ready | No (REST API) |
+| Azure OpenAI | ✅ Ready | No (REST API) |
+| Ollama | ✅ Ready | No (REST API) |
+| Custom LLM | ✅ Ready | No (REST API) |
+
+> **Note**: AI providers and storage providers are excluded from TypeScript compilation by design. They use dynamic imports for optional cloud SDK dependencies.
+
+## 📦 Shared Code
+
+Both projects contain a `src/shared/` directory with:
+
+- **Types**: Shared interfaces and type definitions
+- **Validators**: Common validation schemas (Zod)
+- **Constants**: Application-wide constants
+
+When making changes to shared code, ensure both projects are updated accordingly.
+
+## 🔧 Development Commands
+
+### Backend
+
+```bash
+npm run dev          # Start development server
+npm run build        # Build for production
+npm run type-check   # Run TypeScript type checking
+npm run lint         # Run ESLint
+npm run lint:fix     # Fix ESLint issues
+npm run format       # Format with Prettier
+npm run test         # Run tests
+```
+
+### Frontend
+
+```bash
+npm run dev          # Start development server
+npm run build        # Build for production
+npm run lint         # Run ESLint
+npm run format       # Format with Prettier
+```
+
+## 🔧 CI/CD
+
+Both projects include GitHub Actions workflows (`.github/workflows/ci.yml`) that:
+
+1. Run linting and type checking
+2. Build the application
+3. Build Docker images
+4. Deploy (configure your deployment target)
+
+## 📚 Documentation
+
+- [Backend README](./questionify-backend/README.md)
+- [Frontend README](./questionify-frontend/README.md)
+
+## 🛠️ Tech Stack
+
+### Backend
+
+| Technology | Version | Purpose |
+|------------|---------|---------|
+| Node.js | 20+ | Runtime |
+| Express.js | 4.x | Web framework |
+| TypeScript | 5.4+ | Type safety |
+| MongoDB | 7.x | Database |
+| Mongoose | 8.x | ODM |
+| Zod | 3.x | Validation |
+| Winston | 3.x | Logging |
+
+### Frontend
+
+| Technology | Version | Purpose |
+|------------|---------|---------|
+| Next.js | 14+ | React framework |
+| React | 18 | UI library |
+| TypeScript | 5.4+ | Type safety |
+| TailwindCSS | 3.x | Styling |
+| Redux Toolkit | 2.x | State management |
+| Radix UI | Latest | Accessible components |
+
+## ⚙️ Environment Configuration
+
+### Backend Environment Variables
+
+```env
+# Server
+PORT=4000
+NODE_ENV=development
+
+# Database
+MONGODB_URI=mongodb://localhost:27017/questionify
+
+# Auth
+JWT_SECRET=your-jwt-secret
+JWT_EXPIRES_IN=7d
+
+# AI Providers (configure as needed)
+OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
+GEMINI_API_KEY=AI...
+```
+
+See `.env.example` files for complete configuration options.
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature/amazing-feature`
+3. Commit your changes: `git commit -m 'Add amazing feature'`
+4. Push to the branch: `git push origin feature/amazing-feature`
+5. Open a Pull Request
+
+## 📄 License
+
+UNLICENSED - Private

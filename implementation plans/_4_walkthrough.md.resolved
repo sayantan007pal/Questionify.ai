@@ -1,0 +1,190 @@
+# Monorepo to Separate Deployments - Walkthrough
+
+This document summarizes the conversion of Questionify.ai from a monorepo architecture to two independently deployable projects.
+
+## Summary of Changes
+
+### Before: Monorepo Structure
+
+```text
+questionify.ai/
+├── backend/           # Express.js backend (npm workspace)
+├── frontend/          # Next.js frontend (npm workspace)
+├── shared/            # Shared types package (npm workspace)
+├── package.json       # Root workspace config
+└── tsconfig.base.json # Shared TypeScript config
+```
+
+- Used npm workspaces with `@questionify/shared` as internal dependency
+- Single `npm install` at root installed all packages
+- Shared code required workspace protocol (`workspace:*`)
+
+### After: Separate Projects
+
+```text
+questionify.ai/
+├── questionify-backend/
+│   ├── src/
+│   │   ├── shared/    # Copied shared types
+│   │   └── ...
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   ├── .github/workflows/ci.yml
+│   └── README.md
+│
+├── questionify-frontend/
+│   ├── src/
+│   │   ├── shared/    # Copied shared types
+│   │   └── ...
+│   ├── Dockerfile
+│   ├── .github/workflows/ci.yml
+│   └── README.md
+│
+└── README.md          # Updated root documentation
+```
+
+---
+
+## Files Created
+
+### Backend Project (`questionify-backend/`)
+
+| File | Purpose |
+| ---- | ------- |
+| [package.json](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/package.json) | Standalone dependencies with Docker scripts |
+| [tsconfig.json](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/tsconfig.json) | Standalone config with inlined base options |
+| [Dockerfile](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/Dockerfile) | Multi-stage production build |
+| [docker-compose.yml](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/docker-compose.yml) | Local dev with MongoDB |
+| [.env.example](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/.env.example) | Backend environment variables |
+| [.github/workflows/ci.yml](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/.github/workflows/ci.yml) | CI/CD pipeline |
+| [README.md](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/README.md) | Project documentation |
+| [.gitignore](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/.gitignore) | Git ignore patterns |
+| [.dockerignore](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/.dockerignore) | Docker build exclusions |
+| [.npmrc](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-backend/.npmrc) | npm configuration |
+
+### Frontend Project (`questionify-frontend/`)
+
+| File | Purpose |
+| ---- | ------- |
+| [package.json](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/package.json) | Standalone dependencies with Docker scripts |
+| [tsconfig.json](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/tsconfig.json) | Standalone config with shared path alias |
+| [next.config.mjs](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/next.config.mjs) | Added `output: 'standalone'` for Docker |
+| [Dockerfile](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/Dockerfile) | Next.js optimized multi-stage build |
+| [.env.example](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/.env.example) | Frontend environment variables |
+| [.github/workflows/ci.yml](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/.github/workflows/ci.yml) | CI/CD pipeline |
+| [README.md](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/README.md) | Project documentation |
+| [.gitignore](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/.gitignore) | Git ignore patterns |
+| [.dockerignore](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/.dockerignore) | Docker build exclusions |
+| [.npmrc](file:///Users/sayantanpal100/Desktop/Questionify.ai/questionify-frontend/.npmrc) | npm configuration |
+
+---
+
+## Key Changes Made
+
+### 1. Shared Code Strategy
+
+Instead of publishing `@questionify/shared` to npm, the shared code was copied into both projects:
+
+- **Backend**: `src/shared/` with `@shared` path alias
+- **Frontend**: `src/shared/` with `@/shared` path alias
+
+### 2. Import Updates
+
+```diff
+# Backend files
+- import { HttpStatus } from '@questionify/shared';
++ import { HttpStatus } from '@shared';
+
+# Frontend files
+- import { IUserProfile } from '@questionify/shared';
++ import { IUserProfile } from '@/shared';
+```
+
+### 3. Docker Configuration
+
+Both projects now have production-ready Dockerfiles:
+
+**Backend** - Multi-stage build with:
+- Node.js 20 Alpine base
+- Non-root user for security
+- Health check endpoint
+- Production-optimized `npm ci --omit=dev`
+
+**Frontend** - Next.js standalone output with:
+- Three-stage build (deps → build → runner)
+- Static file optimization
+- Non-root user for security
+
+### 4. CI/CD Pipelines
+
+Both projects include GitHub Actions workflows that:
+1. Lint and type-check code
+2. Build the application
+3. Build Docker images on main branch
+4. Deploy placeholders (configure for your platform)
+
+---
+
+## Files Removed
+
+The following original monorepo files were removed:
+
+- `backend/` (replaced by `questionify-backend/`)
+- `frontend/` (replaced by `questionify-frontend/`)
+- `shared/` (code copied into both projects)
+- [package.json](file:///Users/sayantanpal100/Desktop/Questionify.ai/package.json) (root workspace config)
+- [tsconfig.base.json](file:///Users/sayantanpal100/Desktop/Questionify.ai/tsconfig.base.json) (inlined into each project)
+- [docker-compose.yml](file:///Users/sayantanpal100/Desktop/Questionify.ai/docker-compose.yml) (moved to backend project)
+- [eslint.config.mjs](file:///Users/sayantanpal100/Desktop/Questionify.ai/eslint.config.mjs)
+- [.prettierrc](file:///Users/sayantanpal100/Desktop/Questionify.ai/.prettierrc)
+- [.prettierignore](file:///Users/sayantanpal100/Desktop/Questionify.ai/.prettierignore)
+- [.env.example](file:///Users/sayantanpal100/Desktop/Questionify.ai/.env.example) (split into project-specific files)
+
+---
+
+## Verification Needed
+
+> [!IMPORTANT]
+> There's an npm cache ownership issue that needs to be fixed before installing dependencies:
+> ```bash
+> sudo chown -R $(whoami) ~/.npm
+> ```
+
+### Manual Verification Steps
+
+1. **Fix npm cache** (one-time):
+   ```bash
+   sudo chown -R $(whoami) ~/.npm
+   ```
+
+2. **Backend build test**:
+   ```bash
+   cd questionify-backend
+   npm install
+   npm run build
+   ```
+
+3. **Frontend build test**:
+   ```bash
+   cd questionify-frontend
+   npm install
+   npm run build
+   ```
+
+4. **Docker build test**:
+   ```bash
+   cd questionify-backend
+   docker build -t questionify-backend .
+   
+   cd ../questionify-frontend
+   docker build -t questionify-frontend .
+   ```
+
+---
+
+## Next Steps
+
+1. **Fix npm cache**: Run `sudo chown -R $(whoami) ~/.npm`
+2. **Test builds**: Install and build both projects
+3. **Configure deployment**: Update CI/CD workflows with your deployment targets
+4. **Separate repositories** (optional): If desired, split into separate Git repos
