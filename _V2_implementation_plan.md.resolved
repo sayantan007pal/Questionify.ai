@@ -1,0 +1,335 @@
+# Questionify V2 - Multi-Agent Communication Architecture
+
+## Overview
+Extend the existing Questionify platform with a sophisticated multi-agent communication system using AWS SQS for asynchronous agent-to-agent communication, implementing a Research → Question Generation → Judge pipeline with iterative feedback loops.
+
+## User Review Required
+
+> [!IMPORTANT]
+> **Deployment Strategy Decision**: This implementation uses a monolith-with-workers approach where all agents run as workers within the same codebase. For a fully microservices approach (independent agent deployments), additional infrastructure changes would be needed.
+
+> [!WARNING]
+> **Breaking Changes**: The Question model schema will be extended with new fields. Existing questions in the database will need migration scripts to add default values for new fields.
+
+---
+
+## Current Architecture Analysis
+
+The existing codebase already has:
+- ✅ [SQSQueueProvider](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/providers/cloud/SQSQueueProvider.ts#15-109) - SQS integration with LocalStack support
+- ✅ `SNSPubSubProvider` - SNS integration
+- ✅ [GenerationWorker](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/workers/generationWorker.ts#10-126) - SQS polling pattern
+- ✅ [AIAgentService](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/ai/AIAgentService.ts#93-355) - LLM operations (topic extraction, clarification, synthesis, quality checks)
+- ✅ [WebResearchService](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/research/WebResearchService.ts#33-208) - Serper/Brave search integration
+- ✅ [GenerationOrchestrator](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts#23-369) - Workflow coordination
+- ✅ LocalStack docker-compose configuration
+
+---
+
+## Proposed Changes
+
+### Infrastructure
+
+#### [NEW] [init-queues.sh](file:///Users/sayantanpal100/Desktop/Questionify.ai/infrastructure/localstack/init-queues.sh)
+Create all required SQS queues including DLQs:
+- `research-requests-queue` + DLQ
+- `question-generation-queue` + DLQ
+- `judge-evaluation-queue` + DLQ
+- `feedback-queue` + DLQ
+- `approval-queue` + DLQ
+- `user-update-queue` + DLQ
+
+---
+
+### Database Models
+
+#### [MODIFY] [Question.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/models/Question.ts)
+Extend schema with multi-agent tracking fields:
+- Add `status`: 'pending' | 'generating' | 'reviewing' | 'approved' | 'rejected' | 'user_editing'
+- Add `questionId`: unique UUID for cross-system tracking
+- Add `requestId`: link to parent request
+- Add `currentVersion`: number for iteration tracking
+- Add `evaluationHistory`: array of judge evaluations
+- Add `userEdits`: array of user modifications
+- Add indexes for status-based queries
+
+#### [NEW] [RequestTracking.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/models/RequestTracking.ts)
+New model for tracking multi-stage request progress:
+```typescript
+{
+  requestId: string,
+  userId: ObjectId,
+  generationId: ObjectId,
+  status: 'researching' | 'generating' | 'reviewing' | 'complete' | 'failed',
+  totalQuestions: number,
+  approvedQuestions: number,
+  rejectedQuestions: number,
+  stages: {
+    clarification: { status, completedAt },
+    research: { status, data, completedAt },
+    generation: { status, progress },
+    review: { status, progress }
+  },
+  clarificationData: object,
+  userRequirements: object
+}
+```
+
+---
+
+### Message Types
+
+#### [NEW] [messageTypes.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/types/messageTypes.ts)
+Define strongly-typed message schemas:
+```typescript
+// Message type constants
+type MessageType = 
+  | 'RESEARCH_REQUEST'
+  | 'RESEARCH_COMPLETE'
+  | 'QUESTION_GENERATED'
+  | 'QUESTION_REJECTED'
+  | 'QUESTION_APPROVED'
+  | 'USER_REGENERATION_REQUEST';
+
+// Interface definitions with Zod validation
+interface ResearchRequestMessage { ... }
+interface ResearchCompleteMessage { ... }
+interface QuestionGeneratedMessage { ... }  // Per-question
+interface QuestionRejectedMessage { ... }    // With detailed feedback
+interface QuestionApprovedMessage { ... }
+interface UserRegenerationMessage { ... }
+```
+
+---
+
+### Agent Services
+
+#### [NEW] [ResearchAgent.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/agents/ResearchAgent.ts)
+Enhanced research agent with SQS integration:
+- Consumes from `research-requests-queue`
+- Leverages existing [WebResearchService](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/research/WebResearchService.ts#33-208) for searches
+- Publishes `RESEARCH_COMPLETE` to `question-generation-queue`
+- Includes clarification data passthrough
+
+#### [NEW] [QuestionGenerationAgent.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/agents/QuestionGenerationAgent.ts)
+Question synthesis with feedback incorporation:
+- Consumes from `question-generation-queue` AND `feedback-queue`
+- Uses `AIAgentService.synthesizeQuestions()` with enhancements
+- Publishes ONE message per question to `judge-evaluation-queue`
+- Incorporates Judge feedback for regeneration
+- Tracks attempt count per question
+
+#### [NEW] [JudgeAgent.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/agents/JudgeAgent.ts)
+Quality assurance agent:
+- Consumes individual questions from `judge-evaluation-queue`
+- Multi-criteria evaluation:
+  - User requirements alignment (0-100)
+  - Research data accuracy (0-100)
+  - Difficulty level match (0-100)
+  - Uniqueness/plagiarism check (0-100)
+  - Clarity and grammar (0-100)
+- Decision logic: `overallScore >= JUDGE_QUALITY_THRESHOLD`
+- If approved: save to DB, publish to `approval-queue`
+- If rejected: generate feedback, publish to `feedback-queue`
+
+---
+
+### Worker Infrastructure
+
+#### [NEW] [AgentWorker.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/workers/AgentWorker.ts)
+Generic worker base class with:
+- Queue polling with long polling
+- Message parsing and validation
+- Error handling with DLQ routing
+- Exponential backoff retry logic
+- Idempotency handling via message deduplication
+
+#### [NEW] [ResearchWorker.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/workers/ResearchWorker.ts)
+Extends `AgentWorker` for Research Agent
+
+#### [NEW] [QuestionGenerationWorker.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/workers/QuestionGenerationWorker.ts)
+Extends `AgentWorker`, polls both generation and feedback queues
+
+#### [NEW] [JudgeWorker.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/workers/JudgeWorker.ts)
+Extends `AgentWorker` for Judge Agent
+
+#### [NEW] [workerMain.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/workerMain.ts)
+Unified worker entry point that starts all agent workers
+
+---
+
+### Orchestrator Enhancement
+
+#### [MODIFY] [GenerationOrchestrator.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts)
+Update to initiate multi-agent flow:
+- Add `initiateMultiAgentGeneration()` method
+- Aggregate clarification data from Conversation
+- Create `RequestTracking` document
+- Publish `RESEARCH_REQUEST` message to queue
+- Update status to 'researching'
+
+---
+
+### API Endpoints
+
+#### [NEW] [requestController.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/controllers/requestController.ts)
+New controller for request tracking:
+- `GET /api/requests/:requestId/status` - polling endpoint
+- `GET /api/requests/:requestId/questions` - get approved questions
+
+#### [MODIFY] [questionController.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/controllers/questionController.ts)
+Add regeneration endpoints:
+- `PUT /api/questions/:questionId/edit` - manual user edit
+- `POST /api/questions/:questionId/regenerate` - user-triggered regeneration
+- `POST /api/questions/bulk-regenerate` - multiple question regeneration
+
+#### [NEW] [agentController.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/controllers/agentController.ts)
+Agent health and monitoring:
+- `GET /api/agents/health` - health check for all agents
+- `GET /api/agents/queues/stats` - queue depth and metrics
+
+#### [MODIFY] [routes/index.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/routes/index.ts)
+Add new route registrations
+
+---
+
+### Configuration
+
+#### [MODIFY] [.env.example](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/.env.example)
+Add new environment variables:
+```bash
+# Agent Queue URLs
+SQS_RESEARCH_QUEUE_URL=http://localhost:4566/000000000000/research-requests-queue
+SQS_QUESTION_GEN_QUEUE_URL=http://localhost:4566/000000000000/question-generation-queue
+SQS_JUDGE_QUEUE_URL=http://localhost:4566/000000000000/judge-evaluation-queue
+SQS_FEEDBACK_QUEUE_URL=http://localhost:4566/000000000000/feedback-queue
+SQS_APPROVAL_QUEUE_URL=http://localhost:4566/000000000000/approval-queue
+SQS_USER_UPDATE_QUEUE_URL=http://localhost:4566/000000000000/user-update-queue
+
+# Quality Configuration
+JUDGE_QUALITY_THRESHOLD=85
+MAX_REGENERATION_ATTEMPTS=5
+
+# Polling Configuration
+FRONTEND_POLL_INTERVAL=3000
+```
+
+#### [MODIFY] [config/index.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/config/index.ts)
+Add queue configuration parsing
+
+---
+
+### Frontend Updates
+
+#### [NEW] [hooks/useRequestPolling.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/frontend/src/lib/hooks/useRequestPolling.ts)
+Polling hook for real-time updates:
+```typescript
+function useRequestPolling(requestId: string, interval: number = 3000) {
+  // Returns: status, questions, progress, error
+}
+```
+
+#### [MODIFY] Review page components
+- Add question status indicators (🔄 ✅ ❌ ✏️)
+- Add regeneration button and feedback modal
+- Real-time question list updates
+
+---
+
+## Implementation Order
+
+```mermaid
+flowchart TD
+    A[Phase 1: Infrastructure] --> B[Phase 2: Database Models]
+    B --> C[Phase 3: Message Types]
+    C --> D[Phase 4: Agent Services]
+    D --> E[Phase 5: Workers]
+    E --> F[Phase 6: Orchestrator]
+    F --> G[Phase 7: API Endpoints]
+    G --> H[Phase 8: Frontend]
+    H --> I[Phase 9: Testing]
+```
+
+---
+
+## Verification Plan
+
+### Automated Tests
+
+#### Unit Tests
+Run: `cd backend && npm test`
+
+New test files to create:
+- `src/services/agents/__tests__/ResearchAgent.test.ts`
+- `src/services/agents/__tests__/QuestionGenerationAgent.test.ts`
+- `src/services/agents/__tests__/JudgeAgent.test.ts`
+- `src/types/__tests__/messageTypes.test.ts`
+
+Test coverage:
+- Message validation with Zod schemas
+- Agent decision logic
+- Quality scoring algorithms
+- Feedback generation
+
+#### Integration Tests
+Run: `cd backend && npm run test:integration` (requires LocalStack running)
+
+Create test file: `src/__tests__/integration/multiAgentFlow.test.ts`
+- Mock the full agent-to-agent message flow
+- Verify message routing between queues
+- Test feedback loop for rejected questions
+
+### Manual Verification
+
+> [!IMPORTANT]
+> These steps require LocalStack running: `cd infrastructure && docker-compose up -d`
+
+#### Step 1: Verify Queue Creation
+```bash
+# List all queues
+aws --endpoint-url=http://localhost:4566 sqs list-queues --region us-east-1
+
+# Should show 6 main queues + 6 DLQs
+```
+
+#### Step 2: Test Research Agent Flow
+1. Start the backend: `cd backend && npm run dev`
+2. Start the workers: `cd backend && npm run worker:all`
+3. Create a generation via API and start it
+4. Check LocalStack logs to verify:
+   - Research request message sent
+   - Research complete message received by generation worker
+
+#### Step 3: Test Judge Feedback Loop
+1. Configure `JUDGE_QUALITY_THRESHOLD=100` (force rejections)
+2. Start a generation
+3. Verify:
+   - Questions are published to judge queue
+   - Feedback messages are sent to feedback queue
+   - Questions are re-generated with feedback
+   - Iteration count increments
+
+#### Step 4: Frontend Polling
+1. Start frontend: `cd frontend && npm run dev`
+2. Trigger a generation
+3. Verify the Review page shows real-time updates:
+   - Questions appearing as they're approved
+   - Status indicators updating
+   - Progress percentage tracking
+
+### E2E Test (User Acceptance)
+Ask user to:
+1. Complete a full generation flow
+2. Try the regeneration feature with custom feedback
+3. Manually edit a question and verify save
+
+---
+
+## Estimated Effort
+- Phase 1-3 (Infrastructure, Models, Types): ~2 hours
+- Phase 4-5 (Agent Services, Workers): ~4 hours
+- Phase 6-7 (Orchestrator, API): ~2 hours
+- Phase 8 (Frontend): ~2 hours
+- Phase 9 (Testing): ~2 hours
+
+**Total: ~12 hours**
