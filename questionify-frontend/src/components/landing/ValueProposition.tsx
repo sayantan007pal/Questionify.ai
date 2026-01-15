@@ -67,6 +67,8 @@ const colorMap = {
   emerald: 'text-emerald-600 dark:text-emerald-400',
 };
 
+// ... imports ...
+
 function ComparisonCard({ 
   item, 
   index 
@@ -77,6 +79,7 @@ function ComparisonCard({
   const ref = React.useRef<HTMLDivElement>(null);
   const isInView = useInView(ref, { once: true, amount: 0.3 });
   const Icon = item.icon;
+  const colors = colorMap[item.color as keyof typeof colorMap];
 
   return (
     <motion.div
@@ -84,60 +87,48 @@ function ComparisonCard({
       initial={{ opacity: 0, y: 20 }}
       animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
       transition={{ duration: 0.5, delay: index * 0.1 }}
-      className={cn(
-        'group relative overflow-hidden rounded-2xl p-6',
-        'bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm',
-        'border border-slate-200 dark:border-slate-800',
-        'shadow-sm hover:shadow-xl transition-all duration-300',
-        'hover:border-blue-500/30 dark:hover:border-blue-400/30'
-      )}
+      className="grid gap-6 md:grid-cols-2"
     >
-      {/* Icon */}
-      <motion.div
-        className={cn(
-          'mb-5 flex h-12 w-12 items-center justify-center rounded-xl',
-          'bg-gradient-to-br from-blue-100 via-violet-100 to-cyan-100',
-          'dark:from-blue-900/50 dark:via-violet-900/50 dark:to-cyan-900/50',
-          'transition-transform duration-300 group-hover:scale-110'
-        )}
-        whileHover={{ rotate: [0, -5, 5, 0] }}
-        transition={{ duration: 0.5 }}
-      >
-        <Icon className={cn('h-6 w-6', colorMap[item.color as keyof typeof colorMap])} />
-      </motion.div>
-
-      {/* Comparison */}
-      <div className="mb-4 space-y-3">
-        {/* Old way */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-            <X className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
+      {/* Old Approach */}
+      <div className={cn(
+        'rounded-2xl p-6 transition-all duration-300',
+        'bg-white border border-gray-300 opacity-60',
+        'dark:bg-white/5 dark:border-white/10 dark:opacity-50'
+      )}>
+        <div className="flex items-center gap-3 mb-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
+            <X className="h-4 w-4 text-red-600 dark:text-red-400" />
           </div>
-          <span className="text-sm text-slate-500 dark:text-slate-500 line-through">
-            {item.traditional}
-          </span>
+          <span className="text-sm font-medium text-gray-500 line-through">Traditional Approach</span>
         </div>
-        
-        {/* Arrow */}
-        <div className="flex items-center gap-3 pl-[42px]">
-          <ArrowRight className={cn('h-4 w-4', colorMap[item.color as keyof typeof colorMap])} />
-        </div>
-        
-        {/* New way */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/30">
-            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          </div>
-          <span className="text-sm font-semibold text-slate-900 dark:text-white">
-            {item.questionify}
-          </span>
-        </div>
+        <p className="text-gray-600 dark:text-gray-400 font-medium text-lg mb-2">{item.traditional}</p>
       </div>
 
-      {/* Description */}
-      <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-        {item.description}
-      </p>
+      {/* New Approach */}
+      <div className={cn(
+        'relative rounded-2xl p-6 transition-all duration-300 transform md:-ml-4 z-10',
+        'bg-white border-2 border-primary-500 shadow-lg shadow-primary-100',
+        'dark:bg-white/10 dark:border-primary-500 dark:shadow-primary-500/20'
+      )}>
+        <div className="absolute -top-3 -right-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 text-white shadow-lg">
+             <Check className="h-5 w-5" />
+          </div>
+        </div>
+        
+        <div className="flex items-center gap-3 mb-3">
+          <div className={cn(
+            'flex h-8 w-8 items-center justify-center rounded-full',
+            'bg-primary-100 text-primary-600',
+            'dark:bg-primary-500/20 dark:text-primary-400'
+          )}>
+            <Icon className="h-4 w-4" />
+          </div>
+          <span className="text-sm font-bold text-primary-700 dark:text-primary-400">Questionify Way</span>
+        </div>
+        <p className="text-gray-900 dark:text-white font-bold text-lg mb-2">{item.questionify}</p>
+        <p className="text-sm text-gray-600 dark:text-gray-400">{item.description}</p>
+      </div>
     </motion.div>
   );
 }
@@ -155,7 +146,11 @@ export function ValueProposition({
   return (
     <Section
       id="value-proposition"
-      className={cn('bg-slate-50/50 dark:bg-slate-900/50', className)}
+      className={cn(
+        'bg-gradient-to-br from-gray-50 to-primary-50',
+        'dark:bg-gradient-to-br dark:from-black dark:to-gray-900',
+        className
+      )}
       {...props}
     >
       <Container size="wide">
@@ -167,16 +162,16 @@ export function ValueProposition({
           >
             {badge}
           </Badge>
-          <h2 className="mb-4 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+          <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl font-heading">
             {title}
           </h2>
-          <p className="text-lg text-slate-600 dark:text-slate-400">
+          <p className="text-lg text-gray-600 dark:text-gray-400">
             {description}
           </p>
         </MotionSection>
 
         {/* Comparison Cards */}
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-8 max-w-5xl mx-auto">
           {differentiators.map((item, index) => (
             <ComparisonCard key={item.questionify} item={item} index={index} />
           ))}
@@ -188,13 +183,13 @@ export function ValueProposition({
           initial={{ opacity: 0, y: 30 }}
           animate={isQuoteInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 30 }}
           transition={{ duration: 0.6, delay: 0.3 }}
-          className="mt-16"
+          className="mt-20"
         >
           <div className={cn(
-            'relative overflow-hidden rounded-2xl p-8 text-center',
-            'bg-gradient-to-br from-blue-500/10 via-violet-500/10 to-cyan-500/10',
-            'dark:from-blue-900/30 dark:via-violet-900/30 dark:to-cyan-900/30',
-            'border border-blue-500/20 dark:border-blue-400/20',
+            'relative overflow-hidden rounded-2xl p-8 text-center max-w-4xl mx-auto',
+            'bg-gradient-to-br from-primary-500/5 via-accent-500/5 to-primary-500/5',
+            'dark:from-primary-900/20 dark:via-accent-900/20 dark:to-primary-900/20',
+            'border border-primary-200 dark:border-primary-500/30',
             'backdrop-blur-sm'
           )}>
             {/* Background pattern */}
@@ -204,11 +199,11 @@ export function ValueProposition({
               <motion.div
                 animate={{ rotate: [0, 5, -5, 0] }}
                 transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-violet-600 to-cyan-600 shadow-lg shadow-blue-500/25"
+                className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-600 via-accent-600 to-primary-600 shadow-lg shadow-primary-500/25"
               >
                 <Sparkles className="h-7 w-7 text-white" />
               </motion.div>
-              <blockquote className="text-xl font-medium text-slate-900 dark:text-white md:text-2xl leading-relaxed">
+              <blockquote className="text-xl font-medium text-gray-900 dark:text-white md:text-2xl leading-relaxed font-heading">
                 "Generate unique, research-backed assessment questions that test deep understanding without plagiarism concerns — tailored to your exact needs through AI-guided conversation."
               </blockquote>
             </div>

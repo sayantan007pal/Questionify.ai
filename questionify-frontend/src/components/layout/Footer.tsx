@@ -83,8 +83,8 @@ export function Footer({
     <footer
       className={cn(
         'relative border-t',
-        'border-slate-200 dark:border-slate-800',
-        'bg-slate-50 dark:bg-slate-950',
+        'border-gray-800 dark:border-white/10',
+        'bg-gray-900 dark:bg-black',
         className
       )}
       {...props}

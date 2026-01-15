@@ -116,42 +116,41 @@ const features: Feature[] = [
   },
 ];
 
+// ... imports ...
+
 function FeatureCard({ feature }: { feature: Feature }) {
   const Icon = feature.icon;
-  const colors = iconColorClasses[feature.iconColor];
 
   return (
     <MotionCard
       className={cn(
         'group relative overflow-hidden rounded-2xl p-6',
-        'bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm',
-        'border border-slate-200 dark:border-slate-800',
-        'shadow-sm hover:shadow-xl transition-all duration-300',
-        'hover:border-blue-500/30 dark:hover:border-blue-400/30',
-        colors.glow
+        // Light Mode
+        'bg-white border border-gray-200',
+        'hover:border-primary-200 hover:shadow-xl',
+        // Dark Mode
+        'dark:bg-white/5 dark:border-white/10',
+        'dark:hover:border-primary-500/50 dark:hover:shadow-xl dark:hover:shadow-primary-500/10',
+        'transition-all duration-300'
       )}
     >
-      {/* Gradient overlay on hover */}
-      <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 via-violet-500/5 to-cyan-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-      
       {/* Content */}
       <div className="relative">
         <motion.div
           className={cn(
-            'mb-4 flex h-12 w-12 items-center justify-center rounded-xl transition-all duration-300',
-            colors.bg,
-            'group-hover:scale-110'
+            'mb-4 flex h-12 w-12 items-center justify-center rounded-full transition-all duration-300',
+            'bg-gradient-to-br from-primary-500 to-accent-500 text-white shadow-lg shadow-primary-500/20',
+            'dark:from-primary-500 dark:to-accent-600',
+            'group-hover:scale-110 group-hover:rotate-3'
           )}
-          whileHover={{ rotate: [0, -5, 5, 0] }}
-          transition={{ duration: 0.5 }}
         >
-          <Icon className={cn('h-6 w-6', colors.text)} />
+          <Icon className="h-6 w-6" />
         </motion.div>
 
-        <h3 className="mb-2 text-lg font-semibold text-slate-900 dark:text-white">
+        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
           {feature.title}
         </h3>
-        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+        <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
           {feature.description}
         </p>
       </div>
@@ -170,7 +169,7 @@ export function Features({
     <Section
       id="features"
       className={cn(
-        'bg-slate-50/50 dark:bg-slate-900/50',
+        'bg-gray-50 dark:bg-black',
         className
       )}
       {...props}
@@ -180,14 +179,14 @@ export function Features({
         <MotionSection className="mx-auto mb-16 max-w-2xl text-center">
           <Badge 
             variant="outline" 
-            className="mb-4 border-blue-500/30 dark:border-blue-400/30 bg-blue-500/10 dark:bg-blue-400/10 text-blue-700 dark:text-blue-300"
+            className="mb-4 border-primary-500/30 bg-primary-500/10 text-primary-600 dark:text-primary-400"
           >
             {badge}
           </Badge>
-          <h2 className="mb-4 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+          <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl font-heading">
             {title}
           </h2>
-          <p className="text-lg text-slate-600 dark:text-slate-400">
+          <p className="text-lg text-gray-600 dark:text-gray-400">
             {description}
           </p>
         </MotionSection>

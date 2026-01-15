@@ -146,27 +146,28 @@ export function Hero({
     <section
       className={cn(
         'relative min-h-screen overflow-hidden',
-        'bg-gradient-to-br from-slate-50 via-blue-50/30 to-violet-50/30',
-        'dark:from-slate-950 dark:via-slate-900 dark:to-slate-950',
+        // 'bg-gradient-to-br from-primary-50 via-white to-accent-50', // Removed light mode gradient
+        // 'dark:from-gray-900 dark:via-black dark:to-gray-900', // Removed dark mode gradient overrides
+        'bg-transparent', // Allow global background to show through
         className
       )}
       onMouseMove={handleMouseMove}
       {...props}
     >
       {/* Background Patterns */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#8882_1px,transparent_1px),linear-gradient(to_bottom,#8882_1px,transparent_1px)] bg-[size:60px_60px] dark:bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#8882_1px,transparent_1px),linear-gradient(to_bottom,#8882_1px,transparent_1px)] bg-[size:60px_60px] opacity-[0.03] dark:opacity-[0.05]" />
       
       {/* Gradient Orbs */}
       <GradientOrb 
-        className="-left-40 -top-40 h-96 w-96 bg-blue-500/30 dark:bg-blue-500/20" 
+        className="-left-40 -top-40 h-96 w-96 bg-primary-500/20 dark:bg-primary-500/10" 
         delay={0} 
       />
       <GradientOrb 
-        className="-right-40 top-1/4 h-80 w-80 bg-violet-500/30 dark:bg-violet-500/20" 
+        className="-right-40 top-1/4 h-80 w-80 bg-accent-500/20 dark:bg-accent-500/10" 
         delay={2} 
       />
       <GradientOrb 
-        className="-bottom-40 left-1/3 h-96 w-96 bg-cyan-500/20 dark:bg-cyan-500/15" 
+        className="-bottom-40 left-1/3 h-96 w-96 bg-primary-300/20 dark:bg-primary-300/10" 
         delay={4} 
       />
 
@@ -180,7 +181,7 @@ export function Hero({
           translateY: '-50%',
         }}
       >
-        <div className="h-64 w-64 rounded-full bg-gradient-to-r from-blue-500/10 via-violet-500/10 to-cyan-500/10 blur-3xl" />
+        <div className="h-64 w-64 rounded-full bg-gradient-to-r from-primary-500/5 via-accent-500/5 to-primary-500/5 blur-3xl" />
       </motion.div>
 
       <Container size="wide" className="relative pt-32 pb-24 lg:pt-40 lg:pb-32">
@@ -194,7 +195,7 @@ export function Hero({
           >
             <Badge 
               variant="outline" 
-              className="border-blue-500/30 dark:border-blue-400/30 bg-blue-500/10 dark:bg-blue-400/10 px-4 py-1.5 text-sm text-blue-700 dark:text-blue-300 backdrop-blur-sm"
+              className="border-primary-200 dark:border-primary-500/30 bg-primary-100 dark:bg-primary-500/10 px-4 py-1.5 text-sm text-primary-700 dark:text-primary-400 backdrop-blur-sm"
             >
               {badge}
             </Badge>
@@ -202,7 +203,7 @@ export function Hero({
 
           {/* Title */}
           <motion.h1 
-            className="mb-6 text-4xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-5xl md:text-6xl lg:text-7xl"
+            className="mb-6 text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl font-heading"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.1 }}
@@ -212,10 +213,10 @@ export function Hero({
                 Research-Backed
                 <span className="block">
                   <GradientText 
-                    from="from-blue-600" 
-                    via="via-violet-600" 
-                    to="to-cyan-600"
-                    className="dark:from-blue-400 dark:via-violet-400 dark:to-cyan-400"
+                    from="from-primary-600" 
+                    via="via-accent-600" 
+                    to="to-primary-600"
+                    className="dark:from-primary-400 dark:via-accent-400 dark:to-primary-400"
                   >
                     Question Generation
                   </GradientText>
@@ -226,7 +227,7 @@ export function Hero({
 
           {/* Description */}
           <motion.p 
-            className="mx-auto mb-10 max-w-2xl text-lg text-slate-600 dark:text-slate-400 sm:text-xl leading-relaxed"
+            className="mx-auto mb-10 max-w-2xl text-lg text-gray-300 sm:text-xl leading-relaxed"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.2 }}
@@ -244,7 +245,8 @@ export function Hero({
             <Link href={primaryCTA.href}>
               <Button 
                 size="lg" 
-                className="group h-12 px-8 text-base bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 transition-all duration-300"
+                variant="gradient"
+                className="group h-12 px-8"
               >
                 {primaryCTA.text}
                 <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -254,7 +256,7 @@ export function Hero({
               <Button
                 size="lg"
                 variant="outline"
-                className="h-12 px-8 text-base border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="h-12 px-8 text-base border-white/10 text-white hover:bg-white/5 hover:border-white/20 transition-all"
               >
                 <BookOpen className="mr-2 h-4 w-4" />
                 {secondaryCTA.text}
@@ -271,13 +273,13 @@ export function Hero({
           >
             <div className="flex flex-wrap items-center justify-center gap-6 lg:gap-10">
               {[
-                { icon: Shield, text: 'Plagiarism-Free', color: 'text-blue-600 dark:text-blue-400' },
-                { icon: Search, text: 'Research-Driven', color: 'text-violet-600 dark:text-violet-400' },
-                { icon: MessageSquare, text: 'Conversational AI', color: 'text-cyan-600 dark:text-cyan-400' },
+                { icon: Shield, text: 'Plagiarism-Free', color: 'text-primary-600 dark:text-primary-400' },
+                { icon: Search, text: 'Research-Driven', color: 'text-accent-600 dark:text-accent-400' },
+                { icon: MessageSquare, text: 'Conversational AI', color: 'text-primary-600 dark:text-primary-400' },
               ].map((item, index) => (
                 <motion.div 
                   key={item.text}
-                  className="flex items-center gap-2 text-slate-600 dark:text-slate-400"
+                  className="flex items-center gap-2 text-gray-300"
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.6 + index * 0.1, duration: 0.3 }}
@@ -321,7 +323,7 @@ export function Hero({
       <ScrollIndicator />
 
       {/* Bottom Gradient Fade */}
-      <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-slate-50 dark:from-slate-950 to-transparent" />
+      <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black/20 to-transparent" />
     </section>
   );
 }

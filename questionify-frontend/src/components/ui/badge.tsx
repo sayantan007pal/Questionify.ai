@@ -27,7 +27,7 @@ const badgeVariants = cva(
         ghost:
           'border-transparent bg-muted text-muted-foreground hover:bg-muted/80',
         gradient:
-          'border-transparent bg-gradient-to-r from-primary via-violet to-cyan text-white',
+          'border-transparent bg-gradient-to-r from-primary-600 via-accent-600 to-primary-600 text-white shadow-sm',
       },
       size: {
         default: 'px-2.5 py-0.5 text-xs',

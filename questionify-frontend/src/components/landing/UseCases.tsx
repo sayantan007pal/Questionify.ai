@@ -122,54 +122,52 @@ const defaultUseCases: UseCase[] = [
   },
 ];
 
+// ... imports ...
+
 function UseCaseCard({ useCase }: { useCase: UseCase }) {
   const Icon = useCase.icon;
-  const colors = colorClasses[useCase.color];
 
   return (
     <MotionCard
       className={cn(
-        'group relative overflow-hidden rounded-2xl p-6',
-        'bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm',
-        'border border-slate-200 dark:border-slate-800',
-        'shadow-sm hover:shadow-xl transition-all duration-300',
-        colors.border,
-        colors.glow
+        'group relative overflow-hidden rounded-2xl p-6 transition-all duration-300',
+        // Light Mode
+        'bg-white border border-gray-200',
+        'hover:border-primary-300 hover:shadow-lg hover:shadow-primary-50',
+        // Dark Mode
+        'dark:bg-white/5 dark:border-white/10',
+        'dark:hover:border-primary-500/50 dark:hover:shadow-lg dark:hover:shadow-primary-500/10'
       )}
     >
-      {/* Gradient overlay on hover */}
-      <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-      
       <div className="relative">
         {/* Icon */}
-        <motion.div
+        <div
           className={cn(
             'mb-4 flex h-12 w-12 items-center justify-center rounded-xl transition-all duration-300',
-            colors.bg,
-            'group-hover:scale-110'
+            'bg-primary-50 text-primary-600',
+            'dark:bg-primary-500/10 dark:text-primary-400',
+            'group-hover:scale-110 group-hover:bg-primary-100 dark:group-hover:bg-primary-500/20'
           )}
-          whileHover={{ rotate: [0, -5, 5, 0] }}
-          transition={{ duration: 0.5 }}
         >
-          <Icon className={cn('h-6 w-6', colors.text)} />
-        </motion.div>
+          <Icon className="h-6 w-6" />
+        </div>
 
         {/* Content */}
-        <h3 className="mb-2 text-lg font-semibold text-slate-900 dark:text-white">
+        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
           {useCase.title}
         </h3>
-        <p className="mb-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+        <p className="mb-6 text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
           {useCase.description}
         </p>
 
         {/* Benefits */}
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {useCase.benefits.map((benefit) => (
-            <li key={benefit} className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-              <div className={cn('flex h-5 w-5 items-center justify-center rounded-full', colors.bg)}>
-                <Check className={cn('h-3 w-3', colors.text)} />
+            <li key={benefit} className="flex items-start gap-2.5 text-sm text-gray-600 dark:text-gray-400">
+              <div className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-500/20">
+                <Check className="h-2.5 w-2.5 text-primary-600 dark:text-primary-400" />
               </div>
-              {benefit}
+              <span>{benefit}</span>
             </li>
           ))}
         </ul>
@@ -189,7 +187,7 @@ export function UseCases({
   return (
     <Section
       id="use-cases"
-      className={cn('bg-white dark:bg-slate-950', className)}
+      className={cn('bg-transparent', className)}
       {...props}
     >
       <Container size="wide">
@@ -197,14 +195,14 @@ export function UseCases({
         <MotionSection className="mx-auto mb-16 max-w-2xl text-center">
           <Badge 
             variant="outline" 
-            className="mb-4 border-emerald-500/30 dark:border-emerald-400/30 bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
+            className="mb-4 border-primary-500/30 bg-primary-500/10 text-primary-600 dark:text-primary-400"
           >
             {badge}
           </Badge>
-          <h2 className="mb-4 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+          <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl font-heading">
             {title}
           </h2>
-          <p className="text-lg text-slate-600 dark:text-slate-400">
+          <p className="text-lg text-gray-600 dark:text-gray-400">
             {description}
           </p>
         </MotionSection>

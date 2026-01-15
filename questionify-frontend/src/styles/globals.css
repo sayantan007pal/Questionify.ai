@@ -4,26 +4,69 @@
 
 @layer base {
   :root {
+    /* Standard light mode values (shadcn/ui defaults + custom) */
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
+    --primary: 199 89% 48%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
+    --accent: 300 76% 72%;
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --ring: 199 89% 48%;
     --radius: 0.5rem;
+
+    /* RGB variables for linear gradients (light mode fallback) */
+    --foreground-rgb: 0, 0, 0;
+    --background-start-rgb: 214, 219, 220;
+    --background-end-rgb: 255, 255, 255;
+
+    /* Custom colors (light mode) */
+    --violet: 263 70% 50%;
+    --violet-foreground: 210 40% 98%;
+    --cyan: 192 91% 50%;
+    --cyan-foreground: 222.2 47.4% 11.2%;
+    --success: 142 76% 36%;
+    --success-foreground: 210 40% 98%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 222.2 47.4% 11.2%;
+  }
+
+  .dark {
+    --foreground-rgb: 255, 255, 255;
+    --background-start-rgb: 15, 23, 42;
+    --background-end-rgb: 30, 41, 59;
+    
+    /* Mapping shadcn variables to match the dark aesthetic */
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 199 89% 48%; /* Matching primary-500 #0ea5e9 */
+    --primary-foreground: 210 40% 98%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 300 76% 72%; /* Matching accent-300/400 range roughly or just use purple */
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 199 89% 48%;
     
     /* Extended palette */
     --violet: 263 70% 50%;
@@ -34,48 +77,6 @@
     --success-foreground: 210 40% 98%;
     --warning: 38 92% 50%;
     --warning-foreground: 222.2 47.4% 11.2%;
-    
-    /* Gradient colors */
-    --gradient-start: 221.2 83.2% 53.3%;
-    --gradient-middle: 263 70% 50%;
-    --gradient-end: 192 91% 50%;
-  }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
-    
-    /* Extended palette - dark mode */
-    --violet: 263 70% 60%;
-    --violet-foreground: 210 40% 98%;
-    --cyan: 192 91% 60%;
-    --cyan-foreground: 210 40% 98%;
-    --success: 142 76% 46%;
-    --success-foreground: 210 40% 98%;
-    --warning: 38 92% 60%;
-    --warning-foreground: 222.2 47.4% 11.2%;
-    
-    /* Gradient colors - dark mode */
-    --gradient-start: 217.2 91.2% 59.8%;
-    --gradient-middle: 263 70% 60%;
-    --gradient-end: 192 91% 60%;
   }
 }
 
@@ -89,20 +90,35 @@
   }
   
   body {
-    @apply bg-background text-foreground;
+    color: rgb(var(--foreground-rgb));
+    background: linear-gradient(
+        to bottom,
+        transparent,
+        rgb(var(--background-end-rgb))
+      )
+      rgb(var(--background-start-rgb));
     font-feature-settings: "rlig" 1, "calt" 1;
+    min-height: 100vh;
   }
   
-  /* Reduce motion for users who prefer it */
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
+  /* scrollbar styles */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
   }
   
   /* Typography scale for headings */
@@ -112,79 +128,60 @@
 }
 
 @layer components {
-  /* Gradient text utility */
-  .gradient-text {
-    @apply bg-gradient-to-r from-blue-500 via-violet-500 to-cyan-500 bg-clip-text text-transparent;
-  }
-  
-  .gradient-text-primary {
-    @apply bg-gradient-to-r from-primary via-violet to-cyan bg-clip-text text-transparent;
-  }
-  
-  /* Glass effect */
+  /* Glass morphism effect */
   .glass {
-    @apply bg-white/10 backdrop-blur-lg border border-white/20;
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
   }
-  
-  .glass-dark {
-    @apply bg-black/20 backdrop-blur-lg border border-white/10;
+
+  .glass-strong {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
   }
-  
-  /* Glow effects */
-  .glow-primary {
-    box-shadow: 0 0 40px -10px hsl(var(--primary));
+
+  /* Gradient text */
+  .gradient-text {
+    background: linear-gradient(135deg, #0ea5e9 0%, #d946ef 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
   }
-  
-  .glow-violet {
-    box-shadow: 0 0 40px -10px hsl(var(--violet));
+
+  /* Button hover effects */
+  .btn-primary {
+    @apply px-6 py-3 bg-gradient-to-r from-primary-500 to-accent-500 rounded-lg font-semibold text-white shadow-lg;
+    @apply hover:from-primary-600 hover:to-accent-600 transition-all duration-300;
+    @apply hover:shadow-xl hover:shadow-primary-500/25 hover:-translate-y-0.5;
   }
-  
-  .glow-cyan {
-    box-shadow: 0 0 40px -10px hsl(var(--cyan));
+
+  .btn-secondary {
+    @apply px-6 py-3 glass rounded-lg font-semibold text-white;
+    @apply hover:bg-white/10 transition-all duration-300;
   }
-  
-  /* Animated gradient background */
-  .animated-gradient {
-    background: linear-gradient(
-      -45deg,
-      hsl(var(--gradient-start)),
-      hsl(var(--gradient-middle)),
-      hsl(var(--gradient-end)),
-      hsl(var(--gradient-start))
-    );
-    background-size: 400% 400%;
-    animation: gradient-shift 15s ease infinite;
+
+  /* Card styles */
+  .card {
+    @apply glass rounded-xl p-6;
   }
-  
-  /* Hero background pattern */
-  .hero-pattern {
-    background-image: 
-      radial-gradient(circle at 25% 25%, hsl(var(--primary) / 0.15) 0%, transparent 50%),
-      radial-gradient(circle at 75% 75%, hsl(var(--violet) / 0.15) 0%, transparent 50%);
-  }
-  
-  /* Grid pattern overlay */
-  .grid-pattern {
-    background-image: 
-      linear-gradient(to right, hsl(var(--border) / 0.1) 1px, transparent 1px),
-      linear-gradient(to bottom, hsl(var(--border) / 0.1) 1px, transparent 1px);
-    background-size: 60px 60px;
-  }
-  
-  /* Dot pattern overlay */
-  .dot-pattern {
-    background-image: radial-gradient(hsl(var(--border) / 0.3) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-  
-  /* Card hover effect */
+
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-xl hover:-translate-y-1;
+    @apply card transition-all duration-300;
+    @apply hover:bg-white/10 hover:scale-[1.02] hover:shadow-xl;
   }
-  
+
+  /* Input styles */
+  .input {
+    @apply w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10;
+    @apply text-white placeholder-white/40;
+    @apply focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20;
+    @apply transition-all duration-300;
+  }
+
   /* Feature card styles */
   .feature-card {
-    @apply relative overflow-hidden rounded-2xl border border-border/50 bg-card/50 p-6 backdrop-blur-sm transition-all duration-300;
+    @apply relative overflow-hidden rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur-sm transition-all duration-300;
   }
   
   .feature-card:hover {
@@ -205,14 +202,6 @@
     @apply py-16 md:py-24 lg:py-32;
   }
   
-  .section-sm {
-    @apply py-12 md:py-16 lg:py-20;
-  }
-  
-  .section-lg {
-    @apply py-24 md:py-32 lg:py-40;
-  }
-  
   /* Container width variants */
   .container-tight {
     @apply mx-auto max-w-4xl px-4 sm:px-6;
@@ -220,20 +209,6 @@
   
   .container-wide {
     @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
-  }
-  
-  /* Button shine effect */
-  .btn-shine {
-    @apply relative overflow-hidden;
-  }
-  
-  .btn-shine::before {
-    content: '';
-    @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-500;
-  }
-  
-  .btn-shine:hover::before {
-    @apply translate-x-full;
   }
 }
 

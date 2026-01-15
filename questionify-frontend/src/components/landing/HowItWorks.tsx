@@ -97,6 +97,8 @@ const defaultSteps: Step[] = [
   },
 ];
 
+// ... imports ...
+
 function StepCard({ 
   step, 
   index, 
@@ -109,7 +111,6 @@ function StepCard({
   const ref = React.useRef<HTMLDivElement>(null);
   const isInView = useInView(ref, { once: true, amount: 0.3 });
   const Icon = step.icon;
-  const colors = colorClasses[step.color];
   const isEven = index % 2 === 0;
 
   return (
@@ -122,11 +123,6 @@ function StepCard({
         'relative lg:grid lg:grid-cols-2 lg:gap-16 lg:py-8',
       )}
     >
-      {/* Connection Line - Desktop */}
-      {!isLast && (
-        <div className="absolute left-1/2 top-full hidden h-8 w-px bg-gradient-to-b from-slate-300 to-transparent dark:from-slate-700 lg:block" />
-      )}
-
       {/* Content */}
       <div
         className={cn(
@@ -138,22 +134,19 @@ function StepCard({
         <div className="flex items-center gap-4 mb-4 lg:hidden">
           <motion.div 
             className={cn(
-              'flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-bold text-white',
-              'bg-gradient-to-br shadow-lg',
-              colors.gradient,
-              colors.glow
+              'flex h-12 w-12 items-center justify-center rounded-full text-lg font-bold text-white',
+              'bg-gradient-to-br from-primary-600 to-accent-600 shadow-lg shadow-primary-500/20'
             )}
-            whileHover={{ scale: 1.05, rotate: 5 }}
           >
             {step.number}
           </motion.div>
-          <div className={cn('flex h-12 w-12 items-center justify-center rounded-xl', colors.bg)}>
-            <Icon className={cn('h-6 w-6', colors.text)} />
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100 dark:bg-primary-500/20 text-primary-600 dark:text-primary-400">
+            <Icon className="h-6 w-6" />
           </div>
         </div>
         
-        <h3 className="mb-2 text-xl font-semibold text-slate-900 dark:text-white">{step.title}</h3>
-        <p className="max-w-md text-slate-600 dark:text-slate-400 leading-relaxed">{step.description}</p>
+        <h3 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">{step.title}</h3>
+        <p className="max-w-md text-gray-600 dark:text-gray-400 leading-relaxed">{step.description}</p>
       </div>
 
       {/* Desktop: Visual Card */}
@@ -165,21 +158,21 @@ function StepCard({
       >
         <motion.div 
           className={cn(
-            'relative flex items-center gap-6 rounded-2xl p-6',
-            'bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm',
-            'border border-slate-200 dark:border-slate-800',
-            'shadow-lg hover:shadow-xl transition-shadow duration-300'
+            'relative flex items-center gap-6 rounded-2xl p-6 transition-all duration-300',
+            // Light Mode
+            'bg-gray-50 border border-gray-200',
+            'hover:border-primary-300 hover:bg-primary-50 hover:shadow-lg',
+            // Dark Mode
+            'dark:bg-white/5 dark:border-white/10',
+            'dark:hover:border-primary-500/50 dark:hover:bg-primary-500/10'
           )}
           whileHover={{ scale: 1.02, y: -2 }}
-          transition={{ duration: 0.2 }}
         >
           {/* Number Badge */}
           <motion.div 
             className={cn(
-              'flex h-14 w-14 items-center justify-center rounded-xl text-lg font-bold text-white',
-              'bg-gradient-to-br shadow-lg',
-              colors.gradient,
-              colors.glow
+              'flex h-14 w-14 items-center justify-center rounded-full text-lg font-bold text-white',
+              'bg-gradient-to-br from-primary-600 to-accent-600 shadow-lg shadow-primary-500/20'
             )}
             whileHover={{ rotate: [0, -5, 5, 0] }}
             transition={{ duration: 0.5 }}
@@ -188,8 +181,8 @@ function StepCard({
           </motion.div>
 
           {/* Icon */}
-          <div className={cn('flex h-14 w-14 items-center justify-center rounded-xl', colors.bg)}>
-            <Icon className={cn('h-7 w-7', colors.text)} />
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400">
+            <Icon className="h-7 w-7" />
           </div>
         </motion.div>
       </div>
@@ -208,7 +201,7 @@ export function HowItWorks({
   return (
     <Section
       id="how-it-works"
-      className={cn('bg-white dark:bg-slate-950', className)}
+      className={cn('bg-white dark:bg-gray-900', className)}
       {...props}
     >
       <Container size="wide">
@@ -216,14 +209,14 @@ export function HowItWorks({
         <MotionSection className="mx-auto mb-16 max-w-2xl text-center">
           <Badge 
             variant="outline" 
-            className="mb-4 border-violet-500/30 dark:border-violet-400/30 bg-violet-500/10 dark:bg-violet-400/10 text-violet-700 dark:text-violet-300"
+            className="mb-4 border-primary-500/30 bg-primary-500/10 text-primary-600 dark:text-primary-400"
           >
             {badge}
           </Badge>
-          <h2 className="mb-4 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+          <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl font-heading">
             {title}
           </h2>
-          <p className="text-lg text-slate-600 dark:text-slate-400">
+          <p className="text-lg text-gray-600 dark:text-gray-400">
             {description}
           </p>
         </MotionSection>
@@ -231,7 +224,7 @@ export function HowItWorks({
         {/* Steps */}
         <div className="relative">
           {/* Connection Line - Desktop */}
-          <div className="absolute left-1/2 top-0 hidden h-full w-px -translate-x-1/2 bg-gradient-to-b from-blue-500/20 via-violet-500/20 to-emerald-500/20 lg:block" />
+          <div className="absolute left-1/2 top-0 hidden h-full w-px -translate-x-1/2 bg-gradient-to-b from-primary-200 via-accent-200 to-primary-200 dark:from-primary-500 dark:via-accent-500 dark:to-primary-500 lg:block opacity-30" />
 
           <div className="space-y-12 lg:space-y-0">
             {steps.map((step, index) => (

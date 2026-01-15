@@ -107,12 +107,12 @@ export function Navbar({
   }, [isOpen]);
 
   const navbarClasses = cn(
-    'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
+    'fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b',
     isScrolled
-      ? 'bg-background/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-border/50 shadow-sm'
+      ? 'bg-white/80 dark:bg-black/80 backdrop-blur-lg border-gray-200 dark:border-white/10 shadow-sm'
       : variant === 'transparent'
-      ? 'bg-transparent'
-      : 'bg-background/80 dark:bg-slate-900/80 backdrop-blur-xl',
+      ? 'bg-transparent border-transparent'
+      : 'bg-white/80 dark:bg-black/80 backdrop-blur-lg border-gray-200 dark:border-white/10',
     className
   );
 
@@ -141,7 +141,7 @@ export function Navbar({
               <Link
                 key={item.href}
                 href={item.href}
-                className="relative px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground group"
+                className="relative px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:text-primary-600 dark:hover:text-primary-400 group"
               >
                 {item.label}
                 <span className="absolute bottom-0 left-4 right-4 h-0.5 bg-gradient-to-r from-blue-600 to-violet-600 scale-x-0 transition-transform origin-left group-hover:scale-x-100" />

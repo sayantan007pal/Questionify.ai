@@ -8,7 +8,7 @@ import { Navbar, Footer } from '@/components/layout';
 import {
   Hero,
   Features,
-  Stats,
+  TrustIndicators,
   HowItWorks,
   ValueProposition,
   UseCases,
@@ -17,7 +17,7 @@ import {
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-950">
+    <div className="min-h-screen bg-transparent">
       {/* Navigation */}
       <Navbar variant="transparent" />
 
@@ -26,7 +26,7 @@ export default function HomePage() {
         <Hero />
 
         {/* Trust Indicators / Key Benefits */}
-        <Stats />
+        <TrustIndicators />
 
         {/* Features Section */}
         <Features />
