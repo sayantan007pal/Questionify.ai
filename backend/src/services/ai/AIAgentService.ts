@@ -38,6 +38,22 @@ export interface ClarificationResult {
 }
 
 /**
+ * Context check result
+ */
+export interface ContextCheckResult {
+  hasFullContext: boolean;
+  missingInformation: string[];
+  confidence: number;
+}
+
+/**
+ * Initial questions result
+ */
+export interface InitialQuestionsResult {
+  questions: string;
+}
+
+/**
  * Generated question
  */
 export interface GeneratedQuestion {
@@ -154,6 +170,87 @@ export class AIAgentService {
   }
 
   /**
+   * Check if AI has full context from conversation
+   */
+  async checkIfHasFullContext(
+    context: {
+      topic: string;
+      useCase: string;
+      difficulty: string;
+      sourceContentPreview: string;
+    },
+    conversationHistory: string
+  ): Promise<ContextCheckResult> {
+    logger.info('Checking if AI has full context');
+
+    const prompt = `Based on the following information, determine if you have enough context to generate high-quality assessment questions.
+
+REQUIREMENTS:
+- Topic: ${context.topic}
+- Use Case: ${context.useCase}
+- Difficulty: ${context.difficulty}
+
+SOURCE CONTENT PREVIEW:
+${context.sourceContentPreview}
+
+CONVERSATION HISTORY:
+${conversationHistory}
+
+Analyze whether you have sufficient information to:
+1. Understand the exact scope and depth required
+2. Know the target audience and their expected knowledge level
+3. Identify specific topics/concepts to cover
+4. Understand any special requirements or constraints
+
+Respond with a JSON object:
+{
+  "hasFullContext": boolean,
+  "missingInformation": ["list of specific information still needed"],
+  "confidence": number (0-100)
+}
+
+Set hasFullContext to true only if confidence is >= 80 and there's no critical missing information.`;
+
+    return this.generateAndParseJSON<ContextCheckResult>(prompt);
+  }
+
+  /**
+   * Generate initial clarifying questions for a new generation
+   */
+  async generateInitialClarifyingQuestions(context: {
+    topic: string;
+    useCase: string;
+    difficulty: string;
+    sourceContentPreview: string;
+  }): Promise<InitialQuestionsResult> {
+    logger.info('Generating initial clarifying questions');
+
+    const prompt = `You are starting a conversation to gather requirements for generating assessment questions.
+
+INITIAL REQUIREMENTS:
+- Topic: ${context.topic || 'Not specified'}
+- Use Case: ${context.useCase || 'Not specified'}  
+- Difficulty: ${context.difficulty || 'Not specified'}
+
+SOURCE CONTENT PREVIEW:
+${context.sourceContentPreview}
+
+Generate 2-3 thoughtful clarifying questions to better understand:
+1. The specific scope and focus areas within the topic
+2. The target audience (students, professionals, certification prep, etc.)
+3. Any specific concepts, chapters, or areas to emphasize or avoid
+4. Preferred question formats and any special requirements
+
+Be conversational and helpful. Don't ask about information that's already clearly provided.
+Format your response as a friendly message with numbered questions.`;
+
+    const provider = getLLMProvider();
+    const response = await provider.generateCompletion(prompt, SYSTEM_PROMPT);
+    
+    return { questions: response.content };
+  }
+
+  /**
    * Generate questions based on requirements and research
    */
   async synthesizeQuestions(
@@ -258,3 +355,4 @@ export class AIAgentService {
 
 export const aiAgentService = AIAgentService.getInstance();
 export default aiAgentService;
+

@@ -176,16 +176,21 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
     );
 
     if (result.needsClarification) {
-      // Create conversation with clarifying questions
-      const conversation = new Conversation({
-        generationId: generation._id,
-        messages: [{
-          role: 'assistant',
-          content: result.questions.join('\n\n'),
-          timestamp: new Date(),
-        }],
-      });
-      await conversation.save();
+      // Check if conversation already exists (from clarification flow)
+      const existingConversation = await Conversation.findOne({ generationId: generation._id });
+      
+      if (!existingConversation) {
+        // Create conversation with clarifying questions only if one doesn't exist
+        const conversation = new Conversation({
+          generationId: generation._id,
+          messages: [{
+            role: 'assistant',
+            content: result.questions.join('\n\n'),
+            timestamp: new Date(),
+          }],
+        });
+        await conversation.save();
+      }
     }
 
     return result.needsClarification;

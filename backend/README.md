@@ -32,10 +32,16 @@ Copy `.env.example` to `.env` and configure your settings.
 
 ```bash
 # Start LocalStack (S3, SQS, SNS)
-docker-compose up -d
+cd infrastructure/localstack && docker-compose up -d
 
-# Run development server
+# Create SQS queue (if not auto-created)
+aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name generation-queue --region us-east-1
+
+# Run API server
 npm run dev
+
+# Run worker (separate terminal) - for async generation processing
+npm run worker
 ```
 
 ### Production Build
@@ -43,6 +49,9 @@ npm run dev
 ```bash
 npm run build
 npm start
+
+# Start worker in production
+npm run start:worker
 ```
 
 ## Architecture
@@ -54,6 +63,34 @@ This backend follows a modular monolith architecture with SOLID principles:
 - **Providers**: Cloud and AI provider abstractions
 - **Models**: MongoDB schemas
 - **Middleware**: Auth, validation, error handling
+- **Workers**: Background job processors (SQS consumers)
+
+## Key Features
+
+### Mandatory Clarification Flow
+Before question generation, users must complete a clarification process:
+- Minimum 2 conversation rounds with AI
+- OR AI confirms it has sufficient context
+- Ensures high-quality, targeted question generation
+
+### Async Processing
+- Generation jobs are queued to SQS
+- Worker process polls and processes jobs asynchronously
+- Prevents API timeouts for long-running AI operations
+- Supports horizontal scaling of workers
+
+## Scripts
+
+| Script | Description |
+|--------|-------------|
+| `npm run dev` | Start API server with hot-reload |
+| `npm run worker` | Start SQS worker with hot-reload |
+| `npm run build` | Compile TypeScript to JavaScript |
+| `npm start` | Run production API server |
+| `npm run start:worker` | Run production worker |
+| `npm run typecheck` | Type-check without emitting |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run tests with coverage |
 
 ## API Documentation
 

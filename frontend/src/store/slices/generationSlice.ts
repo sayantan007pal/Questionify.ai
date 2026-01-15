@@ -1,15 +1,19 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { generationsAPI, conversationsAPI } from '@/lib/api';
-import { Generation, GenerationState, Requirements, Conversation } from '@/types';
+import { Generation, GenerationState, Requirements, Conversation, ClarificationStatus } from '@/types';
 
 interface ExtendedGenerationState extends GenerationState {
   conversation: Conversation | null;
+  clarificationStatus: ClarificationStatus | null;
+  readyToGenerate: boolean;
 }
 
 const initialState: ExtendedGenerationState = {
   currentGeneration: null,
   generations: [],
   conversation: null,
+  clarificationStatus: null,
+  readyToGenerate: false,
   isLoading: false,
   error: null,
 };
@@ -98,10 +102,31 @@ export const fetchConversation = createAsyncThunk(
   async (generationId: string, { rejectWithValue }) => {
     try {
       const response = await conversationsAPI.get(generationId);
-      return response.data.data.conversation as Conversation;
+      return response.data.data as {
+        conversation: Conversation;
+        clarificationStatus: ClarificationStatus;
+        readyToGenerate: boolean;
+      };
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       return rejectWithValue(err.response?.data?.message || 'Failed to fetch conversation');
+    }
+  }
+);
+
+export const startClarification = createAsyncThunk(
+  'generation/startClarification',
+  async (generationId: string, { rejectWithValue }) => {
+    try {
+      const response = await conversationsAPI.start(generationId);
+      return response.data.data as {
+        conversation: Conversation;
+        clarificationStatus: ClarificationStatus;
+        readyToGenerate: boolean;
+      };
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      return rejectWithValue(err.response?.data?.message || 'Failed to start clarification');
     }
   }
 );
@@ -111,7 +136,11 @@ export const sendMessage = createAsyncThunk(
   async ({ generationId, message }: { generationId: string; message: string }, { rejectWithValue }) => {
     try {
       const response = await conversationsAPI.sendMessage(generationId, message);
-      return response.data.data;
+      return response.data.data as {
+        conversation: Conversation;
+        clarificationStatus: ClarificationStatus;
+        readyToGenerate: boolean;
+      };
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       return rejectWithValue(err.response?.data?.message || 'Failed to send message');
@@ -135,6 +164,11 @@ const generationSlice = createSlice({
         state.currentGeneration.progress = action.payload.progress;
       }
     },
+    resetClarification: (state) => {
+      state.conversation = null;
+      state.clarificationStatus = null;
+      state.readyToGenerate = false;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -147,6 +181,10 @@ const generationSlice = createSlice({
         state.isLoading = false;
         state.currentGeneration = action.payload;
         state.generations.unshift(action.payload);
+        // Reset clarification state for new generation
+        state.conversation = null;
+        state.clarificationStatus = null;
+        state.readyToGenerate = false;
       })
       .addCase(createGeneration.rejected, (state, action) => {
         state.isLoading = false;
@@ -181,14 +219,25 @@ const generationSlice = createSlice({
       })
       // Fetch conversation
       .addCase(fetchConversation.fulfilled, (state, action) => {
-        state.conversation = action.payload;
+        state.conversation = action.payload.conversation;
+        state.clarificationStatus = action.payload.clarificationStatus;
+        state.readyToGenerate = action.payload.readyToGenerate;
+      })
+      // Start clarification
+      .addCase(startClarification.fulfilled, (state, action) => {
+        state.conversation = action.payload.conversation;
+        state.clarificationStatus = action.payload.clarificationStatus;
+        state.readyToGenerate = action.payload.readyToGenerate;
       })
       // Send message
       .addCase(sendMessage.fulfilled, (state, action) => {
         state.conversation = action.payload.conversation;
+        state.clarificationStatus = action.payload.clarificationStatus;
+        state.readyToGenerate = action.payload.readyToGenerate;
       });
   },
 });
 
-export const { clearError, setCurrentGeneration, updateProgress } = generationSlice.actions;
+export const { clearError, setCurrentGeneration, updateProgress, resetClarification } = generationSlice.actions;
 export default generationSlice.reducer;
+

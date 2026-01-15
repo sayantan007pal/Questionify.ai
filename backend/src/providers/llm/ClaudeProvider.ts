@@ -45,7 +45,7 @@ export class ClaudeProvider extends BaseLLMProvider {
         model: this.model,
         max_tokens: mergedOptions.maxTokens,
         temperature: mergedOptions.temperature,
-        top_p: mergedOptions.topP,
+        // Note: Claude doesn't allow both temperature and top_p
         system: systemPrompt || 'You are a helpful AI assistant.',
         messages: [
           {
@@ -95,7 +95,7 @@ export class ClaudeProvider extends BaseLLMProvider {
         model: this.model,
         max_tokens: mergedOptions.maxTokens,
         temperature: mergedOptions.temperature,
-        top_p: mergedOptions.topP,
+        // Note: Claude doesn't allow both temperature and top_p
         system: systemPrompt || 'You are a helpful AI assistant.',
         messages: [
           {

@@ -8,14 +8,25 @@ export interface IMessageDoc {
   timestamp: Date;
 }
 
+// Clarification status interface
+export interface IClarificationStatus {
+  roundsCompleted: number;      // Number of user-AI conversation rounds
+  aiHasFullContext: boolean;    // AI confirms it has sufficient context
+  lastCheckedAt?: Date;         // When AI last checked context sufficiency
+}
+
 // Conversation document interface
 export interface IConversationDocument extends Document {
   _id: mongoose.Types.ObjectId;
   generationId: mongoose.Types.ObjectId;
   messages: IMessageDoc[];
+  clarificationStatus: IClarificationStatus;
   createdAt: Date;
   updatedAt: Date;
   addMessage(role: MessageRole, content: string): Promise<IConversationDocument>;
+  incrementRound(): Promise<IConversationDocument>;
+  setAiHasFullContext(hasContext: boolean): Promise<IConversationDocument>;
+  isReadyToGenerate(): boolean;
 }
 
 // Message schema
@@ -40,6 +51,25 @@ const messageSchema = new Schema<IMessageDoc>(
   { _id: false }
 );
 
+// Clarification status schema
+const clarificationStatusSchema = new Schema<IClarificationStatus>(
+  {
+    roundsCompleted: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    aiHasFullContext: {
+      type: Boolean,
+      default: false,
+    },
+    lastCheckedAt: {
+      type: Date,
+    },
+  },
+  { _id: false }
+);
+
 // Conversation schema
 const conversationSchema = new Schema<IConversationDocument>(
   {
@@ -58,6 +88,13 @@ const conversationSchema = new Schema<IConversationDocument>(
         },
         message: 'Conversation cannot exceed 100 messages',
       },
+    },
+    clarificationStatus: {
+      type: clarificationStatusSchema,
+      default: () => ({
+        roundsCompleted: 0,
+        aiHasFullContext: false,
+      }),
     },
   },
   {
@@ -87,6 +124,28 @@ conversationSchema.methods.addMessage = async function (
   return this.save();
 };
 
+// Instance method to increment round count (called after user responds)
+conversationSchema.methods.incrementRound = async function (): Promise<IConversationDocument> {
+  this.clarificationStatus.roundsCompleted += 1;
+  return this.save();
+};
+
+// Instance method to set AI context confirmation
+conversationSchema.methods.setAiHasFullContext = async function (
+  hasContext: boolean
+): Promise<IConversationDocument> {
+  this.clarificationStatus.aiHasFullContext = hasContext;
+  this.clarificationStatus.lastCheckedAt = new Date();
+  return this.save();
+};
+
+// Instance method to check if ready to generate
+conversationSchema.methods.isReadyToGenerate = function (): boolean {
+  const { roundsCompleted, aiHasFullContext } = this.clarificationStatus;
+  // Ready if: 2+ rounds completed OR AI confirms full context
+  return roundsCompleted >= 2 || aiHasFullContext === true;
+};
+
 // Note: generationId index is auto-created by unique: true in schema
 
 export const Conversation = mongoose.model<IConversationDocument>(
@@ -94,3 +153,4 @@ export const Conversation = mongoose.model<IConversationDocument>(
   conversationSchema
 );
 export default Conversation;
+

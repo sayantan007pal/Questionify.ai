@@ -168,7 +168,7 @@ export const updateRequirements = asyncHandler(async (req: Request, res: Respons
  * POST /api/generations/:id/start
  */
 export const startGeneration = asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const id = req.params.id as string;
 
   const generation = await Generation.findOne({
     _id: id,
@@ -178,6 +178,22 @@ export const startGeneration = asyncHandler(async (req: Request, res: Response) 
 
   if (!generation) {
     throw AppError.notFound('Generation not found or already started');
+  }
+
+  // Check if clarification requirements are met
+  const conversation = await Conversation.findOne({ generationId: id });
+  
+  if (!conversation) {
+    throw AppError.badRequest('Please start the clarification process first');
+  }
+
+  const { roundsCompleted, aiHasFullContext } = conversation.clarificationStatus;
+  const isReadyToGenerate = roundsCompleted >= 2 || aiHasFullContext === true;
+
+  if (!isReadyToGenerate) {
+    throw AppError.badRequest(
+      `Clarification not complete. You need ${2 - roundsCompleted} more conversation round(s) or AI confirmation of full context.`
+    );
   }
 
   // Queue the generation job

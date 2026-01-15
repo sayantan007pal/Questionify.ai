@@ -112,10 +112,17 @@ export interface ConversationMessage {
   timestamp: string;
 }
 
+export interface ClarificationStatus {
+  roundsCompleted: number;
+  aiHasFullContext: boolean;
+  lastCheckedAt?: string;
+}
+
 export interface Conversation {
   id: string;
   generationId: string;
   messages: ConversationMessage[];
+  clarificationStatus: ClarificationStatus;
   createdAt: string;
   updatedAt: string;
 }

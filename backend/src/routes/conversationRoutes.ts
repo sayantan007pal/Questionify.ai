@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { body } from 'express-validator';
 import {
   getConversation,
+  getClarificationStatus,
   sendMessage,
+  startClarification,
   clearConversation,
 } from '../controllers/conversationController';
 import { authenticate, validate } from '../middleware';
@@ -23,7 +25,10 @@ const messageValidation = [
 
 // Routes
 router.get('/:generationId', getConversation);
+router.get('/:generationId/status', getClarificationStatus);
+router.post('/:generationId/start', startClarification);
 router.post('/:generationId/message', validate(messageValidation), sendMessage);
 router.delete('/:generationId', clearConversation);
 
 export default router;
+

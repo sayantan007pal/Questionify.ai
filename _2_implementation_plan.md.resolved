@@ -1,0 +1,147 @@
+# Implementation Plan: Mandatory Clarification & Async Queue Processing
+
+## Overview
+This plan addresses two requirements:
+1. **Mandatory Clarification Step** - Users must have at least 2 conversation rounds with AI OR AI confirms it has full context before proceeding to generation
+2. **Async Queue Processing** - Implement SQS consumer for asynchronous question generation
+
+---
+
+## Part 1: Mandatory Clarification Flow
+
+### Current Flow
+```
+Input → Review → *immediately* Progress → Results
+```
+
+### New Flow
+```
+Input → Review/Clarification (min 2 rounds) → Progress → Results
+```
+
+### Backend Changes
+
+#### 1. Update Conversation Model
+Add tracking for clarification status:
+
+```typescript
+// Add to Conversation schema
+clarificationStatus: {
+  roundsCompleted: number;      // Track conversation rounds
+  aiHasContext: boolean;        // AI confirms sufficient context
+  readyToGenerate: boolean;     // Computed: rounds >= 2 OR aiHasContext
+}
+```
+
+#### 2. Update Conversation Controller
+Modify [sendMessage](file:///Users/sayantanpal100/Desktop/Questionify.ai/frontend/src/lib/api.ts#107-109) to:
+- Increment round count when user responds
+- Ask AI if it has sufficient context after each response
+- Set `readyToGenerate` flag appropriately
+
+#### 3. Update Generation Controller
+Modify [startGeneration](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/services/generation/GenerationOrchestrator.ts#35-120) to:
+- Check if clarification requirements are met
+- Return error if not ready (rounds < 2 AND !aiHasContext)
+
+### Frontend Changes
+
+#### 1. Update Review Page
+- Make clarification panel more prominent (not just a sidebar)
+- Show progress indicator: "Round 1/2" or "AI needs more context"
+- Disable "Start Generation" button until requirements met
+- Show visual feedback when ready to proceed
+
+---
+
+## Part 2: Async Queue Processing (SQS Consumer)
+
+### Why Needed?
+Currently, the backend:
+1. Tries to send message to SQS
+2. If SQS unavailable, runs generation **synchronously** (blocking the request)
+3. For long-running AI operations (30+ seconds), this causes timeouts
+
+### Architecture
+```
+┌─────────────┐     ┌─────────┐     ┌──────────────┐     ┌──────────────┐
+│ Frontend    │ --> │ API     │ --> │ SQS Queue    │ --> │ Worker       │
+│             │     │ (queue) │     │ (LocalStack) │     │ (Consumer)   │
+└─────────────┘     └─────────┘     └──────────────┘     └──────────────┘
+                                                                │
+                                                                v
+                                                         ┌──────────────┐
+                                                         │ Generation   │
+                                                         │ Orchestrator │
+                                                         └──────────────┘
+```
+
+### Implementation
+
+#### 1. Create SQS Worker Service
+New file: `backend/src/workers/generationWorker.ts`
+- Poll SQS queue for messages
+- Process generation jobs
+- Update database with progress
+- Handle errors and retries
+
+#### 2. Worker Entry Point
+New file: `backend/src/worker.ts`
+- Separate entry point for worker process
+- Can be run independently: `npm run worker`
+
+#### 3. Update Package.json
+Add worker script:
+```json
+"worker": "ts-node-dev --respawn src/worker.ts"
+```
+
+---
+
+## Proposed Changes
+
+### Backend Files to Modify
+| File | Change |
+|------|--------|
+| `models/Conversation.ts` | Add clarification tracking fields |
+| [controllers/conversationController.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/controllers/conversationController.ts) | Add AI context checking logic |
+| [controllers/generationController.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/backend/src/controllers/generationController.ts) | Validate clarification before start |
+| `services/ai/AIAgentService.ts` | Add `checkIfHasFullContext` method |
+
+### Backend Files to Create
+| File | Purpose |
+|------|---------|
+| `workers/generationWorker.ts` | SQS consumer for generation jobs |
+| `workers/index.ts` | Worker exports |
+| `worker.ts` | Worker entry point |
+
+### Frontend Files to Modify
+| File | Change |
+|------|--------|
+| `app/generate/[id]/review/page.tsx` | Make clarification mandatory, track rounds |
+| [store/slices/generationSlice.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/frontend/src/store/slices/generationSlice.ts) | Add clarification status to state |
+| [types/index.ts](file:///Users/sayantanpal100/Desktop/Questionify.ai/frontend/src/types/index.ts) | Add clarification types |
+
+---
+
+## Verification Plan
+
+### Automated Tests
+1. Backend integration tests for clarification flow
+2. Worker process tests for queue consumption
+
+### Manual Verification
+1. Start generation without clarification → should be blocked
+2. Complete 2 rounds of clarification → generation enabled
+3. AI confirms context earlier → generation enabled after AI confirmation
+4. Queue message processing → worker picks up and processes jobs
+
+---
+
+## Implementation Order
+1. ✅ Backend: Update Conversation model with clarification tracking
+2. ✅ Backend: Update conversation controller to track rounds and check AI context
+3. ✅ Backend: Update generation controller to validate clarification
+4. ✅ Backend: Create SQS worker service
+5. ✅ Frontend: Update review page for mandatory clarification
+6. ✅ Testing and verification

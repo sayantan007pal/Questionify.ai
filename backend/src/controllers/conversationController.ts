@@ -30,7 +30,45 @@ export const getConversation = asyncHandler(async (req: Request, res: Response) 
 
   res.json({
     success: true,
-    data: { conversation },
+    data: { 
+      conversation,
+      clarificationStatus: conversation.clarificationStatus,
+      readyToGenerate: conversation.isReadyToGenerate(),
+    },
+  });
+});
+
+/**
+ * Get clarification status for a generation
+ * GET /api/conversations/:generationId/status
+ */
+export const getClarificationStatus = asyncHandler(async (req: Request, res: Response) => {
+  const { generationId } = req.params;
+
+  // Verify generation belongs to user
+  const generation = await Generation.findOne({
+    _id: generationId,
+    userId: req.userId,
+  });
+
+  if (!generation) {
+    throw AppError.notFound('Generation not found');
+  }
+
+  const conversation = await Conversation.findOne({ generationId });
+
+  if (!conversation) {
+    throw AppError.notFound('Conversation not found');
+  }
+
+  res.json({
+    success: true,
+    data: {
+      roundsCompleted: conversation.clarificationStatus.roundsCompleted,
+      aiHasFullContext: conversation.clarificationStatus.aiHasFullContext,
+      readyToGenerate: conversation.isReadyToGenerate(),
+      requiredRounds: 2,
+    },
   });
 });
 
@@ -42,7 +80,7 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
   const { generationId } = req.params;
   const { message } = req.body;
 
-  // Verify generation belongs to user and is in clarifying state
+  // Verify generation belongs to user
   const generation = await Generation.findOne({
     _id: generationId,
     userId: req.userId,
@@ -59,6 +97,10 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
     conversation = new Conversation({
       generationId,
       messages: [],
+      clarificationStatus: {
+        roundsCompleted: 0,
+        aiHasFullContext: false,
+      },
     });
   }
 
@@ -91,9 +133,36 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
     timestamp: new Date(),
   });
 
+  // Increment round count (user sent a message and got a response)
+  conversation.clarificationStatus.roundsCompleted += 1;
+
+  // Check if AI now has full context (after 1+ rounds)
+  // Ask AI if it has sufficient information to proceed
+  if (conversation.clarificationStatus.roundsCompleted >= 1) {
+    try {
+      const contextCheck = await aiAgentService.checkIfHasFullContext(
+        {
+          topic: generation.requirements.topic,
+          useCase: generation.requirements.useCase,
+          difficulty: generation.requirements.difficultyLevel,
+          sourceContentPreview: generation.sourceContent.substring(0, 2000),
+        },
+        previousClarifications + `\nuser: ${message}\nassistant: ${aiResponse.content}`
+      );
+      
+      conversation.clarificationStatus.aiHasFullContext = contextCheck.hasFullContext;
+      conversation.clarificationStatus.lastCheckedAt = new Date();
+      
+      logger.info(`AI context check for ${generationId}: hasFullContext=${contextCheck.hasFullContext}`);
+    } catch (error) {
+      logger.warn('Failed to check AI context sufficiency:', error);
+      // Don't block on context check failure
+    }
+  }
+
   await conversation.save();
 
-  logger.info(`Conversation message added for generation: ${generationId}`);
+  logger.info(`Conversation round ${conversation.clarificationStatus.roundsCompleted} completed for generation: ${generationId}`);
 
   res.json({
     success: true,
@@ -101,6 +170,68 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
       userMessage: message,
       assistantMessage: aiResponse.content,
       conversation,
+      clarificationStatus: conversation.clarificationStatus,
+      readyToGenerate: conversation.isReadyToGenerate(),
+    },
+  });
+});
+
+/**
+ * Start initial clarification (AI asks first questions)
+ * POST /api/conversations/:generationId/start
+ */
+export const startClarification = asyncHandler(async (req: Request, res: Response) => {
+  const { generationId } = req.params;
+
+  // Verify generation belongs to user
+  const generation = await Generation.findOne({
+    _id: generationId,
+    userId: req.userId,
+  });
+
+  if (!generation) {
+    throw AppError.notFound('Generation not found');
+  }
+
+  let conversation = await Conversation.findOne({ generationId });
+
+  if (!conversation) {
+    conversation = new Conversation({
+      generationId,
+      messages: [],
+      clarificationStatus: {
+        roundsCompleted: 0,
+        aiHasFullContext: false,
+      },
+    });
+  }
+
+  // Only start if no messages yet
+  if (conversation.messages.length === 0) {
+    // Get AI's initial clarifying questions
+    const initialQuestions = await aiAgentService.generateInitialClarifyingQuestions({
+      topic: generation.requirements.topic,
+      useCase: generation.requirements.useCase,
+      difficulty: generation.requirements.difficultyLevel,
+      sourceContentPreview: generation.sourceContent.substring(0, 3000),
+    });
+
+    conversation.messages.push({
+      role: 'assistant',
+      content: initialQuestions.questions,
+      timestamp: new Date(),
+    });
+
+    await conversation.save();
+    logger.info(`Initial clarification started for generation: ${generationId}`);
+  }
+
+  res.json({
+    success: true,
+    data: {
+      conversation,
+      clarificationStatus: conversation.clarificationStatus,
+      readyToGenerate: conversation.isReadyToGenerate(),
     },
   });
 });
@@ -124,7 +255,13 @@ export const clearConversation = asyncHandler(async (req: Request, res: Response
 
   await Conversation.findOneAndUpdate(
     { generationId },
-    { messages: [] }
+    { 
+      messages: [],
+      clarificationStatus: {
+        roundsCompleted: 0,
+        aiHasFullContext: false,
+      },
+    }
   );
 
   logger.info(`Conversation cleared for generation: ${generationId}`);
@@ -134,3 +271,4 @@ export const clearConversation = asyncHandler(async (req: Request, res: Response
     message: 'Conversation cleared',
   });
 });
+

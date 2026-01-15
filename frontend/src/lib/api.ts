@@ -104,6 +104,12 @@ export const conversationsAPI = {
   get: (generationId: string) =>
     api.get(`/conversations/${generationId}`),
   
+  getStatus: (generationId: string) =>
+    api.get(`/conversations/${generationId}/status`),
+  
+  start: (generationId: string) =>
+    api.post(`/conversations/${generationId}/start`),
+  
   sendMessage: (generationId: string, message: string) =>
     api.post(`/conversations/${generationId}/message`, { message }),
   
