@@ -10,13 +10,16 @@
 
 ## 🌟 Features
 
-- **🤖 AI-Powered Generation** - Leverages multiple LLM providers (Claude, GPT, Gemini, Llama) for intelligent question synthesis
-- **🔬 Web Research Integration** - Researches existing questions to ensure uniqueness and prevent plagiarism
-- **💬 Smart Clarification** - AI-driven conversation to understand your exact requirements
-- **📊 Multiple Difficulty Levels** - Easy, Medium, Hard, or Auto-detect based on content
-- **📝 Diverse Question Types** - MCQ, Short Answer, Long Answer, True/False, Fill-in-the-blank
-- **📥 Multiple Export Formats** - PDF, DOCX, JSON, CSV, TXT
-- **☁️ Cloud Agnostic** - Works with AWS, GCP, Azure, or LocalStack for local development
+- **🤖 AI-Powered Generation** - Leverages multiple LLM providers (Claude, GPT, Gemini, Llama) for intelligent question synthesis.
+- **🔬 V2 Multi-Agent Flow** - Advanced orchestrator with specialized agents (Research, Question Generation, Judge) for higher quality and reliability.
+- **🔄 Incremental Saving & Real-time Progress** - Questions are saved and displayed as they are generated.
+- **🛡️ Robust Error Handling** - Enhanced AI JSON parsing limits and prompt strengthening to prevent generation failures.
+- **💬 Smart Clarification** - AI-driven conversation to understand your exact requirements.
+- **📊 Multiple Difficulty Levels** - Easy, Medium, Hard, or Auto-detect based on content.
+- **📝 Diverse Question Types** - MCQ, Short Answer, Long Answer, True/False, Fill-in-the-blank.
+- **📜 Full History View** - Access and manage all your past generations from the dashboard.
+- **📥 Multiple Export Formats** - PDF, DOCX, JSON, CSV, TXT.
+- **☁️ Cloud Agnostic** - Works with AWS, GCP, Azure, or LocalStack for local development.
 
 ## 🏗️ Architecture
 
@@ -97,7 +100,9 @@ backend/src/
 ├── providers/        # LLM, Search, Cloud abstractions
 ├── routes/           # Express routes
 ├── services/         # Business logic
-│   ├── ai/          # AI agent and prompts
+├── services/         # Business logic
+│   ├── ai/          # AI agent services (AIAgentService)
+│   ├── agents/      # Specialized Agents (QuestionGeneration, Judge, Research)
 │   ├── research/    # Web research service
 │   ├── generation/  # Orchestration
 │   └── file/        # File generation
@@ -109,7 +114,7 @@ backend/src/
 
 ```
 frontend/src/
-├── app/             # Next.js App Router
+├── app/             # Next.js App Router (dashboard, generate, generations)
 ├── components/      # React components
 ├── lib/             # API client and utilities
 ├── store/           # Redux state management
