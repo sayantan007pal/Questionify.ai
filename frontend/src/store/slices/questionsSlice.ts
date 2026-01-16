@@ -95,7 +95,10 @@ const questionsSlice = createSlice({
     builder
       // Fetch all
       .addCase(fetchQuestions.pending, (state) => {
-        state.isLoading = true;
+        // Only show loading state on initial fetch
+        if (state.questions.length === 0) {
+          state.isLoading = true;
+        }
         state.error = null;
       })
       .addCase(fetchQuestions.fulfilled, (state, action) => {

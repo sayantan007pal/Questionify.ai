@@ -19,9 +19,20 @@ export class OllamaProvider extends BaseLLMProvider {
     this.baseUrl = config.llm.ollama.baseUrl || 'http://localhost:11434';
     
     if (this.baseUrl) {
+      // Build headers - add Authorization for cloud-hosted models
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      
+      if (config.llm.ollama.apiKey) {
+        headers['Authorization'] = `Bearer ${config.llm.ollama.apiKey}`;
+        logger.debug('Ollama: Using API key for cloud model authentication');
+      }
+      
       this.client = axios.create({
         baseURL: this.baseUrl,
-        timeout: 120000, // 2 minutes for local models
+        timeout: 120000, // 2 minutes for local/cloud models
+        headers,
       });
     }
   }
@@ -60,9 +71,18 @@ export class OllamaProvider extends BaseLLMProvider {
       });
 
       const data = response.data;
+      
+      // Log full response for debugging cloud model issues
+      if (!data.response) {
+        logger.warn(`Ollama: Empty response from model ${this.model}`);
+        logger.debug(`Ollama: Full API response: ${JSON.stringify(data).substring(0, 1000)}`);
+        throw new Error(`Ollama returned empty response from model ${this.model}`);
+      }
+
+      logger.debug(`Ollama: Received ${data.response.length} chars from ${this.model}`);
 
       return {
-        content: data.response || '',
+        content: data.response,
         usage: {
           promptTokens: data.prompt_eval_count || 0,
           completionTokens: data.eval_count || 0,

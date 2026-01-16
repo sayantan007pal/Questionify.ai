@@ -61,6 +61,7 @@ const envSchema = z.object({
   // Ollama
   OLLAMA_BASE_URL: z.string().url().optional(),
   OLLAMA_MODEL: z.string().default('llama3.2'),
+  OLLAMA_API_KEY: z.string().optional(),
 
   // Search Provider
   SEARCH_PROVIDER: z.enum(['serper', 'brave']).default('serper'),
@@ -170,6 +171,7 @@ export const config = {
     ollama: {
       baseUrl: env.OLLAMA_BASE_URL,
       model: env.OLLAMA_MODEL,
+      apiKey: env.OLLAMA_API_KEY,
     },
   },
 

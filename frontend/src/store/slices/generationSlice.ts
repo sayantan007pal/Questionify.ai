@@ -229,6 +229,7 @@ const generationSlice = createSlice({
         if (state.currentGeneration) {
           state.currentGeneration.status = action.payload.status;
           state.currentGeneration.progress = action.payload.progress;
+          state.currentGeneration.questionStats = action.payload.questionStats;
         }
       })
       // Fetch conversation

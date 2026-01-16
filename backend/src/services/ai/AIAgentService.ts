@@ -119,18 +119,94 @@ export class AIAgentService {
     );
 
     try {
-      // Extract JSON from response (handle markdown code blocks)
-      let jsonStr = response.content;
+      // Extract JSON from response with multiple fallback strategies
+      let jsonStr = response.content.trim();
       
-      // Remove markdown code blocks if present
-      const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[1];
+      // Strategy 1: Remove markdown code blocks if present
+      const jsonCodeBlockMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (jsonCodeBlockMatch) {
+        jsonStr = jsonCodeBlockMatch[1].trim();
+      }
+      
+      // Strategy 2: Find JSON object or array boundaries
+      if (!jsonStr.startsWith('{') && !jsonStr.startsWith('[')) {
+        // Try to find the first { or [ and extract from there
+        const objectStart = jsonStr.indexOf('{');
+        const arrayStart = jsonStr.indexOf('[');
+        
+        let startIndex = -1;
+        let isObject = true;
+        
+        if (objectStart !== -1 && (arrayStart === -1 || objectStart < arrayStart)) {
+          startIndex = objectStart;
+          isObject = true;
+        } else if (arrayStart !== -1) {
+          startIndex = arrayStart;
+          isObject = false;
+        }
+        
+        if (startIndex !== -1) {
+          // Find the matching closing bracket
+          const brackets = isObject ? ['{', '}'] : ['[', ']'];
+          let depth = 0;
+          let endIndex = -1;
+          let inString = false;
+          let escapeNext = false;
+          
+          for (let i = startIndex; i < jsonStr.length; i++) {
+            const char = jsonStr[i];
+            
+            if (escapeNext) {
+              escapeNext = false;
+              continue;
+            }
+            
+            if (char === '\\') {
+              escapeNext = true;
+              continue;
+            }
+            
+            if (char === '"') {
+              inString = !inString;
+              continue;
+            }
+            
+            if (!inString) {
+              if (char === brackets[0]) depth++;
+              else if (char === brackets[1]) {
+                depth--;
+                if (depth === 0) {
+                  endIndex = i;
+                  break;
+                }
+              }
+            }
+          }
+          
+          if (endIndex !== -1) {
+            jsonStr = jsonStr.substring(startIndex, endIndex + 1);
+          }
+        }
+      }
+      
+      // Strategy 3: Remove any trailing text after the JSON
+      if (jsonStr.endsWith('}') || jsonStr.endsWith(']')) {
+        // Good, already clean
+      } else {
+        // Find the last } or ] and trim there
+        const lastBrace = jsonStr.lastIndexOf('}');
+        const lastBracket = jsonStr.lastIndexOf(']');
+        const lastIndex = Math.max(lastBrace, lastBracket);
+        if (lastIndex !== -1) {
+          jsonStr = jsonStr.substring(0, lastIndex + 1);
+        }
       }
 
-      return JSON.parse(jsonStr.trim()) as T;
+      return JSON.parse(jsonStr) as T;
     } catch (error) {
-      logger.error('Failed to parse AI response as JSON:', response.content);
+      logger.error('Failed to parse AI response as JSON:');
+      logger.error(`Failed to parse AI response as JSON. Content Length: ${response.content.length}`);
+      logger.error(`Raw response content: ${JSON.stringify(response.content.substring(0, 1000))}`);
       throw new Error('Failed to parse AI response');
     }
   }
@@ -145,7 +221,9 @@ export class AIAgentService {
       content: content.substring(0, 10000), // Limit content length
     });
 
-    return this.generateAndParseJSON<TopicExtractionResult>(prompt);
+    return this.generateAndParseJSON<TopicExtractionResult>(prompt, SYSTEM_PROMPT, {
+      maxTokens: 20000
+    });
   }
 
   /**
@@ -202,14 +280,11 @@ Analyze whether you have sufficient information to:
 3. Identify specific topics/concepts to cover
 4. Understand any special requirements or constraints
 
-Respond with a JSON object:
-{
-  "hasFullContext": boolean,
-  "missingInformation": ["list of specific information still needed"],
-  "confidence": number (0-100)
-}
+Set hasFullContext to true only if confidence is >= 80 and there's no critical missing information.
 
-Set hasFullContext to true only if confidence is >= 80 and there's no critical missing information.`;
+IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+Required JSON structure:
+{"hasFullContext":boolean,"missingInformation":["string"],"confidence":number}`;
 
     return this.generateAndParseJSON<ContextCheckResult>(prompt);
   }
@@ -298,7 +373,9 @@ Format your response as a friendly message with numbered questions.`;
       researchResults,
     });
 
-    return this.generateAndParseJSON<QualityCheckResult>(prompt);
+    return this.generateAndParseJSON<QualityCheckResult>(prompt, SYSTEM_PROMPT, {
+      maxTokens: 8000
+    });
   }
 
   /**
@@ -323,7 +400,9 @@ Format your response as a friendly message with numbered questions.`;
       questionType: requirements.questionType,
     });
 
-    return this.generateAndParseJSON<GeneratedQuestion>(prompt);
+    return this.generateAndParseJSON<GeneratedQuestion>(prompt, SYSTEM_PROMPT, {
+      maxTokens: 8000
+    });
   }
 
   /**
@@ -348,20 +427,9 @@ Please refine the questions to address all the feedback issues while maintaining
 - The target difficulty level
 - Accurate content and explanations
 
-Return a JSON object:
-{
-  "questions": [
-    {
-      "content": "refined question text",
-      "type": "mcq" | "short_answer" | "long_answer" | "true_false" | "fill_blank",
-      "difficulty": "easy" | "medium" | "hard",
-      "concept": "main concept tested",
-      "explanation": "explanation of the answer",
-      "options": [{"text": "option text", "isCorrect": boolean}] (for MCQ),
-      "correctAnswer": "correct answer text" (for non-MCQ)
-    }
-  ]
-}`;
+IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+Required JSON structure:
+{"questions":[{"content":"string","type":"mcq|short_answer|long_answer|true_false|fill_blank","difficulty":"easy|medium|hard","concept":"string","explanation":"string","options":[{"text":"string","isCorrect":boolean}],"correctAnswer":"string"}]}`;
 
     return this.generateAndParseJSON<{ questions: GeneratedQuestion[] }>(prompt, SYSTEM_PROMPT, {
       maxTokens: 4000,

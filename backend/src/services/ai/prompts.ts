@@ -17,7 +17,14 @@ Your key principles:
 - Never copy questions directly from existing sources
 - Ensure comprehensive coverage of all relevant concepts
 - Match the requested difficulty level precisely
-- Provide clear, unambiguous question wording`;
+- Provide clear, unambiguous question wording
+
+CRITICAL OUTPUT FORMAT RULES:
+- When asked for JSON output, respond with ONLY valid JSON
+- Do NOT include any text before or after the JSON
+- Do NOT wrap JSON in markdown code blocks
+- Do NOT add explanations, comments, or notes outside the JSON
+- Ensure all JSON is properly formatted and parseable`;
 
 export const TOPIC_EXTRACTION_PROMPT = `Analyze the following content and extract the key topics and concepts that should be covered in assessment questions.
 
@@ -28,58 +35,57 @@ For each topic, identify:
 4. Relationships between concepts
 5. Common misconceptions to test
 
-Return your analysis in the following JSON format:
-{
-  "topics": [
-    {
-      "name": "Topic Name",
-      "subTopics": ["Sub-topic 1", "Sub-topic 2"],
-      "keyTerms": ["Term 1", "Term 2"],
-      "relationships": ["Topic A relates to Topic B"],
-      "misconceptions": ["Common misconception 1"]
-    }
-  ],
-  "overallTheme": "The main theme/subject area",
-  "suggestedDifficulty": "easy|medium|hard",
-  "estimatedQuestionCount": 10
-}
-
 Content to analyze:
 ---
 {{content}}
----`;
+---
 
-export const CLARIFICATION_PROMPT = `Based on the user's input, determine if you need any clarification to generate high-quality questions. 
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+6. Be CONCISE. Limit lists (subTopics, keyTerms, etc.) to max 5 items.
+7. Keep descriptions short.
+
+Required JSON structure:
+{"topics":[{"name":"string","subTopics":["string"],"keyTerms":["string"],"relationships":["string"],"misconceptions":["string"]}],"overallTheme":"string","suggestedDifficulty":"easy|medium|hard","estimatedQuestionCount":number}`;
+
+export const CLARIFICATION_PROMPT = `Based on the user's input, determine if you ABSOLUTELY need any clarification to generate high-quality questions. 
 
 User's requirements:
 - Topic: {{topic}}
 - Use Case: {{useCase}}
 - Difficulty: {{difficulty}}
-- Source Content: {{contentSummary}}
+- Source Content Summary: {{contentSummary}}
 
-If you need clarification, ask specific questions about:
-1. Specific areas of focus within the topic
-2. Types of questions preferred (conceptual, applied, analytical)
-3. Target audience background knowledge
-4. Any topics to exclude
-5. Preferred question formats
+CRITICAL: You should ONLY set needsClarification to true if:
+1. The topic is completely missing or too vague to understand (e.g., just "science" with no context)
+2. The source content is empty or makes no sense
+3. There's a direct contradiction in requirements
 
-Return your response in JSON format:
-{
-  "needsClarification": true|false,
-  "questions": [
-    "Clarifying question 1?",
-    "Clarifying question 2?"
-  ],
-  "reasoning": "Brief explanation of why clarification is needed"
-}
+You should set needsClarification to FALSE and proceed with generation if:
+- You have a topic, use case, and difficulty level specified
+- There is source content to analyze
+- The requirements are reasonably clear (even if not perfectly specified)
 
-If no clarification is needed (the requirements are clear and complete):
-{
-  "needsClarification": false,
-  "questions": [],
-  "reasoning": "Requirements are clear and sufficient for question generation"
-}`;
+Default to proceeding with generation. Users can always request regeneration with different parameters later.
+
+If you truly need clarification, ask only 1-2 essential questions strictly strictly related to the TOPIC or SCOPE.
+DO NOT ask about target audience, format, or general preferences unless they fundamentally define what subject matter to research.
+DO NOT ask for the number of questions or question count (this is already defined).
+Your goal is strictly to ensure the Research Agent searches for the correct information.
+
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+
+Required JSON structure:
+{"needsClarification":boolean,"questions":["string"],"reasoning":"string"}`;
 
 export const RESEARCH_ANALYSIS_PROMPT = `Analyze the following search results to understand existing question patterns and ensure we create unique questions.
 
@@ -129,35 +135,21 @@ CRITICAL REQUIREMENTS:
 3. Avoid questions that can be answered by simple keyword matching
 4. Include questions that test application, analysis, and evaluation
 5. Ensure concept coverage is comprehensive
+6. For MCQ: provide exactly 4 options with one correct answer
+7. For other types: provide the correctAnswer field
 
-For each question, provide:
-- The question content
-- Question type (mcq, short_answer, long_answer, true_false, fill_blank)
-- Difficulty level
-- The concept being tested
-- Explanation of the correct answer
-- For MCQ: 4 options with one correct answer
-- For other types: the correct answer
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+6. Ensure each question fields are not excessively long to avoid token limits.
+7. Strictly follow the JSON structure.
 
-Return in JSON format:
-{
-  "questions": [
-    {
-      "content": "The question text",
-      "type": "mcq|short_answer|long_answer|true_false|fill_blank",
-      "difficulty": "easy|medium|hard",
-      "concept": "Concept being tested",
-      "explanation": "Why this answer is correct",
-      "options": [
-        {"text": "Option A", "isCorrect": false},
-        {"text": "Option B", "isCorrect": true},
-        {"text": "Option C", "isCorrect": false},
-        {"text": "Option D", "isCorrect": false}
-      ],
-      "correctAnswer": "For non-MCQ questions"
-    }
-  ]
-}`;
+Your payload MUST be a single object with a "questions" key containing the array of questions.
+Required JSON structure:
+{"questions":[{"content":"string","type":"mcq|short_answer|long_answer|true_false|fill_blank","difficulty":"easy|medium|hard","concept":"string","explanation":"string","options":[{"text":"string","isCorrect":boolean}],"correctAnswer":"string"}]}`;
 
 export const QUALITY_CHECK_PROMPT = `Review the following generated questions for quality and uniqueness.
 
@@ -174,25 +166,16 @@ Evaluate each question on:
 4. Difficulty alignment: 1-10
 5. Concept coverage: 1-10
 
-Return your evaluation in JSON format:
-{
-  "overallScore": 8.5,
-  "questionsNeedingRevision": [0, 3, 7],
-  "evaluations": [
-    {
-      "questionIndex": 0,
-      "uniqueness": 9,
-      "clarity": 8,
-      "depth": 7,
-      "difficultyAlignment": 9,
-      "conceptCoverage": 8,
-      "issues": ["Issue description if any"],
-      "suggestions": ["Improvement suggestion if any"]
-    }
-  ],
-  "missingConcepts": ["Concept not covered"],
-  "overallFeedback": "Summary of quality assessment"
-}`;
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+6. Keep feedback concise and direct.
+
+Required JSON structure:
+{"overallScore":number,"questionsNeedingRevision":[number],"evaluations":[{"questionIndex":number,"uniqueness":number,"clarity":number,"depth":number,"difficultyAlignment":number,"conceptCoverage":number,"issues":["string"],"suggestions":["string"]}],"missingConcepts":["string"],"overallFeedback":"string"}`;
 
 export const REFINEMENT_PROMPT = `Refine the following question based on user feedback.
 
@@ -213,7 +196,15 @@ Generate an improved version of the question that addresses the user's concerns 
 3. Clear and unambiguous wording
 4. Testing of deep understanding
 
-Return the refined question in the same JSON format as the original.`;
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+
+Required JSON structure:
+{"content":"string","type":"mcq|short_answer|long_answer|true_false|fill_blank","difficulty":"easy|medium|hard","concept":"string","explanation":"string","options":[{"text":"string","isCorrect":boolean}],"correctAnswer":"string"}`;
 
 export const CONVERSATION_PROMPT = `You are having a conversation with a user to clarify their question generation requirements.
 
@@ -240,7 +231,7 @@ export function fillPromptTemplate(
   let result = template;
   
   for (const [key, value] of Object.entries(variables)) {
-    result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value);
+    result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), () => value);
   }
   
   return result;

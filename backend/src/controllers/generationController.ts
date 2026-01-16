@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
-import { Generation, Conversation } from '../models';
+import { Generation, Conversation, Question } from '../models';
 import { generationOrchestrator } from '../services';
 import { asyncHandler } from '../middleware';
 import { AppError } from '../utils';
 import logger from '../config/logger';
+import config from '../config';
 import mongoose from 'mongoose';
 
 /**
@@ -77,7 +78,7 @@ export const getGeneration = asyncHandler(async (req: Request, res: Response) =>
  * GET /api/generations/:id/progress
  */
 export const getProgress = asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const id = req.params.id as string;
 
   const generation = await Generation.findOne(
     { _id: id, userId: req.userId },
@@ -88,12 +89,42 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
     throw AppError.notFound('Generation not found');
   }
 
+  // Aggregate question statistics by status
+  const questionStats = await Question.aggregate([
+    { $match: { generationId: new mongoose.Types.ObjectId(id) } },
+    { $group: { 
+      _id: '$status',
+      count: { $sum: 1 }
+    }}
+  ]);
+
+  // Transform aggregation result to stats object
+  const stats: Record<string, number> = {
+    total: 0,
+    approved: 0,
+    generating: 0,
+    reviewing: 0,
+    rejected: 0,
+    pending: 0,
+  };
+
+  questionStats.forEach((s: { _id: string; count: number }) => {
+    const key = s._id || 'pending';
+    if (key in stats) {
+      stats[key] = s.count;
+    }
+    stats.total += s.count;
+  });
+
+  logger.debug(`Progress for generation ${id}: status=${generation.status}, questionStats=${JSON.stringify(stats)}`);
+
   res.json({
     success: true,
     data: {
       status: generation.status,
       progress: generation.progress,
       errorMessage: generation.errorMessage,
+      questionStats: stats,
     },
   });
 });
@@ -139,7 +170,7 @@ export const updateRequirements = asyncHandler(async (req: Request, res: Respons
   const generation = await Generation.findOne({
     _id: id,
     userId: req.userId,
-    status: { $in: ['pending', 'clarifying'] },
+    status: { $in: ['pending', 'clarifying', 'failed'] },
   });
 
   if (!generation) {
@@ -179,7 +210,7 @@ export const startGeneration = asyncHandler(async (req: Request, res: Response) 
   const generation = await Generation.findOne({
     _id: id,
     userId: req.userId,
-    status: { $in: ['pending', 'clarifying'] },
+    status: { $in: ['pending', 'clarifying', 'failed'] },
   });
 
   if (!generation) {
@@ -203,20 +234,42 @@ export const startGeneration = asyncHandler(async (req: Request, res: Response) 
     );
   }
 
-  // Queue the generation job
-  const jobId = await generationOrchestrator.queueGenerationJob(id);
+  // Use V2 multi-agent flow if queue is configured, otherwise fallback to V1
+  if (config.queue.researchQueueUrl) {
+    // V2 Multi-Agent Flow: enables incremental question saving
+    logger.info(`Starting V2 multi-agent generation for: ${id}`);
+    const { requestId } = await generationOrchestrator.startMultiAgentGeneration(id);
+    
+    logger.info(`V2 generation started: ${id}, requestId: ${requestId}`);
 
-  logger.info(`Generation started: ${id}, job: ${jobId}`);
+    res.json({
+      success: true,
+      data: {
+        generationId: id,
+        requestId,
+        status: 'queued',
+        mode: 'v2-multi-agent',
+      },
+      message: 'Generation started (V2 multi-agent flow)',
+    });
+  } else {
+    // V1 Fallback: synchronous batch processing
+    logger.info(`Starting V1 synchronous generation for: ${id} (queue not configured)`);
+    const jobId = await generationOrchestrator.queueGenerationJob(id);
 
-  res.json({
-    success: true,
-    data: {
-      generationId: id,
-      jobId,
-      status: 'queued',
-    },
-    message: 'Generation started',
-  });
+    logger.info(`V1 generation started: ${id}, job: ${jobId}`);
+
+    res.json({
+      success: true,
+      data: {
+        generationId: id,
+        jobId,
+        status: 'queued',
+        mode: 'v1-synchronous',
+      },
+      message: 'Generation started',
+    });
+  }
 });
 
 /**
