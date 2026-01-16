@@ -17,7 +17,14 @@ Your key principles:
 - Never copy questions directly from existing sources
 - Ensure comprehensive coverage of all relevant concepts
 - Match the requested difficulty level precisely
-- Provide clear, unambiguous question wording`;
+- Provide clear, unambiguous question wording
+
+CRITICAL OUTPUT FORMAT RULES:
+- When asked for JSON output, respond with ONLY valid JSON
+- Do NOT include any text before or after the JSON
+- Do NOT wrap JSON in markdown code blocks
+- Do NOT add explanations, comments, or notes outside the JSON
+- Ensure all JSON is properly formatted and parseable`;
 
 export const TOPIC_EXTRACTION_PROMPT = `Analyze the following content and extract the key topics and concepts that should be covered in assessment questions.
 
@@ -28,26 +35,13 @@ For each topic, identify:
 4. Relationships between concepts
 5. Common misconceptions to test
 
-Return your analysis in the following JSON format:
-{
-  "topics": [
-    {
-      "name": "Topic Name",
-      "subTopics": ["Sub-topic 1", "Sub-topic 2"],
-      "keyTerms": ["Term 1", "Term 2"],
-      "relationships": ["Topic A relates to Topic B"],
-      "misconceptions": ["Common misconception 1"]
-    }
-  ],
-  "overallTheme": "The main theme/subject area",
-  "suggestedDifficulty": "easy|medium|hard",
-  "estimatedQuestionCount": 10
-}
-
 Content to analyze:
 ---
 {{content}}
----`;
+---
+
+IMPORTANT: Respond with ONLY the following JSON structure. No additional text, explanations, or markdown formatting:
+{"topics":[{"name":"string","subTopics":["string"],"keyTerms":["string"],"relationships":["string"],"misconceptions":["string"]}],"overallTheme":"string","suggestedDifficulty":"easy|medium|hard","estimatedQuestionCount":number}`;
 
 export const CLARIFICATION_PROMPT = `Based on the user's input, determine if you need any clarification to generate high-quality questions. 
 
@@ -64,22 +58,9 @@ If you need clarification, ask specific questions about:
 4. Any topics to exclude
 5. Preferred question formats
 
-Return your response in JSON format:
-{
-  "needsClarification": true|false,
-  "questions": [
-    "Clarifying question 1?",
-    "Clarifying question 2?"
-  ],
-  "reasoning": "Brief explanation of why clarification is needed"
-}
-
-If no clarification is needed (the requirements are clear and complete):
-{
-  "needsClarification": false,
-  "questions": [],
-  "reasoning": "Requirements are clear and sufficient for question generation"
-}`;
+IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+Required JSON structure:
+{"needsClarification":boolean,"questions":["string"],"reasoning":"string"}`;
 
 export const RESEARCH_ANALYSIS_PROMPT = `Analyze the following search results to understand existing question patterns and ensure we create unique questions.
 
@@ -129,35 +110,12 @@ CRITICAL REQUIREMENTS:
 3. Avoid questions that can be answered by simple keyword matching
 4. Include questions that test application, analysis, and evaluation
 5. Ensure concept coverage is comprehensive
+6. For MCQ: provide exactly 4 options with one correct answer
+7. For other types: provide the correctAnswer field
 
-For each question, provide:
-- The question content
-- Question type (mcq, short_answer, long_answer, true_false, fill_blank)
-- Difficulty level
-- The concept being tested
-- Explanation of the correct answer
-- For MCQ: 4 options with one correct answer
-- For other types: the correct answer
-
-Return in JSON format:
-{
-  "questions": [
-    {
-      "content": "The question text",
-      "type": "mcq|short_answer|long_answer|true_false|fill_blank",
-      "difficulty": "easy|medium|hard",
-      "concept": "Concept being tested",
-      "explanation": "Why this answer is correct",
-      "options": [
-        {"text": "Option A", "isCorrect": false},
-        {"text": "Option B", "isCorrect": true},
-        {"text": "Option C", "isCorrect": false},
-        {"text": "Option D", "isCorrect": false}
-      ],
-      "correctAnswer": "For non-MCQ questions"
-    }
-  ]
-}`;
+IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+Required JSON structure:
+{"questions":[{"content":"string","type":"mcq|short_answer|long_answer|true_false|fill_blank","difficulty":"easy|medium|hard","concept":"string","explanation":"string","options":[{"text":"string","isCorrect":boolean}],"correctAnswer":"string"}]}`;
 
 export const QUALITY_CHECK_PROMPT = `Review the following generated questions for quality and uniqueness.
 
@@ -174,25 +132,9 @@ Evaluate each question on:
 4. Difficulty alignment: 1-10
 5. Concept coverage: 1-10
 
-Return your evaluation in JSON format:
-{
-  "overallScore": 8.5,
-  "questionsNeedingRevision": [0, 3, 7],
-  "evaluations": [
-    {
-      "questionIndex": 0,
-      "uniqueness": 9,
-      "clarity": 8,
-      "depth": 7,
-      "difficultyAlignment": 9,
-      "conceptCoverage": 8,
-      "issues": ["Issue description if any"],
-      "suggestions": ["Improvement suggestion if any"]
-    }
-  ],
-  "missingConcepts": ["Concept not covered"],
-  "overallFeedback": "Summary of quality assessment"
-}`;
+IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+Required JSON structure:
+{"overallScore":number,"questionsNeedingRevision":[number],"evaluations":[{"questionIndex":number,"uniqueness":number,"clarity":number,"depth":number,"difficultyAlignment":number,"conceptCoverage":number,"issues":["string"],"suggestions":["string"]}],"missingConcepts":["string"],"overallFeedback":"string"}`;
 
 export const REFINEMENT_PROMPT = `Refine the following question based on user feedback.
 
@@ -213,7 +155,9 @@ Generate an improved version of the question that addresses the user's concerns 
 3. Clear and unambiguous wording
 4. Testing of deep understanding
 
-Return the refined question in the same JSON format as the original.`;
+IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+Required JSON structure:
+{"content":"string","type":"mcq|short_answer|long_answer|true_false|fill_blank","difficulty":"easy|medium|hard","concept":"string","explanation":"string","options":[{"text":"string","isCorrect":boolean}],"correctAnswer":"string"}`;
 
 export const CONVERSATION_PROMPT = `You are having a conversation with a user to clarify their question generation requirements.
 
