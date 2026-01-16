@@ -43,20 +43,29 @@ Content to analyze:
 IMPORTANT: Respond with ONLY the following JSON structure. No additional text, explanations, or markdown formatting:
 {"topics":[{"name":"string","subTopics":["string"],"keyTerms":["string"],"relationships":["string"],"misconceptions":["string"]}],"overallTheme":"string","suggestedDifficulty":"easy|medium|hard","estimatedQuestionCount":number}`;
 
-export const CLARIFICATION_PROMPT = `Based on the user's input, determine if you need any clarification to generate high-quality questions. 
+export const CLARIFICATION_PROMPT = `Based on the user's input, determine if you ABSOLUTELY need any clarification to generate high-quality questions. 
 
 User's requirements:
 - Topic: {{topic}}
 - Use Case: {{useCase}}
 - Difficulty: {{difficulty}}
-- Source Content: {{contentSummary}}
+- Source Content Summary: {{contentSummary}}
 
-If you need clarification, ask specific questions about:
-1. Specific areas of focus within the topic
-2. Types of questions preferred (conceptual, applied, analytical)
-3. Target audience background knowledge
-4. Any topics to exclude
-5. Preferred question formats
+CRITICAL: You should ONLY set needsClarification to true if:
+1. The topic is completely missing or too vague to understand (e.g., just "science" with no context)
+2. The source content is empty or makes no sense
+3. There's a direct contradiction in requirements
+
+You should set needsClarification to FALSE and proceed with generation if:
+- You have a topic, use case, and difficulty level specified
+- There is source content to analyze
+- The requirements are reasonably clear (even if not perfectly specified)
+
+Default to proceeding with generation. Users can always request regeneration with different parameters later.
+
+If you truly need clarification, ask only 1-2 essential questions about:
+1. Specific areas of focus (only if topic is very broad)
+2. Target audience (only if completely unclear)
 
 IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
 Required JSON structure:

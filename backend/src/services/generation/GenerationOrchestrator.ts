@@ -238,6 +238,13 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
       }
     );
 
+    // Validate that AI returned questions array
+    if (!result || !result.questions || !Array.isArray(result.questions)) {
+      logger.error('AI returned invalid questions structure:', JSON.stringify(result).substring(0, 500));
+      throw new Error('AI failed to generate valid questions array');
+    }
+
+    logger.info(`Generated ${result.questions.length} questions successfully`);
     return result.questions;
   }
 

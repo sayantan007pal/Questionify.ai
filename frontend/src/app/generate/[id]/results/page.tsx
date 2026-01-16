@@ -22,7 +22,7 @@ import {
   ChevronLeft
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { fetchGeneration, sendMessage, fetchConversation } from '@/store/slices/generationSlice';
+import { fetchGeneration, pollProgress } from '@/store/slices/generationSlice';
 import { fetchQuestionsByGeneration, updateQuestion, regenerateQuestion } from '@/store/slices/questionsSlice';
 import { checkAuth } from '@/store/slices/authSlice';
 import { filesAPI } from '@/lib/api';
@@ -72,6 +72,21 @@ export default function ResultsPage() {
       dispatch(fetchQuestionsByGeneration(id));
     }
   }, [dispatch, id]);
+
+  // Poll for updates when generation is still in progress
+  useEffect(() => {
+    const status = currentGeneration?.status;
+    if (id && status && !['completed', 'failed'].includes(status)) {
+      const interval = setInterval(() => {
+        dispatch(pollProgress(id));
+        dispatch(fetchQuestionsByGeneration(id)); // Refresh questions list
+      }, 5000); // Poll every 5 seconds
+      
+      return () => clearInterval(interval);
+    }
+  }, [dispatch, id, currentGeneration?.status]);
+
+  const questionStats = currentGeneration?.questionStats;
 
   const handleToggleQuestion = (questionId: string) => {
     setExpandedQuestion(expandedQuestion === questionId ? null : questionId);
@@ -259,6 +274,27 @@ export default function ResultsPage() {
               </div>
             </div>
           </motion.div>
+
+          {/* Processing Banner - Shows when generation is still in progress */}
+          {currentGeneration && !['completed', 'failed'].includes(currentGeneration.status) && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-primary-500/10 border border-primary-500/30 p-4 rounded-xl mb-6"
+            >
+              <div className="flex items-center gap-3">
+                <Loader2 className="w-5 h-5 animate-spin text-primary-500" />
+                <div className="flex-1">
+                  <span className="font-medium text-primary-600 dark:text-primary-400">
+                    Generating more questions...
+                  </span>
+                  <span className="text-dark-500 dark:text-dark-400 ml-2">
+                    {questionStats?.approved || 0} ready • {(questionStats?.generating || 0) + (questionStats?.reviewing || 0)} processing
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+          )}
 
           {/* Stats Bar */}
           <motion.div

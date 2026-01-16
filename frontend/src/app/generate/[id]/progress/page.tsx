@@ -62,15 +62,25 @@ export default function ProgressPage() {
     }
   }, [dispatch, id, currentGeneration?.status]);
 
-  // Redirect to results when completed
+  // Redirect to results when completed OR when at least 1 question is approved (early redirect)
   useEffect(() => {
+    const stats = currentGeneration?.questionStats;
+    const isGenerating = ['generating', 'researching'].includes(currentGeneration?.status || '');
+    
+    // Early redirect: if at least 1 question is approved and we're past clarification
+    if (stats && stats.approved >= 1 && isGenerating) {
+      router.push(`/generate/${id}/results`);
+      return;
+    }
+    
+    // Standard redirect when completed
     if (currentGeneration?.status === 'completed') {
       const timer = setTimeout(() => {
         router.push(`/generate/${id}/results`);
-      }, 2000);
+      }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [currentGeneration?.status, id, router]);
+  }, [currentGeneration?.status, currentGeneration?.questionStats, id, router]);
 
   const getCurrentStepIndex = () => {
     if (!currentGeneration) return 0;
@@ -82,6 +92,7 @@ export default function ProgressPage() {
   const currentStepIndex = getCurrentStepIndex();
   const progress = currentGeneration?.progress || 0;
   const status = currentGeneration?.status || 'pending';
+  const questionStats = currentGeneration?.questionStats;
 
   return (
     <div className="min-h-screen bg-dark-50 dark:bg-dark-900">
@@ -159,6 +170,33 @@ export default function ProgressPage() {
                 />
               </div>
             </div>
+          )}
+
+          {/* Question Generation Stats */}
+          {questionStats && questionStats.total > 0 && status !== 'failed' && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="card p-4 mb-6"
+            >
+              <h3 className="font-semibold mb-3 text-center">Question Progress</h3>
+              <div className="grid grid-cols-3 gap-4 text-center">
+                <div className="p-3 rounded-xl bg-accent-500/10">
+                  <div className="text-2xl font-bold text-accent-500">{questionStats.approved}</div>
+                  <div className="text-xs text-dark-500">Ready</div>
+                </div>
+                <div className="p-3 rounded-xl bg-primary-500/10">
+                  <div className="text-2xl font-bold text-primary-500">
+                    {questionStats.generating + questionStats.reviewing}
+                  </div>
+                  <div className="text-xs text-dark-500">Processing</div>
+                </div>
+                <div className="p-3 rounded-xl bg-dark-200 dark:bg-dark-700">
+                  <div className="text-2xl font-bold text-dark-500">{questionStats.pending}</div>
+                  <div className="text-xs text-dark-500">Pending</div>
+                </div>
+              </div>
+            </motion.div>
           )}
 
           {/* Progress Steps */}

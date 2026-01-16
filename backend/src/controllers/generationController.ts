@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Generation, Conversation } from '../models';
+import { Generation, Conversation, Question } from '../models';
 import { generationOrchestrator } from '../services';
 import { asyncHandler } from '../middleware';
 import { AppError } from '../utils';
@@ -77,7 +77,7 @@ export const getGeneration = asyncHandler(async (req: Request, res: Response) =>
  * GET /api/generations/:id/progress
  */
 export const getProgress = asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const id = req.params.id as string;
 
   const generation = await Generation.findOne(
     { _id: id, userId: req.userId },
@@ -88,12 +88,42 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
     throw AppError.notFound('Generation not found');
   }
 
+  // Aggregate question statistics by status
+  const questionStats = await Question.aggregate([
+    { $match: { generationId: new mongoose.Types.ObjectId(id) } },
+    { $group: { 
+      _id: '$status',
+      count: { $sum: 1 }
+    }}
+  ]);
+
+  // Transform aggregation result to stats object
+  const stats: Record<string, number> = {
+    total: 0,
+    approved: 0,
+    generating: 0,
+    reviewing: 0,
+    rejected: 0,
+    pending: 0,
+  };
+
+  questionStats.forEach((s: { _id: string; count: number }) => {
+    const key = s._id || 'pending';
+    if (key in stats) {
+      stats[key] = s.count;
+    }
+    stats.total += s.count;
+  });
+
+  logger.debug(`Progress for generation ${id}: status=${generation.status}, questionStats=${JSON.stringify(stats)}`);
+
   res.json({
     success: true,
     data: {
       status: generation.status,
       progress: generation.progress,
       errorMessage: generation.errorMessage,
+      questionStats: stats,
     },
   });
 });

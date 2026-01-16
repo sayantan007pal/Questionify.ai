@@ -56,6 +56,16 @@ export interface Requirements {
   additionalInstructions?: string;
 }
 
+// Question generation statistics for real-time progress tracking
+export interface QuestionStats {
+  total: number;
+  approved: number;
+  generating: number;
+  reviewing: number;
+  rejected: number;
+  pending: number;
+}
+
 export interface Generation {
   id: string;
   userId: string;
@@ -65,6 +75,7 @@ export interface Generation {
   extractedTopics: string[];
   progress: number;
   errorMessage?: string;
+  questionStats?: QuestionStats;
   createdAt: string;
   updatedAt: string;
 }
