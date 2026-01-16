@@ -205,7 +205,8 @@ export class AIAgentService {
       return JSON.parse(jsonStr) as T;
     } catch (error) {
       logger.error('Failed to parse AI response as JSON:');
-      logger.error('Raw response:', response.content.substring(0, 500));
+      logger.error(`Failed to parse AI response as JSON. Content Length: ${response.content.length}`);
+      logger.error(`Raw response content: ${JSON.stringify(response.content.substring(0, 1000))}`);
       throw new Error('Failed to parse AI response');
     }
   }
@@ -220,7 +221,9 @@ export class AIAgentService {
       content: content.substring(0, 10000), // Limit content length
     });
 
-    return this.generateAndParseJSON<TopicExtractionResult>(prompt);
+    return this.generateAndParseJSON<TopicExtractionResult>(prompt, SYSTEM_PROMPT, {
+      maxTokens: 20000
+    });
   }
 
   /**
@@ -370,7 +373,9 @@ Format your response as a friendly message with numbered questions.`;
       researchResults,
     });
 
-    return this.generateAndParseJSON<QualityCheckResult>(prompt);
+    return this.generateAndParseJSON<QualityCheckResult>(prompt, SYSTEM_PROMPT, {
+      maxTokens: 8000
+    });
   }
 
   /**
@@ -395,7 +400,9 @@ Format your response as a friendly message with numbered questions.`;
       questionType: requirements.questionType,
     });
 
-    return this.generateAndParseJSON<GeneratedQuestion>(prompt);
+    return this.generateAndParseJSON<GeneratedQuestion>(prompt, SYSTEM_PROMPT, {
+      maxTokens: 8000
+    });
   }
 
   /**

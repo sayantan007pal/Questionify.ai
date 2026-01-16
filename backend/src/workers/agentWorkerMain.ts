@@ -1,6 +1,6 @@
 import logger from '../config/logger';
 import { createAgentWorkers } from './AgentWorker';
-import { generationWorker } from './generationWorker';
+import { database } from '../config/database';
 
 /**
  * Multi-Agent Worker Main
@@ -19,6 +19,9 @@ let isShuttingDown = false;
 
 async function startAgentWorkers(): Promise<void> {
   logger.info('Starting Questionify V2 Multi-Agent Workers...');
+
+  // Connect to Database
+  await database.connect();
   
   // Create all agent workers
   const workers = createAgentWorkers();
@@ -51,6 +54,9 @@ async function startAgentWorkers(): Promise<void> {
       workers.judgeWorker.stop(),
       workers.feedbackWorker.stop(),
     ]);
+
+    // Disconnect DB
+    await database.disconnect();
 
     logger.info('All agent workers stopped');
     process.exit(0);

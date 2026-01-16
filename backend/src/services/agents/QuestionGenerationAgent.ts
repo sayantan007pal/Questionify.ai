@@ -90,6 +90,9 @@ export class QuestionGenerationAgent extends BaseAgent {
       researchSummary
     );
 
+    // Update generation progress with actual count BEFORE publishing to avoid race condition with Judge
+    await this.updateGenerationProgress(researchMsg.requestId, questions.length);
+
     logger.info(`${this.name}: Generated ${questions.length} questions`);
 
     // Publish each question individually to Judge queue
@@ -127,8 +130,7 @@ export class QuestionGenerationAgent extends BaseAgent {
       );
     }
 
-    // Update generation progress
-    await this.updateGenerationProgress(researchMsg.requestId, questions.length);
+
   }
 
   /**
@@ -231,9 +233,9 @@ export class QuestionGenerationAgent extends BaseAgent {
   ): Promise<GeneratedQuestion[]> {
     // Build topic analysis from research data
     const topicAnalysis = {
-      topics: Object.keys(researchData.topicCoverage).map(topic => ({
+      topics: Object.keys(researchData.topicCoverage || {}).map(topic => ({
         name: topic,
-        subTopics: researchData.topicCoverage[topic],
+        subTopics: researchData.topicCoverage[topic] || [],
         keyTerms: [],
         relationships: [],
         misconceptions: [],
@@ -256,6 +258,12 @@ export class QuestionGenerationAgent extends BaseAgent {
         additionalInstructions: requirements.additionalInstructions,
       }
     );
+
+    // Validate AI response with null-safety
+    if (!result?.questions || !Array.isArray(result.questions)) {
+      logger.error('AI returned invalid questions structure:', JSON.stringify(result).substring(0, 500));
+      throw new Error('AI failed to generate valid questions array');
+    }
 
     return result.questions.map(q => ({
       content: q.content,
@@ -494,6 +502,35 @@ export class QuestionGenerationAgent extends BaseAgent {
       { requestId },
       { $inc: { stuckQuestions: 1 } }
     );
+
+    // Check if we should mark generation as complete
+    try {
+      const tracking = await RequestTracking.findOne({ requestId });
+      if (tracking && tracking.approvedQuestions + tracking.stuckQuestions >= tracking.totalQuestions) {
+        // Mark as complete
+        await RequestTracking.findOneAndUpdate(
+          { requestId },
+          {
+            $set: {
+              status: tracking.approvedQuestions === tracking.totalQuestions ? 'complete' : 'partial',
+              'stages.review.status': 'completed',
+              'stages.review.completedAt': new Date(),
+            }
+          }
+        );
+
+        if (tracking.generationId) {
+          logger.info(`${this.name}: Marking generation ${tracking.generationId} as completed (Stuck question triggered completion)`);
+          const Generation = require('../../models/Generation').default;
+          await Generation.findByIdAndUpdate(tracking.generationId, {
+             status: 'completed',
+             progress: 100
+          });
+        }
+      }
+    } catch (error) {
+      logger.error(`${this.name}: Failed to check completion status in markQuestionStuck`, error);
+    }
   }
 }
 

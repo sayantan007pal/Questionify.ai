@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -61,6 +61,50 @@ export default function ResultsPage() {
   const [regeneratingIds, setRegeneratingIds] = useState<Set<string>>(new Set());
   const [filterType, setFilterType] = useState<QuestionType | 'all'>('all');
   const [isDownloading, setIsDownloading] = useState(false);
+  const [highlightedIds, setHighlightedIds] = useState<Set<string>>(new Set());
+  const prevQuestionsMapRef = useRef<Map<string, string>>(new Map());
+
+  // Track updates for highlighting
+  useEffect(() => {
+    if (questions.length === 0) return;
+
+    const newHighlightedIds = new Set<string>();
+    const currentMap = new Map<string, string>();
+    const isFirstLoad = prevQuestionsMapRef.current.size === 0;
+
+    questions.forEach(q => {
+      // Create a signature to detect changes
+      const signature = `${q.content}-${q.status}-${q.difficulty}`;
+      currentMap.set(q.id, signature);
+
+      if (!isFirstLoad) {
+        const prevSignature = prevQuestionsMapRef.current.get(q.id);
+        // Highlight if new question OR if signature changed (content updated)
+        if (prevSignature === undefined || prevSignature !== signature) {
+          newHighlightedIds.add(q.id);
+        }
+      }
+    });
+
+    if (newHighlightedIds.size > 0) {
+      setHighlightedIds(prev => {
+        const next = new Set(prev);
+        newHighlightedIds.forEach(id => next.add(id));
+        return next;
+      });
+
+      // Remove highlight after 2 seconds
+      setTimeout(() => {
+        setHighlightedIds(prev => {
+          const next = new Set(prev);
+          newHighlightedIds.forEach(id => next.delete(id));
+          return next;
+        });
+      }, 2000);
+    }
+
+    prevQuestionsMapRef.current = currentMap;
+  }, [questions]);
 
   useEffect(() => {
     dispatch(checkAuth());
@@ -275,8 +319,11 @@ export default function ResultsPage() {
             </div>
           </motion.div>
 
-          {/* Processing Banner - Shows when generation is still in progress */}
-          {currentGeneration && !['completed', 'failed'].includes(currentGeneration.status) && (
+          {/* Processing Banner - Shows when generation is still in progress AND target not reached */}
+          {currentGeneration && 
+           !['completed', 'failed'].includes(currentGeneration.status) && 
+           (currentGeneration.status !== 'generating' || 
+            (questionStats?.approved || 0) < (currentGeneration.requirements?.questionsPerFile || 10)) && (
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -290,6 +337,11 @@ export default function ResultsPage() {
                   </span>
                   <span className="text-dark-500 dark:text-dark-400 ml-2">
                     {questionStats?.approved || 0} ready • {(questionStats?.generating || 0) + (questionStats?.reviewing || 0)} processing
+                    {currentGeneration?.requirements?.questionsPerFile && (
+                      <span className="ml-1 opacity-75">
+                         / ~{currentGeneration.requirements.questionsPerFile} targeted
+                      </span>
+                    )}
                   </span>
                 </div>
               </div>
@@ -348,7 +400,11 @@ export default function ResultsPage() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
-                  className="card overflow-hidden"
+                  className={`card overflow-hidden transition-colors duration-500 ${
+                    highlightedIds.has(question.id) 
+                      ? 'ring-2 ring-primary-500 bg-primary-50 dark:bg-primary-900/20 shadow-lg' 
+                      : ''
+                  }`}
                 >
                   {/* Question Header */}
                   <div

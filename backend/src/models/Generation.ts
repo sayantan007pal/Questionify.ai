@@ -63,7 +63,7 @@ const requirementsSchema = new Schema<IRequirementsDoc>(
     additionalInstructions: {
       type: String,
       trim: true,
-      maxlength: 2000,
+      maxlength: 20000,
     },
   },
   { _id: false }

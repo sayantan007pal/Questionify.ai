@@ -4,6 +4,7 @@ import { generationOrchestrator } from '../services';
 import { asyncHandler } from '../middleware';
 import { AppError } from '../utils';
 import logger from '../config/logger';
+import config from '../config';
 import mongoose from 'mongoose';
 
 /**
@@ -169,7 +170,7 @@ export const updateRequirements = asyncHandler(async (req: Request, res: Respons
   const generation = await Generation.findOne({
     _id: id,
     userId: req.userId,
-    status: { $in: ['pending', 'clarifying'] },
+    status: { $in: ['pending', 'clarifying', 'failed'] },
   });
 
   if (!generation) {
@@ -209,7 +210,7 @@ export const startGeneration = asyncHandler(async (req: Request, res: Response) 
   const generation = await Generation.findOne({
     _id: id,
     userId: req.userId,
-    status: { $in: ['pending', 'clarifying'] },
+    status: { $in: ['pending', 'clarifying', 'failed'] },
   });
 
   if (!generation) {
@@ -233,20 +234,42 @@ export const startGeneration = asyncHandler(async (req: Request, res: Response) 
     );
   }
 
-  // Queue the generation job
-  const jobId = await generationOrchestrator.queueGenerationJob(id);
+  // Use V2 multi-agent flow if queue is configured, otherwise fallback to V1
+  if (config.queue.researchQueueUrl) {
+    // V2 Multi-Agent Flow: enables incremental question saving
+    logger.info(`Starting V2 multi-agent generation for: ${id}`);
+    const { requestId } = await generationOrchestrator.startMultiAgentGeneration(id);
+    
+    logger.info(`V2 generation started: ${id}, requestId: ${requestId}`);
 
-  logger.info(`Generation started: ${id}, job: ${jobId}`);
+    res.json({
+      success: true,
+      data: {
+        generationId: id,
+        requestId,
+        status: 'queued',
+        mode: 'v2-multi-agent',
+      },
+      message: 'Generation started (V2 multi-agent flow)',
+    });
+  } else {
+    // V1 Fallback: synchronous batch processing
+    logger.info(`Starting V1 synchronous generation for: ${id} (queue not configured)`);
+    const jobId = await generationOrchestrator.queueGenerationJob(id);
 
-  res.json({
-    success: true,
-    data: {
-      generationId: id,
-      jobId,
-      status: 'queued',
-    },
-    message: 'Generation started',
-  });
+    logger.info(`V1 generation started: ${id}, job: ${jobId}`);
+
+    res.json({
+      success: true,
+      data: {
+        generationId: id,
+        jobId,
+        status: 'queued',
+        mode: 'v1-synchronous',
+      },
+      message: 'Generation started',
+    });
+  }
 });
 
 /**

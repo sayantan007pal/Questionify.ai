@@ -154,9 +154,22 @@ export class GenerationOrchestrator {
 
     const result = await aiAgentService.extractTopics(generation.sourceContent);
 
-    // Update generation with extracted topics
-    generation.extractedTopics = result.topics.map(t => t.name);
-    await generation.save();
+    // Update generation with extracted topics (with null-safety)
+    if (result?.topics && Array.isArray(result.topics)) {
+      generation.extractedTopics = result.topics.map(t => t.name);
+    } else {
+      logger.warn('AI returned invalid topics structure, using empty array');
+      generation.extractedTopics = [];
+      // Create a default result if AI returned invalid structure
+      if (!result?.topics) {
+        (result as TopicExtractionResult).topics = [];
+      }
+    }
+    // Use atomic update to avoid VersionError
+    await Generation.updateOne(
+      { _id: generation._id },
+      { $set: { extractedTopics: generation.extractedTopics } }
+    );
 
     return result;
   }
@@ -390,8 +403,28 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
   async startMultiAgentGeneration(generationId: string): Promise<{ requestId: string }> {
     logger.info(`Starting V2 multi-agent generation for: ${generationId}`);
 
-    const generation = await Generation.findById(generationId);
+    // Atomically check status and lock to 'researching' to prevent race conditions
+    const generation = await Generation.findOneAndUpdate(
+      { 
+        _id: generationId,
+        status: { $in: ['pending', 'clarifying'] } // Only allow start if pending/clarifying
+      },
+      { 
+        status: 'researching', 
+        progress: 5 
+      },
+      { new: true }
+    );
+
     if (!generation) {
+      // If null, it means generation doesn't exist OR status was already 'researching'/'generating'
+      // We check if it exists differently to give better error
+      const exists = await Generation.findById(generationId);
+      if (exists) {
+         logger.warn(`Generation ${generationId} already started (race condition prevented)`);
+         // Return existing tracking logic or throw. Throwing is safer.
+         throw AppError.badRequest('Generation already in progress');
+      }
       throw AppError.notFound('Generation not found');
     }
 

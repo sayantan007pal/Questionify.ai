@@ -107,6 +107,7 @@ export interface Question {
   order: number;
   createdAt: string;
   updatedAt: string;
+  status?: string;
 }
 
 export interface QuestionsState {

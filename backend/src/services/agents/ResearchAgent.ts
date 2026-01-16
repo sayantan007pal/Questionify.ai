@@ -3,7 +3,7 @@ import { getQueueProvider } from '../../providers/cloud';
 import { webResearchService } from '../research';
 import config from '../../config';
 import logger from '../../config/logger';
-import { RequestTracking } from '../../models';
+import { RequestTracking, Generation } from '../../models';
 import {
   ResearchRequestMessageSchema,
   ResearchRequestMessage,
@@ -241,6 +241,14 @@ export class ResearchAgent extends BaseAgent {
     const queue = getQueueProvider();
     await queue.sendMessage(queueUrl, message as unknown as Record<string, unknown>);
     
+    // Update Generation status to 'generating'
+    if (generationId) {
+        await Generation.findByIdAndUpdate(generationId, {
+          status: 'generating',
+          progress: 30
+        });
+    }
+
     logger.info(`${this.name}: Published RESEARCH_COMPLETE to question generation queue`);
   }
 

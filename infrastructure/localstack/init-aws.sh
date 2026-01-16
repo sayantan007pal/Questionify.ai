@@ -29,43 +29,43 @@ echo "Creating main SQS queues with DLQ policies..."
 
 # V1 Queues (existing)
 awslocal sqs create-queue --queue-name generation-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 awslocal sqs create-queue --queue-name file-generation-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:file-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:file-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # V2 Multi-Agent Queues
 awslocal sqs create-queue --queue-name research-requests-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:research-requests-queue-dlq\",\"maxReceiveCount\":\"5\"}",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:research-requests-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 awslocal sqs create-queue --queue-name question-generation-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:question-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:question-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 awslocal sqs create-queue --queue-name judge-evaluation-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:judge-evaluation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:judge-evaluation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 awslocal sqs create-queue --queue-name feedback-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:feedback-queue-dlq\",\"maxReceiveCount\":\"5\"}",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:feedback-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 awslocal sqs create-queue --queue-name approval-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "60"
 }'
 
 awslocal sqs create-queue --queue-name user-update-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:user-update-queue-dlq\",\"maxReceiveCount\":\"5\"}",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:user-update-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
@@ -93,7 +93,7 @@ GENERATION_QUEUE_ARN=$(awslocal sqs get-queue-attributes \
   --output text)
 
 awslocal sns subscribe \
-  --topic-arn arn:aws:sns:us-east-1:000000000000:generation-events \
+  --topic-arn arn:aws:sns:ap-south-1:000000000000:generation-events \
   --protocol sqs \
   --notification-endpoint $GENERATION_QUEUE_ARN
 

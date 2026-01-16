@@ -40,7 +40,16 @@ Content to analyze:
 {{content}}
 ---
 
-IMPORTANT: Respond with ONLY the following JSON structure. No additional text, explanations, or markdown formatting:
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+6. Be CONCISE. Limit lists (subTopics, keyTerms, etc.) to max 5 items.
+7. Keep descriptions short.
+
+Required JSON structure:
 {"topics":[{"name":"string","subTopics":["string"],"keyTerms":["string"],"relationships":["string"],"misconceptions":["string"]}],"overallTheme":"string","suggestedDifficulty":"easy|medium|hard","estimatedQuestionCount":number}`;
 
 export const CLARIFICATION_PROMPT = `Based on the user's input, determine if you ABSOLUTELY need any clarification to generate high-quality questions. 
@@ -63,11 +72,18 @@ You should set needsClarification to FALSE and proceed with generation if:
 
 Default to proceeding with generation. Users can always request regeneration with different parameters later.
 
-If you truly need clarification, ask only 1-2 essential questions about:
-1. Specific areas of focus (only if topic is very broad)
-2. Target audience (only if completely unclear)
+If you truly need clarification, ask only 1-2 essential questions strictly strictly related to the TOPIC or SCOPE.
+DO NOT ask about target audience, format, or general preferences unless they fundamentally define what subject matter to research.
+DO NOT ask for the number of questions or question count (this is already defined).
+Your goal is strictly to ensure the Research Agent searches for the correct information.
 
-IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+
 Required JSON structure:
 {"needsClarification":boolean,"questions":["string"],"reasoning":"string"}`;
 
@@ -122,7 +138,16 @@ CRITICAL REQUIREMENTS:
 6. For MCQ: provide exactly 4 options with one correct answer
 7. For other types: provide the correctAnswer field
 
-IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+6. Ensure each question fields are not excessively long to avoid token limits.
+7. Strictly follow the JSON structure.
+
+Your payload MUST be a single object with a "questions" key containing the array of questions.
 Required JSON structure:
 {"questions":[{"content":"string","type":"mcq|short_answer|long_answer|true_false|fill_blank","difficulty":"easy|medium|hard","concept":"string","explanation":"string","options":[{"text":"string","isCorrect":boolean}],"correctAnswer":"string"}]}`;
 
@@ -141,7 +166,14 @@ Evaluate each question on:
 4. Difficulty alignment: 1-10
 5. Concept coverage: 1-10
 
-IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+6. Keep feedback concise and direct.
+
 Required JSON structure:
 {"overallScore":number,"questionsNeedingRevision":[number],"evaluations":[{"questionIndex":number,"uniqueness":number,"clarity":number,"depth":number,"difficultyAlignment":number,"conceptCoverage":number,"issues":["string"],"suggestions":["string"]}],"missingConcepts":["string"],"overallFeedback":"string"}`;
 
@@ -164,7 +196,13 @@ Generate an improved version of the question that addresses the user's concerns 
 3. Clear and unambiguous wording
 4. Testing of deep understanding
 
-IMPORTANT: Respond with ONLY valid JSON. No additional text, explanations, or markdown formatting.
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON.
+2. DO NOT wrap in markdown code blocks like \`\`\`json.
+3. DO NOT include any introductory or concluding text.
+4. Ensure all keys and string values are properly double-quoted.
+5. The output must be a single, parseable JSON object.
+
 Required JSON structure:
 {"content":"string","type":"mcq|short_answer|long_answer|true_false|fill_blank","difficulty":"easy|medium|hard","concept":"string","explanation":"string","options":[{"text":"string","isCorrect":boolean}],"correctAnswer":"string"}`;
 
@@ -193,7 +231,7 @@ export function fillPromptTemplate(
   let result = template;
   
   for (const [key, value] of Object.entries(variables)) {
-    result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value);
+    result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), () => value);
   }
   
   return result;

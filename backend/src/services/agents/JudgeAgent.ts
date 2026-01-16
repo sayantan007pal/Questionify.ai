@@ -4,7 +4,7 @@ import { webResearchService } from '../research';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
-import { RequestTracking, Question } from '../../models';
+import { Question, RequestTracking, Generation } from '../../models';
 import {
   QuestionGeneratedMessageSchema,
   QuestionGeneratedMessage,
@@ -500,6 +500,19 @@ export class JudgeAgent extends BaseAgent {
             }
           }
         );
+
+        // Update Generation status to completed
+        if (tracking.generationId) {
+          logger.info(`JudgeAgent: Marking generation ${tracking.generationId} as completed (Approved: ${tracking.approvedQuestions}/${tracking.totalQuestions})`);
+          await Generation.findByIdAndUpdate(tracking.generationId, {
+             status: 'completed',
+             progress: 100
+          });
+        }
+      } else {
+         if (tracking) {
+           logger.debug(`JudgeAgent: Progress check - Approved: ${tracking.approvedQuestions}, Total: ${tracking.totalQuestions}, Stuck: ${tracking.stuckQuestions}`);
+         }
       }
     } catch (error) {
       logger.warn(`${this.name}: Failed to update request tracking`, error);
