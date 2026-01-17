@@ -41,7 +41,7 @@ aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name generatio
 npm run dev
 
 # Run worker (separate terminal) - for async generation processing
-npm run worker
+npm run worker:agents
 ```
 
 ### Production Build
@@ -51,7 +51,7 @@ npm run build
 npm start
 
 # Start worker in production
-npm run start:worker
+npm run start:worker:agents
 ```
 
 ## Architecture
