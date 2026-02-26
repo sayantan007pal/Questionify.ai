@@ -204,7 +204,7 @@ docker-compose -f docker-compose.prod.yml up -d
 
 ## 📄 License
 
-MIT License - See [LICENSE](LICENSE) for details.
+This project is licensed under the Apache License, Version 2.0 - See [LICENSE](LICENSE) for details.
 
 ## 🤝 Contributing
 
