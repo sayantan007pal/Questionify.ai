@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
@@ -35,7 +35,7 @@ export default function CodingGenerationProgressPage() {
   const dispatch = useAppDispatch();
   
   const { currentGeneration, isLoading } = useAppSelector((state) => state.codingGeneration);
-  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!generationId) return;
@@ -43,15 +43,21 @@ export default function CodingGenerationProgressPage() {
     // Initial fetch
     dispatch(fetchCodingGenerationStatus(generationId));
 
+    // Clear any existing interval first
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+    }
+
     // Start polling
-    const interval = setInterval(() => {
+    pollingIntervalRef.current = setInterval(() => {
       dispatch(fetchCodingGenerationStatus(generationId));
     }, 8000); // Poll every 8 seconds
 
-    setPollingInterval(interval);
-
     return () => {
-      if (interval) clearInterval(interval);
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
     };
   }, [generationId, dispatch]);
 
@@ -63,12 +69,15 @@ export default function CodingGenerationProgressPage() {
     
     // Early navigation: go to results when first question is generated
     if (isComplete || hasGeneratedQuestions || hasAnyQuestions) {
-      if (pollingInterval) clearInterval(pollingInterval);
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
       setTimeout(() => {
         router.push(`/generate-coding/${generationId}/results`);
       }, isComplete ? 1500 : 500);  // Shorter delay for early nav
     }
-  }, [currentGeneration, generationId, router, pollingInterval]);
+  }, [currentGeneration, generationId, router]);
 
   const getStageStatus = (stageName: string): 'pending' | 'in_progress' | 'completed' => {
     if (!currentGeneration?.tracking?.stages) return 'pending';

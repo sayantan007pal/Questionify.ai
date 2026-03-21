@@ -497,6 +497,12 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       original_output: tc.original_output ?? tc.originalOutput ?? '',
     }));
 
+    // Reject questions with no test cases (required by CodingQuestionSchema.min(1))
+    if (fixed.testCases.length === 0) {
+      logger.warn(`${this.name}: Question missing testCases, rejecting`);
+      return null;
+    }
+
     // Normalize constraints if it's a string (LLM sometimes returns concatenated string)
     if (typeof fixed.constraints === 'string') {
       fixed.constraints = (fixed.constraints as string).split(/[;,]/).map((c: string) => c.trim()).filter(Boolean);
@@ -506,8 +512,8 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
     if (result.success) return result.data;
 
     logger.warn(`${this.name}: Question validation failed:`, result.error.issues.slice(0, 3));
-    // Return the fixed object even if not fully valid
-    return fixed as unknown as CodingQuestion;
+    // Reject invalid questions to prevent downstream validation errors
+    return null;
   }
 
   /**

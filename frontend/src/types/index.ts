@@ -76,6 +76,7 @@ export interface Generation {
   progress: number;
   errorMessage?: string;
   questionStats?: QuestionStats;
+  questionCategory?: 'educational' | 'coding';
   createdAt: string;
   updatedAt: string;
 }

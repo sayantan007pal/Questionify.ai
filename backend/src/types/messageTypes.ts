@@ -596,13 +596,14 @@ export type CodingQuestionApprovedMessage = z.infer<typeof CodingQuestionApprove
 // V3 Factory Functions
 // ===========================================
 export function createJDAnalysisRequest(
+  requestId: string,
   generationId: string,
   jdText: string,
   jdRequirements: JDRequirements
 ): JDAnalysisRequestMessage {
   return {
     messageType: 'JD_ANALYSIS_REQUEST',
-    requestId: uuidv4(),
+    requestId,
     timestamp: new Date().toISOString(),
     payload: { generationId, jdText, jdRequirements },
   };

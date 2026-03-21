@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Generation, Conversation, Question, RequestTracking } from '../models';
+import { Generation, Conversation, Question, RequestTracking, CodingQuestion } from '../models';
 import { RequestStatus } from '../models/RequestTracking';
 import { generationOrchestrator } from '../services';
 import { asyncHandler } from '../middleware';
@@ -87,15 +87,25 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
 
   const generation = await Generation.findOne(
     { _id: id, userId: req.userId },
-    { status: 1, progress: 1, errorMessage: 1 }
+    { status: 1, progress: 1, errorMessage: 1, questionCategory: 1 }
   );
 
   if (!generation) {
     throw AppError.notFound('Generation not found');
   }
 
-  // Aggregate question statistics by status
-  const questionStats = await Question.aggregate([
+  // Look up RequestTracking for accurate status (source of truth for multi-agent pipeline)
+  const tracking = await RequestTracking.findOne(
+    { generationId: new mongoose.Types.ObjectId(id) },
+    { status: 1, totalQuestions: 1, approvedQuestions: 1, rejectedQuestions: 1, stages: 1 }
+  );
+
+  // Determine the correct question model based on questionCategory
+  const isCodingGeneration = generation.questionCategory === 'coding';
+  const QuestionModel = isCodingGeneration ? CodingQuestion : Question;
+
+  // Aggregate question statistics by status from the correct model
+  const questionStats = await QuestionModel.aggregate([
     { $match: { generationId: new mongoose.Types.ObjectId(id) } },
     { $group: { 
       _id: '$status',
@@ -121,13 +131,55 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
     stats.total += s.count;
   });
 
-  logger.debug(`Progress for generation ${id}: status=${generation.status}, questionStats=${JSON.stringify(stats)}`);
+  // Use RequestTracking status/progress if available (more accurate during pipeline)
+  let status: string = generation.status;
+  let progress = generation.progress;
+
+  if (tracking) {
+    // Map RequestTracking status to Generation status
+    const trackingStatusMap: Record<string, string> = {
+      'pending': 'pending',
+      'clarifying': 'clarifying',
+      'researching': 'researching',
+      'generating': 'generating',
+      'reviewing': 'generating', // Map 'reviewing' to 'generating' for frontend compatibility
+      'complete': 'completed',
+      'partial': 'completed',
+      'failed': 'failed',
+    };
+    status = trackingStatusMap[tracking.status] ?? generation.status;
+
+    // Calculate progress from RequestTracking stages
+    if (tracking.stages) {
+      const { research, generation: gen, review } = tracking.stages;
+      if (tracking.status === 'complete' || tracking.status === 'partial') {
+        progress = 100;
+      } else if (review?.status === 'in_progress' || review?.status === 'completed') {
+        // Reviewing: 70-99%
+        const reviewProgress = tracking.totalQuestions > 0 
+          ? (tracking.approvedQuestions + tracking.rejectedQuestions) / tracking.totalQuestions
+          : 0;
+        progress = Math.round(70 + reviewProgress * 29);
+      } else if (gen?.status === 'in_progress' || gen?.status === 'completed') {
+        // Generating: 40-70%
+        const genProgress = gen.totalExpected > 0 ? gen.generated / gen.totalExpected : 0;
+        progress = Math.round(40 + genProgress * 30);
+      } else if (research?.status === 'in_progress' || research?.status === 'completed') {
+        // Researching: 10-40%
+        progress = research.status === 'completed' ? 40 : 25;
+      } else {
+        progress = 5;
+      }
+    }
+  }
+
+  logger.debug(`Progress for generation ${id}: status=${status}, progress=${progress}, questionStats=${JSON.stringify(stats)}`);
 
   res.json({
     success: true,
     data: {
-      status: generation.status,
-      progress: generation.progress,
+      status,
+      progress,
       errorMessage: generation.errorMessage,
       questionStats: stats,
     },
@@ -388,7 +440,7 @@ export const createCodingGeneration = asyncHandler(async (req: Request, res: Res
     throw AppError.internal('JD analysis queue not configured. Check SQS_JD_ANALYSIS_QUEUE_URL in environment.');
   }
 
-  const message = createJDAnalysisRequest(generationId, jdText || '', jdRequirements);
+  const message = createJDAnalysisRequest(requestId, generationId, jdText || '', jdRequirements);
   const queue = getQueueProvider();
   await queue.sendMessage(jdAnalysisQueueUrl, message as unknown as Record<string, unknown>);
 

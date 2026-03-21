@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
@@ -45,7 +45,7 @@ export default function CodingResultsPage() {
   const { questions, isLoading } = useAppSelector((state) => state.codingQuestions);
   const { currentGeneration } = useAppSelector((state) => state.codingGeneration);
   const [isExporting, setIsExporting] = useState(false);
-  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -66,25 +66,28 @@ export default function CodingResultsPage() {
     
     const isComplete = currentGeneration?.status === 'complete' || currentGeneration?.progress === 100;
     
-    if (!isComplete && !pollingInterval) {
+    // Clear any existing interval first to prevent duplicates
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+      pollingIntervalRef.current = null;
+    }
+    
+    if (!isComplete) {
       // Start polling for new questions
-      const interval = setInterval(() => {
+      pollingIntervalRef.current = setInterval(() => {
         dispatch(fetchCodingGenerationStatus(generationId));
         // Use incremental fetch to preserve existing questions and only update changed ones
         dispatch(fetchCodingQuestionsIncremental(generationId));
       }, 8000);  // Poll every 8 seconds for responsive updates
-      
-      setPollingInterval(interval);
-    } else if (isComplete && pollingInterval) {
-      // Stop polling when complete
-      clearInterval(pollingInterval);
-      setPollingInterval(null);
     }
     
     return () => {
-      if (pollingInterval) clearInterval(pollingInterval);
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
     };
-  }, [generationId, currentGeneration?.status, currentGeneration?.progress, dispatch, pollingInterval]);
+  }, [generationId, currentGeneration?.status, currentGeneration?.progress, dispatch]);
 
   const handleExport = async () => {
     try {
