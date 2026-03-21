@@ -39,38 +39,43 @@ echo "✅ Created V2 Dead Letter Queues"
 # ===========================================
 echo "Creating V2 main SQS queues with DLQ policies..."
 
+# Helper to create queue (ignore if exists)
+create_queue() {
+  awslocal sqs create-queue "$@" 2>&1 | grep -v "QueueAlreadyExists" || true
+}
+
 # Research Agent Queue - receives research requests, publishes to question-generation-queue
-awslocal sqs create-queue --queue-name research-requests-queue --attributes '{
+create_queue --queue-name research-requests-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:research-requests-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Question Generation Agent Queue - receives research results, generates questions
-awslocal sqs create-queue --queue-name question-generation-queue --attributes '{
+create_queue --queue-name question-generation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:question-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Judge Agent Queue - evaluates questions for quality
-awslocal sqs create-queue --queue-name judge-evaluation-queue --attributes '{
+create_queue --queue-name judge-evaluation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:judge-evaluation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Feedback Queue - rejected questions sent back for regeneration
-awslocal sqs create-queue --queue-name feedback-queue --attributes '{
+create_queue --queue-name feedback-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:feedback-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Approval Queue - approved questions ready for final processing
-awslocal sqs create-queue --queue-name approval-queue --attributes '{
+create_queue --queue-name approval-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "60"
 }'
 
 # User Update Queue - notifications to frontend
-awslocal sqs create-queue --queue-name user-update-queue --attributes '{
+create_queue --queue-name user-update-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:user-update-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
@@ -82,7 +87,7 @@ echo "✅ Created V2 main SQS queues"
 # ===========================================
 echo "Creating V2 SNS topic..."
 
-awslocal sns create-topic --name agent-events
+awslocal sns create-topic --name agent-events 2>/dev/null || true
 
 echo "✅ Created agent-events SNS topic"
 

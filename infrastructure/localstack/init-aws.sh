@@ -67,27 +67,27 @@ create_queue --queue-name research-requests-queue --attributes '{
   "VisibilityTimeout": "300"
 }'
 
-awslocal sqs create-queue --queue-name question-generation-queue --attributes '{
+create_queue --queue-name question-generation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:question-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
-awslocal sqs create-queue --queue-name judge-evaluation-queue --attributes '{
+create_queue --queue-name judge-evaluation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:judge-evaluation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
-awslocal sqs create-queue --queue-name feedback-queue --attributes '{
+create_queue --queue-name feedback-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:feedback-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
-awslocal sqs create-queue --queue-name approval-queue --attributes '{
+create_queue --queue-name approval-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "60"
 }'
 
-awslocal sqs create-queue --queue-name user-update-queue --attributes '{
+create_queue --queue-name user-update-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:user-update-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
@@ -99,8 +99,8 @@ echo "✅ Created main SQS queues with DLQ policies"
 # ===========================================
 echo "Creating SNS topics..."
 
-awslocal sns create-topic --name generation-events
-awslocal sns create-topic --name agent-events
+awslocal sns create-topic --name generation-events 2>/dev/null || true
+awslocal sns create-topic --name agent-events 2>/dev/null || true
 
 echo "✅ Created SNS topics"
 
