@@ -74,7 +74,7 @@ const requirementsSchema = new Schema<IRequirementsDoc>(
     },
     questionTypes: {
       type: [String],
-      enum: ['mcq', 'short_answer', 'long_answer', 'true_false', 'fill_blank'],
+      enum: ['mcq', 'short_answer', 'long_answer', 'true_false', 'fill_blank', 'coding'],
       default: ['mcq', 'short_answer'],
     },
     additionalInstructions: {

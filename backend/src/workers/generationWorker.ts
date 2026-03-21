@@ -89,7 +89,23 @@ export class GenerationWorker {
     try {
       logger.info(`Processing message: ${messageId}`);
       
-      const payload = body as { type: string; generationId: string };
+      // Handle SNS-wrapped messages (when SQS is subscribed to SNS topic)
+      let payload: { type: string; generationId: string };
+      const rawBody = body as Record<string, unknown>;
+      
+      if (rawBody.Type === 'Notification' && typeof rawBody.Message === 'string') {
+        // SNS envelope - unwrap the actual message
+        try {
+          payload = JSON.parse(rawBody.Message as string);
+          logger.debug('Unwrapped SNS notification envelope');
+        } catch {
+          logger.warn('Failed to parse SNS Message payload');
+          return;
+        }
+      } else {
+        // Direct SQS message
+        payload = rawBody as { type: string; generationId: string };
+      }
       
       if (payload.type !== 'generation') {
         logger.warn(`Unknown message type: ${payload.type}`);

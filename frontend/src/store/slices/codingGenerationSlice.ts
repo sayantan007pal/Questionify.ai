@@ -63,7 +63,8 @@ export const createCodingGeneration = createAsyncThunk(
   async (data: { jdText?: string; jdRequirements: JDRequirements }, { rejectWithValue }) => {
     try {
       const response = await codingGenerationsAPI.create(data);
-      return response.data.data as CodingGeneration;
+      // Backend returns { data: { generation: {...}, requestId } }
+      return response.data.data.generation as CodingGeneration;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Failed to create coding generation');
     }

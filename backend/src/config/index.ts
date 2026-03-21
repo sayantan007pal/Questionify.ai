@@ -62,6 +62,7 @@ const envSchema = z.object({
   OLLAMA_BASE_URL: z.string().url().optional(),
   OLLAMA_MODEL: z.string().default('llama3.2'),
   OLLAMA_API_KEY: z.string().optional(),
+  OLLAMA_TIMEOUT_MS: z.string().transform(Number).default('300000'),
 
   // Search Provider
   SEARCH_PROVIDER: z.enum(['serper', 'brave']).default('serper'),
@@ -194,6 +195,7 @@ export const config = {
       baseUrl: env.OLLAMA_BASE_URL,
       model: env.OLLAMA_MODEL,
       apiKey: env.OLLAMA_API_KEY,
+      timeoutMs: env.OLLAMA_TIMEOUT_MS,
     },
   },
 

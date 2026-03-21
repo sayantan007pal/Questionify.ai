@@ -438,14 +438,12 @@ export const listCodingGenerations = asyncHandler(async (req: Request, res: Resp
 
   res.json({
     success: true,
-    data: {
-      generations,
-      pagination: {
-        page: Number(page),
-        limit: Number(limit),
-        total,
-        pages: Math.ceil(total / Number(limit)),
-      },
+    data: generations,
+    pagination: {
+      page: Number(page),
+      limit: Number(limit),
+      total,
+      totalPages: Math.ceil(total / Number(limit)),
     },
   });
 });

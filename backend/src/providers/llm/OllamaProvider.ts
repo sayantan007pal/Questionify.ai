@@ -31,7 +31,7 @@ export class OllamaProvider extends BaseLLMProvider {
       
       this.client = axios.create({
         baseURL: this.baseUrl,
-        timeout: 120000, // 2 minutes for local/cloud models
+        timeout: config.llm.ollama.timeoutMs || 300000, // Configurable timeout (default 5 min)
         headers,
       });
     }
