@@ -432,6 +432,8 @@ export interface Pagination {
   total: number;
   totalPages: number;
 }
+
+export interface AgentHealth {
   status: 'active' | 'inactive';
   metrics: {
     messagesProcessed: number;

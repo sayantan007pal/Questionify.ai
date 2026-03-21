@@ -1,5 +1,6 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import { apiLogger } from './logger';
+import { JDRequirements } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
@@ -173,10 +174,12 @@ export const requestsAPI = {
 // V3 Coding Generation API
 // ===========================================
 export const codingGenerationsAPI = {
-  create: (data: { jdText?: string; jdRequirements: Record<string, unknown> }) =>
+  create: (data: { jdText?: string; jdRequirements: JDRequirements }) =>
     api.post('/generations/coding', data),
   getList: (page = 1, limit = 10) =>
     api.get(`/generations/coding/list?page=${page}&limit=${limit}`),
+  getStatus: (generationId: string) =>
+    api.get(`/coding-questions/${generationId}/status`),
 };
 
 // V3 Coding Questions API

@@ -9,22 +9,25 @@ import {
   Sparkles, 
   ArrowRight,
   HelpCircle,
-  Loader2
+  Loader2,
+  Code2,
+  BookOpen
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { createGeneration } from '@/store/slices/generationSlice';
 import { checkAuth } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
+import type { DifficultyLevel, QuestionType } from '@/types';
 
-const difficultyOptions = [
+const difficultyOptions: { value: DifficultyLevel; label: string; description: string }[] = [
   { value: 'auto', label: 'Auto-detect', description: 'AI determines appropriate difficulty' },
   { value: 'easy', label: 'Easy', description: 'Basic recall and understanding' },
   { value: 'medium', label: 'Medium', description: 'Application and analysis' },
   { value: 'hard', label: 'Hard', description: 'Evaluation and synthesis' },
 ];
 
-const questionTypes = [
+const questionTypes: { value: QuestionType; label: string }[] = [
   { value: 'mcq', label: 'Multiple Choice' },
   { value: 'short_answer', label: 'Short Answer' },
   { value: 'long_answer', label: 'Long Answer' },
@@ -38,11 +41,12 @@ export default function GeneratePage() {
   const { isAuthenticated, isLoading: authLoading } = useAppSelector((state) => state.auth);
   const { isLoading } = useAppSelector((state) => state.generation);
 
+  const [activeTab, setActiveTab] = useState<'educational' | 'coding'>('educational');
   const [sourceContent, setSourceContent] = useState('');
   const [topic, setTopic] = useState('');
   const [useCase, setUseCase] = useState('');
-  const [difficulty, setDifficulty] = useState('auto');
-  const [selectedTypes, setSelectedTypes] = useState(['mcq', 'short_answer']);
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>('auto');
+  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(['mcq', 'short_answer']);
   const [questionsCount, setQuestionsCount] = useState(10);
   const [additionalInstructions, setAdditionalInstructions] = useState('');
 
@@ -50,7 +54,7 @@ export default function GeneratePage() {
     dispatch(checkAuth());
   }, [dispatch]);
 
-  const handleTypeToggle = (type: string) => {
+  const handleTypeToggle = (type: QuestionType) => {
     setSelectedTypes(prev => 
       prev.includes(type) 
         ? prev.filter(t => t !== type)
@@ -101,7 +105,7 @@ export default function GeneratePage() {
               <span className="text-xl font-bold gradient-text">Questionify</span>
             </Link>
             {isAuthenticated ? (
-              <Link href="/dashboard" className="btn-ghost">Dashboard</Link>
+              <Link href="/generations" className="btn-ghost">Dashboard</Link>
             ) : (
               <Link href="/login" className="btn-primary">Sign In</Link>
             )}
@@ -119,8 +123,30 @@ export default function GeneratePage() {
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold mb-2">Generate Questions</h1>
             <p className="text-dark-500 dark:text-dark-400">
-              Paste your content and specify your requirements
+              Choose question type and specify your requirements
             </p>
+          </div>
+
+          {/* Tab Selector */}
+          <div className="card p-2 mb-6 flex gap-2">
+            <button
+              onClick={() => setActiveTab('educational')}
+              className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg transition-all ${
+                activeTab === 'educational'
+                  ? 'bg-primary-500 text-white'
+                  : 'hover:bg-dark-100 dark:hover:bg-dark-700'
+              }`}
+            >
+              <BookOpen className="w-5 h-5" />
+              <span className="font-medium">Educational Questions</span>
+            </button>
+            <button
+              onClick={() => router.push('/generate-coding')}
+              className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg hover:bg-dark-100 dark:hover:bg-dark-700 transition-all"
+            >
+              <Code2 className="w-5 h-5" />
+              <span className="font-medium">Coding Questions</span>
+            </button>
           </div>
 
           {/* Step 1: Source Content */}
