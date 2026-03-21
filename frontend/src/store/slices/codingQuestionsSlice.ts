@@ -22,7 +22,9 @@ export const fetchCodingQuestions = createAsyncThunk(
   async (generationId: string, { rejectWithValue }) => {
     try {
       const response = await codingQuestionsAPI.getByGeneration(generationId);
-      return response.data.data as CodingQuestion[];
+      // API returns { success, data: { questions, total, approved, pending } }
+      const questions = response.data?.data?.questions ?? response.data?.questions ?? [];
+      return Array.isArray(questions) ? questions : [];
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch coding questions');
     }
@@ -34,7 +36,8 @@ export const fetchCodingQuestion = createAsyncThunk(
   async (questionId: string, { rejectWithValue }) => {
     try {
       const response = await codingQuestionsAPI.getQuestion(questionId);
-      return response.data.data as CodingQuestion;
+      // API returns { success, data: { question } }
+      return response.data.data?.question as CodingQuestion;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch coding question');
     }
@@ -92,7 +95,8 @@ const codingQuestionsSlice = createSlice({
       })
       .addCase(fetchCodingQuestions.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.questions = action.payload;
+        // Ensure we always store an array
+        state.questions = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchCodingQuestions.rejected, (state, action) => {
         state.isLoading = false;

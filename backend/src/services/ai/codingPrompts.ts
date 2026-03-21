@@ -12,7 +12,16 @@ CRITICAL OUTPUT FORMAT RULES:
 - Do NOT include any text before or after the JSON
 - Do NOT wrap JSON in markdown code blocks
 - Do NOT add explanations or comments outside the JSON
-- Ensure all JSON is properly formatted and parseable`;
+- Ensure all JSON is properly formatted and parseable
+
+CRITICAL STRING ESCAPING RULES:
+- All backslashes must be escaped as \\\\
+- All newlines in strings must be escaped as \\n
+- All tabs in strings must be escaped as \\t  
+- All double quotes in strings must be escaped as \\"
+- All carriage returns must be escaped as \\r
+- Code strings (starterCode, solutionCode) MUST have all special characters properly escaped
+- Example stdin: "5\\n1 2 3 4 5\\n" (not "5\n1 2 3 4 5\n")`;
 
 // ===========================================
 // 1. JD Analysis Prompt
@@ -32,7 +41,7 @@ Your task:
 5. Map skills to DSA topics (arrays, strings, trees, graphs, dynamic programming, etc.)
 6. Identify likely problem domains based on the company/role
 7. Recommend difficulty level based on experience level
-8. Note any company-specific interview patterns (e.g., Google → system design + algorithms, Amazon → LP + trees/graphs)
+8. Note any company-specific interview patterns (e.g., Google -> system design + algorithms, Amazon -> LP + trees/graphs)
 
 CRITICAL INSTRUCTIONS:
 1. OUTPUT ONLY VALID JSON.
@@ -70,7 +79,7 @@ Required JSON structure:
 {"existingProblems":[{"title":"string","source":"string","difficulty":"string","topics":["string"]}],"commonPatterns":["string"],"difficultyBenchmarks":{"Easy":"string","Medium":"string","Hard":"string"},"coverageGaps":["string"],"testCaseFormats":["string"]}`;
 
 // ===========================================
-// 3. Coding Question Synthesis Prompt (Main)
+// 3. Coding Question Synthesis Prompt (Batch - legacy)
 // ===========================================
 export const CODING_QUESTION_SYNTHESIS_PROMPT = `You are a coding assistant and data formatter that transforms algorithmic problems into standardized JSON and generates fully working solutions in five programming languages.
 
@@ -144,8 +153,8 @@ Return a JSON array of question objects:
 ---
 
 ### TRANSFORMATION RULES
-1. Questions must be ORIGINAL — do not copy from existing problems listed above
-2. Difficulty: Easy = ≤2 logical steps, Medium = multiple loops/conditions, Hard = advanced algorithms
+1. Questions must be ORIGINAL - do not copy from existing problems listed above
+2. Difficulty: Easy = <=2 logical steps, Medium = multiple loops/conditions, Hard = advanced algorithms
 3. Generate exactly 3 test cases per question including at least 1 edge case
 4. stdin format: exact console input (e.g., "5\\n1 2 3 4 5\\n")
 5. stdout format: exact program output (e.g., "15\\n")
@@ -165,11 +174,122 @@ Return a JSON array of question objects:
 - C: scanf, printf
 
 CRITICAL INSTRUCTIONS:
-1. OUTPUT ONLY VALID JSON ARRAY.
-2. DO NOT wrap in markdown code blocks.
-3. Ensure all strings with backslashes are properly escaped.
-4. Each solution must be syntactically correct and complete.
-5. Generate exactly {{questionCount}} question(s).`;
+1. OUTPUT ONLY VALID JSON ARRAY - no text before or after.
+2. DO NOT wrap in markdown code blocks (no triple-backtick markers).
+3. ESCAPE ALL SPECIAL CHARACTERS in code strings properly for JSON.
+4. Code in solutionCode/starterCode must have proper JSON string escaping.
+5. Each solution must be syntactically correct and complete.
+6. Generate exactly {{questionCount}} question(s).
+7. Validate your JSON output is parseable before responding.`;
+
+// ===========================================
+// 3b. Single Coding Question Prompt (Preferred - one at a time for reliability)
+// ===========================================
+export const CODING_SINGLE_QUESTION_PROMPT = `You are a coding assistant that generates exactly ONE original algorithmic problem with working solutions in five programming languages.
+
+## CONTEXT FROM JOB DESCRIPTION
+Target Company: {{targetCompany}}
+Role: {{targetRole}}
+Experience Level: {{experienceLevel}}
+Required Topics: {{requiredTopics}}
+Preferred Languages: {{preferredLanguages}}
+
+## RESEARCH INSIGHTS (Patterns to AVOID copying)
+Existing Problems Found (DO NOT COPY):
+{{existingProblems}}
+
+Common Patterns in Industry:
+{{commonPatterns}}
+
+Coverage Gaps (opportunities for original questions):
+{{coverageGaps}}
+
+## ALREADY GENERATED QUESTIONS (DO NOT DUPLICATE)
+{{alreadyGenerated}}
+
+---
+
+## YOUR TASK
+Generate exactly 1 ORIGINAL coding problem that:
+1. Matches the JD requirements above
+2. Is INSPIRED BY but NOT COPIED from existing problems
+3. Tests the candidate's understanding of: {{targetTopics}}
+4. Follows competitive programming standards (LeetCode/Codeforces style)
+5. Target difficulty: {{difficultyLevel}}
+6. MUST BE DIFFERENT from already generated questions (different topic/approach)
+7. This is question {{questionNumber}} of {{totalQuestions}} - ensure topic diversity
+
+---
+
+### TARGET JSON SCHEMA
+Return a SINGLE JSON object (not an array):
+{
+  "question_id": "<descriptive-slug-with-numbers>",
+  "title": "<question title>",
+  "difficulty": "<Easy | Medium | Hard>",
+  "slug": "<url-friendly-lowercase-hyphenated-title>",
+  "topic_tags": ["<relevant topics matching JD>"],
+  "content": "<full problem statement in plain text (no markdown)>",
+  "constraints": ["<list of constraints with data ranges>"],
+  "testCases": [
+    {
+      "id": 1,
+      "input": "<exact stdin input>",
+      "expectedOutput": "<exact stdout output>",
+      "description": "<optional reasoning>",
+      "original_input": "<original phrasing>",
+      "original_output": "<original phrasing>"
+    }
+  ],
+  "starterCode": {
+    "c": "<c starter code>",
+    "cpp": "<cpp starter code>",
+    "java": "<java starter code>",
+    "javascript": "<javascript starter code>",
+    "python": "<python starter code>"
+  },
+  "solutionCode": {
+    "c": "<complete C solution>",
+    "cpp": "<complete C++ solution>",
+    "java": "<complete Java solution>",
+    "javascript": "<complete JavaScript solution>",
+    "python": "<complete Python solution>"
+  },
+  "inputFormat": "<input format description>",
+  "outputFormat": "<output format description>"
+}
+
+---
+
+### TRANSFORMATION RULES
+1. The question MUST be ORIGINAL - do not copy from existing problems
+2. Difficulty: Easy = <=2 logical steps, Medium = multiple loops/conditions, Hard = advanced algorithms
+3. Generate exactly 3 test cases including at least 1 edge case
+4. stdin format: exact console input (e.g., "5\\n1 2 3 4 5\\n")
+5. stdout format: exact program output (e.g., "15\\n")
+6. Constraints must be explicit with data ranges (e.g., "1 <= n <= 10^5")
+7. Each inputFormat and outputFormat must clearly describe the input/output structure
+
+### SOLUTION STRUCTURE (All 5 languages must follow)
+1. Main Function: Handles input reading and output printing
+2. Helper Function: Performs core computation (called from main)
+3. Output Formatter: Ensures printed output matches examples exactly
+
+### LANGUAGE-SPECIFIC I/O
+- Python: input(), print()
+- JavaScript: process.stdin (or readline), console.log()
+- Java: Scanner, System.out.println()
+- C++: cin, cout
+- C: scanf, printf
+
+CRITICAL INSTRUCTIONS:
+1. OUTPUT ONLY VALID JSON OBJECT (not an array) - no text before or after.
+2. DO NOT wrap in markdown code blocks (no triple-backtick markers).
+3. ESCAPE ALL SPECIAL CHARACTERS in code strings properly for JSON.
+4. Code in solutionCode/starterCode must have proper JSON string escaping.
+5. Each solution must be syntactically correct and complete.
+6. Generate exactly 1 question.
+7. Validate your JSON output is parseable before responding.`;
 
 // ===========================================
 // 4. Coding Judge Evaluation Prompt
@@ -236,12 +356,17 @@ Return ONLY valid JSON:
 // ===========================================
 // 5. Solution Regeneration Prompt
 // ===========================================
-export const CODING_REGENERATION_PROMPT = `You are regenerating a coding problem based on quality feedback.
+export const CODING_REGENERATION_PROMPT = `You are regenerating a coding problem based on quality feedback from an automated judge.
 
 ## ORIGINAL QUESTION:
 {{originalQuestion}}
 
-## JUDGE FEEDBACK:
+## JUDGE SCORE BREAKDOWN:
+{{scoreBreakdown}}
+
+**PRIORITY AREAS TO FIX (lowest scores):** {{priorityAreas}}
+
+## DETAILED FEEDBACK:
 Issues found:
 {{issues}}
 
@@ -259,14 +384,16 @@ Target Difficulty: {{difficultyLevel}}
 ## KNOWN EXISTING PROBLEMS (AVOID copying):
 {{existingProblems}}
 
-Generate an IMPROVED version of this question that:
-1. Addresses ALL required changes listed above
-2. Remains ORIGINAL (not copied from known problems)
-3. Maintains the same difficulty level
-4. Has correct, working solutions in all 5 languages
-5. Has proper test cases with stdin/stdout format
+## CRITICAL INSTRUCTIONS:
+1. Focus on the PRIORITY AREAS listed above - these are the lowest scoring dimensions
+2. If "Solution Correctness" is low: Provide COMPLETE, WORKING solutions in ALL 5 languages (C, C++, Java, JavaScript, Python)
+3. If "Test Case Quality" is low: Add comprehensive test cases with edge cases (empty input, single element, large values, etc.)
+4. If "Problem Clarity" is low: Rewrite the problem statement clearly with unambiguous input/output formats
+5. Address ALL required changes listed in the feedback
+6. Remain ORIGINAL (do not copy from known problems)
+7. Maintain the specified difficulty level
 
-Return ONLY ONE valid JSON object following the same schema as the original question (single object, NOT an array).`;
+Generate an IMPROVED version of this question. Return ONLY ONE valid JSON object following the exact schema (single object, NOT an array).`;
 
 /**
  * Helper function to fill prompt templates with variables

@@ -5,6 +5,7 @@ import config from '../../config';
 import logger from '../../config/logger';
 import { CodingQuestion as CodingQuestionModel, RequestTracking } from '../../models';
 import { v4 as uuidv4 } from 'uuid';
+import { extractJson } from '../../utils/jsonRepair';
 import {
   CodingResearchCompleteMessageSchema,
   CodingResearchCompleteMessage,
@@ -14,11 +15,13 @@ import {
   JDRequirements,
   CodingResearchData,
   CodingJudgeFeedback,
+  CodingJudgeScore,
   CodingQuestion,
 } from '../../types/messageTypes';
-import { CodingQuestionSchema } from '../../types/codingQuestionTypes';
+import { CodingQuestionSchema, LanguageCode } from '../../types/codingQuestionTypes';
 import {
   CODING_QUESTION_SYNTHESIS_PROMPT,
+  CODING_SINGLE_QUESTION_PROMPT,
   CODING_REGENERATION_PROMPT,
   fillCodingPromptTemplate,
   CODING_SYSTEM_PROMPT,
@@ -61,7 +64,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
   }
 
   /**
-   * Handle research complete - generate all questions
+   * Handle research complete - generate questions ONE AT A TIME for reliability
    */
   private async handleResearchComplete(message: QueueMessage): Promise<void> {
     const validation = CodingResearchCompleteMessageSchema.safeParse(message.body);
@@ -72,36 +75,69 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
 
     const msg: CodingResearchCompleteMessage = validation.data;
     const { generationId, jdRequirements, researchData } = msg.payload;
+    const totalQuestions = jdRequirements.questionsCount;
 
-    logger.info(`${this.name}: Generating ${jdRequirements.questionsCount} coding questions for ${generationId}`);
-    logger.info(`[TRACE] CodingQuestionGeneration questionsCount: ${jdRequirements.questionsCount}`);
-
-    // Generate questions using LLM
-    const questions = await this.generateQuestions(jdRequirements, researchData);
+    logger.info(`${this.name}: Generating ${totalQuestions} coding questions for ${generationId} (one at a time)`);
+    logger.info(`[TRACE] CodingQuestionGeneration questionsCount: ${totalQuestions}`);
 
     // Update tracking with expected count
-    await this.updateTrackingCount(msg.requestId, questions.length);
+    await this.updateTrackingCount(msg.requestId, totalQuestions);
 
-    logger.info(`${this.name}: Generated ${questions.length} questions`);
+    // Track already generated question titles for diversity
+    const alreadyGeneratedTitles: string[] = [];
+    let successCount = 0;
 
-    // Publish each question to the judge queue
-    for (let i = 0; i < questions.length; i++) {
-      const question = questions[i];
-      const questionId = uuidv4();
+    // Generate questions ONE AT A TIME
+    for (let i = 0; i < totalQuestions; i++) {
+      const questionNumber = i + 1;
+      logger.info(`${this.name}: Generating question ${questionNumber}/${totalQuestions}`);
 
-      // Save to DB as 'reviewing'
-      await this.createQuestionRecord(generationId, msg.requestId, questionId, question, i);
+      try {
+        // Generate single question
+        const question = await this.generateSingleQuestion(
+          jdRequirements,
+          researchData,
+          questionNumber,
+          totalQuestions,
+          alreadyGeneratedTitles
+        );
 
-      // Publish to judge queue
-      await this.publishToJudge(
-        msg.requestId,
-        generationId,
-        questionId,
-        question,
-        jdRequirements,
-        researchData,
-        1
-      );
+        if (question) {
+          const questionId = uuidv4();
+
+          // Save to DB immediately
+          await this.createQuestionRecord(generationId, msg.requestId, questionId, question, i);
+
+          // Publish to judge queue immediately
+          await this.publishToJudge(
+            msg.requestId,
+            generationId,
+            questionId,
+            question,
+            jdRequirements,
+            researchData,
+            1
+          );
+
+          // Track for diversity in subsequent questions
+          alreadyGeneratedTitles.push(question.title);
+          successCount++;
+
+          logger.info(`${this.name}: Question ${questionNumber} generated and sent to judge: ${question.title}`);
+        } else {
+          logger.warn(`${this.name}: Failed to generate question ${questionNumber}, skipping`);
+        }
+      } catch (error) {
+        logger.error(`${this.name}: Error generating question ${questionNumber}:`, error);
+        // Continue to next question - don't let one failure stop others
+      }
+    }
+
+    logger.info(`${this.name}: Completed generation: ${successCount}/${totalQuestions} questions generated`);
+
+    // Update tracking with actual count if different
+    if (successCount !== totalQuestions) {
+      await this.updateTrackingCount(msg.requestId, successCount);
     }
   }
 
@@ -116,7 +152,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
     }
 
     const msg: CodingQuestionRejectedMessage = validation.data;
-    const { generationId, originalQuestion, feedback, jdRequirements, researchData } = msg.payload;
+    const { generationId, originalQuestion, feedback, judgeScore, jdRequirements, researchData } = msg.payload;
     const attemptNumber = msg.attemptNumber;
     const maxAttempts = config.codingAgents.maxRegenerationAttempts;
 
@@ -138,10 +174,11 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       { $set: { status: 'regenerating', currentVersion: attemptNumber } }
     );
 
-    // Regenerate with feedback
+    // Regenerate with feedback and score breakdown
     const regenerated = await this.regenerateWithFeedback(
       originalQuestion,
       feedback,
+      judgeScore,
       jdRequirements,
       researchData
     );
@@ -212,11 +249,89 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
   }
 
   /**
-   * Regenerate a question with judge feedback
+   * Generate a SINGLE coding question using LLM with retry logic
+   */
+  private async generateSingleQuestion(
+    requirements: JDRequirements,
+    researchData: CodingResearchData,
+    questionNumber: number,
+    totalQuestions: number,
+    alreadyGeneratedTitles: string[]
+  ): Promise<CodingQuestion | null> {
+    const llm = getLLMProvider();
+    const maxRetries = 3;
+
+    const existingProblemsStr = researchData.existingProblems
+      .slice(0, 10)
+      .map(p => `- ${p.title} (${p.source})`)
+      .join('\n');
+
+    const alreadyGeneratedStr = alreadyGeneratedTitles.length > 0
+      ? alreadyGeneratedTitles.map((t, i) => `${i + 1}. ${t}`).join('\n')
+      : 'None yet (this is the first question)';
+
+    const prompt = fillCodingPromptTemplate(CODING_SINGLE_QUESTION_PROMPT, {
+      targetCompany: requirements.companies.join(', ') || 'Not specified',
+      targetRole: requirements.targetRole,
+      experienceLevel: requirements.experienceLevel,
+      requiredTopics: requirements.requiredSkills.join(', '),
+      preferredLanguages: requirements.preferredLanguages.join(', ') || 'Python, Java',
+      existingProblems: existingProblemsStr || 'None found',
+      commonPatterns: researchData.commonPatterns.slice(0, 5).join('\n'),
+      coverageGaps: researchData.coverageGaps.slice(0, 5).join('\n'),
+      targetTopics: requirements.problemDomains.join(', ') || requirements.requiredSkills.join(', '),
+      difficultyLevel: requirements.difficultyLevel === 'auto' ? 'Medium' : requirements.difficultyLevel,
+      alreadyGenerated: alreadyGeneratedStr,
+      questionNumber: String(questionNumber),
+      totalQuestions: String(totalQuestions),
+    });
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        // Adjust temperature on retries to get different outputs
+        const temperature = 0.7 + (questionNumber * 0.05) + (attempt * 0.1);
+        
+        logger.debug(`${this.name}: Generating question ${questionNumber} (attempt ${attempt}/${maxRetries})`);
+        
+        const response = await llm.generateCompletion(prompt, CODING_SYSTEM_PROMPT, {
+          maxTokens: 6000,
+          temperature: Math.min(temperature, 1.0),
+        });
+
+        // Parse as single object using robust JSON extraction
+        const questions = this.parseQuestionsFromResponse(response.content, 1, true);
+        
+        if (questions.length > 0 && questions[0]) {
+          logger.info(`${this.name}: Successfully generated question ${questionNumber} on attempt ${attempt}`);
+          return questions[0];
+        }
+
+        logger.warn(`${this.name}: JSON parsing returned no valid questions on attempt ${attempt}`);
+        
+        // Short delay before retry
+        if (attempt < maxRetries) {
+          await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        }
+      } catch (error) {
+        logger.error(`${this.name}: LLM error on attempt ${attempt} for question ${questionNumber}:`, error);
+        
+        if (attempt < maxRetries) {
+          await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        }
+      }
+    }
+
+    logger.error(`${this.name}: Failed to generate question ${questionNumber} after ${maxRetries} attempts`);
+    return null;
+  }
+
+  /**
+   * Regenerate a question with judge feedback and score breakdown
    */
   private async regenerateWithFeedback(
     original: CodingQuestion,
     feedback: CodingJudgeFeedback,
+    judgeScore: CodingJudgeScore,
     requirements: JDRequirements,
     researchData: CodingResearchData
   ): Promise<CodingQuestion> {
@@ -225,6 +340,33 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
     const issuesStr = feedback.issues
       .map(i => `[${i.severity.toUpperCase()}] ${i.category}: ${i.description}`)
       .join('\n');
+
+    // Build score breakdown to help LLM prioritize improvements
+    const scoreBreakdown = [
+      `Overall Score: ${judgeScore.overallScore}/100 (needs ≥75 to pass)`,
+      `- JD Alignment: ${judgeScore.jdAlignment}/100`,
+      `- Uniqueness: ${judgeScore.uniqueness}/100`,
+      `- Problem Clarity: ${judgeScore.problemClarity}/100`,
+      `- Test Case Quality: ${judgeScore.testCaseQuality}/100`,
+      `- Solution Correctness: ${judgeScore.solutionCorrectness}/100`,
+      `- Difficulty Match: ${judgeScore.difficultyMatch}/100`,
+    ].join('\n');
+
+    // Identify lowest scoring areas for prioritization
+    const scores = [
+      { name: 'Solution Correctness', score: judgeScore.solutionCorrectness },
+      { name: 'Test Case Quality', score: judgeScore.testCaseQuality },
+      { name: 'Problem Clarity', score: judgeScore.problemClarity },
+      { name: 'JD Alignment', score: judgeScore.jdAlignment },
+      { name: 'Difficulty Match', score: judgeScore.difficultyMatch },
+      { name: 'Uniqueness', score: judgeScore.uniqueness },
+    ];
+    const priorityAreas = scores
+      .filter(s => s.score < 70)
+      .sort((a, b) => a.score - b.score)
+      .slice(0, 3)
+      .map(s => `${s.name} (${s.score}/100)`)
+      .join(', ');
 
     const prompt = fillCodingPromptTemplate(CODING_REGENERATION_PROMPT, {
       originalQuestion: JSON.stringify({
@@ -236,6 +378,8 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       issues: issuesStr,
       requiredChanges: feedback.requiredChanges.join('\n'),
       suggestions: feedback.suggestions.join('\n'),
+      scoreBreakdown,
+      priorityAreas: priorityAreas || 'None - all areas above threshold',
       targetRole: requirements.targetRole,
       requiredTopics: requirements.problemDomains.join(', '),
       difficultyLevel: original.difficulty,
@@ -256,196 +400,64 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
   }
 
   /**
-   * Parse LLM response into CodingQuestion array
+   * Parse LLM response into CodingQuestion array using robust JSON extraction
    */
   private parseQuestionsFromResponse(
     content: string,
     expectedCount: number,
     isSingleObject = false
   ): CodingQuestion[] {
-    try {
-      let jsonStr = content.trim();
+    // Use robust JSON extraction utility
+    const parseResult = extractJson<unknown>(content);
 
-      // Remove markdown code blocks
-      const codeMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (codeMatch) jsonStr = codeMatch[1].trim();
-
-      // Find the JSON array or object
-      const arrayStart = jsonStr.indexOf('[');
-      const objectStart = jsonStr.indexOf('{');
-
-      if (!isSingleObject && arrayStart !== -1) {
-        // Parse as array
-        const arrayEnd = jsonStr.lastIndexOf(']');
-        if (arrayEnd !== -1) {
-          jsonStr = jsonStr.slice(arrayStart, arrayEnd + 1);
-        } else {
-          // Array not closed - try to repair
-          jsonStr = jsonStr.slice(arrayStart);
-          jsonStr = this.repairTruncatedJson(jsonStr, 'array');
-        }
-        const parsed = JSON.parse(jsonStr);
-        const arr = Array.isArray(parsed) ? parsed : [parsed];
-        return arr
-          .slice(0, expectedCount)
-          .map(q => this.validateAndFixQuestion(q))
-          .filter((q): q is CodingQuestion => q !== null);
-      } else if (objectStart !== -1) {
-        // Parse as single object or object with questions array
-        const objectEnd = jsonStr.lastIndexOf('}');
-        if (objectEnd !== -1) {
-          jsonStr = jsonStr.slice(objectStart, objectEnd + 1);
-        } else {
-          // Object not closed - try to repair
-          jsonStr = jsonStr.slice(objectStart);
-          jsonStr = this.repairTruncatedJson(jsonStr, 'object');
-        }
-        const parsed = JSON.parse(jsonStr);
-
-        // Check if it's a wrapper with a questions array
-        if (parsed.questions && Array.isArray(parsed.questions)) {
-          return parsed.questions
-            .slice(0, expectedCount)
-            .map((q: Record<string, unknown>) => this.validateAndFixQuestion(q))
-            .filter((q: CodingQuestion | null): q is CodingQuestion => q !== null);
-        }
-
-        const question = this.validateAndFixQuestion(parsed);
-        return question ? [question] : [];
-      }
-
-      logger.error(`${this.name}: Could not find JSON in response`);
-      return [];
-    } catch (error) {
-      // If JSON parsing fails, try to extract partial questions
-      logger.warn(`${this.name}: JSON parse failed, attempting partial extraction`);
-      const partialQuestions = this.extractPartialQuestions(content, expectedCount);
-      if (partialQuestions.length > 0) {
-        logger.info(`${this.name}: Extracted ${partialQuestions.length} partial questions`);
-        return partialQuestions;
-      }
-      logger.error(`${this.name}: Failed to parse questions from LLM response:`, error);
+    if (!parseResult.success || !parseResult.data) {
+      logger.warn(`${this.name}: JSON extraction failed: ${parseResult.error}`);
       return [];
     }
+
+    if (parseResult.repaired) {
+      logger.info(`${this.name}: Successfully repaired and parsed JSON`);
+    }
+
+    const parsed = parseResult.data as Record<string, unknown>;
+
+    // Handle array of questions
+    if (Array.isArray(parsed)) {
+      return parsed
+        .slice(0, expectedCount)
+        .map(q => this.validateAndFixQuestion(q as Record<string, unknown>))
+        .filter((q): q is CodingQuestion => q !== null);
+    }
+
+    // Handle wrapper object with questions array
+    if (parsed.questions && Array.isArray(parsed.questions)) {
+      return (parsed.questions as Record<string, unknown>[])
+        .slice(0, expectedCount)
+        .map(q => this.validateAndFixQuestion(q))
+        .filter((q): q is CodingQuestion => q !== null);
+    }
+
+    // Handle single question object
+    const question = this.validateAndFixQuestion(parsed);
+    return question ? [question] : [];
   }
 
   /**
-   * Repair truncated JSON by closing unclosed brackets/braces
+   * Ensure all 5 required language fields exist in a language code object.
+   * Handles partial objects returned by LLM (e.g., only python/java present).
    */
-  private repairTruncatedJson(jsonStr: string, type: 'array' | 'object'): string {
-    logger.warn(`${this.name}: Attempting to repair truncated JSON (${type})`);
-    
-    // Count open/close brackets
-    let openBraces = 0;
-    let openBrackets = 0;
-    let openStrings = false;
-    let escaped = false;
-
-    for (let i = 0; i < jsonStr.length; i++) {
-      const char = jsonStr[i];
-      
-      if (escaped) {
-        escaped = false;
-        continue;
-      }
-      
-      if (char === '\\') {
-        escaped = true;
-        continue;
-      }
-
-      if (char === '"' && !escaped) {
-        openStrings = !openStrings;
-        continue;
-      }
-
-      if (openStrings) continue;
-
-      if (char === '{') openBraces++;
-      if (char === '}') openBraces--;
-      if (char === '[') openBrackets++;
-      if (char === ']') openBrackets--;
-    }
-
-    // If we're in a string, close it first
-    if (openStrings) {
-      // Find last clean point (complete object) and truncate there
-      const lastCompleteObject = jsonStr.lastIndexOf('},');
-      if (lastCompleteObject !== -1) {
-        jsonStr = jsonStr.substring(0, lastCompleteObject + 1);
-        // Recount
-        openBraces = (jsonStr.match(/{/g) || []).length - (jsonStr.match(/}/g) || []).length;
-        openBrackets = (jsonStr.match(/\[/g) || []).length - (jsonStr.match(/]/g) || []).length;
-      } else {
-        jsonStr += '"';  // Close the string
-      }
-    }
-
-    // Close any open braces/brackets
-    while (openBraces > 0) {
-      jsonStr += '}';
-      openBraces--;
-    }
-    while (openBrackets > 0) {
-      jsonStr += ']';
-      openBrackets--;
-    }
-
-    return jsonStr;
-  }
-
-  /**
-   * Extract individual complete question objects from partially valid JSON
-   */
-  private extractPartialQuestions(content: string, expectedCount: number): CodingQuestion[] {
-    const questions: CodingQuestion[] = [];
-    
-    // Try to find complete question objects using regex patterns
-    // Look for objects with "title" and "content" fields
-    const questionPattern = /\{[^{}]*"title"\s*:\s*"[^"]+[^{}]*"content"\s*:\s*"[^{}]*\}/gs;
-    
-    // Alternative: split by obvious boundaries and try each chunk
-    const chunks = content.split(/(?<=\})\s*,\s*(?=\{)/);
-    
-    for (const chunk of chunks) {
-      try {
-        let jsonChunk = chunk.trim();
-        
-        // Ensure it starts with { and ends with }
-        if (!jsonChunk.startsWith('{')) {
-          const start = jsonChunk.indexOf('{');
-          if (start !== -1) jsonChunk = jsonChunk.slice(start);
-          else continue;
-        }
-        
-        // Try to close the chunk if needed
-        const openBraces = (jsonChunk.match(/{/g) || []).length;
-        const closeBraces = (jsonChunk.match(/}/g) || []).length;
-        
-        if (openBraces > closeBraces) {
-          // Check if ending string is incomplete
-          if (jsonChunk.match(/"[^"]*$/)) {
-            jsonChunk += '"';
-          }
-          // Add missing braces
-          for (let i = 0; i < openBraces - closeBraces; i++) {
-            jsonChunk += '}';
-          }
-        }
-        
-        const parsed = JSON.parse(jsonChunk);
-        const question = this.validateAndFixQuestion(parsed);
-        if (question) {
-          questions.push(question);
-          if (questions.length >= expectedCount) break;
-        }
-      } catch {
-        // Skip this chunk
-        continue;
-      }
-    }
-    
-    return questions;
+  private ensureAllLanguages(langCode: unknown): LanguageCode {
+    const obj =
+      typeof langCode === 'object' && langCode !== null
+        ? (langCode as Record<string, unknown>)
+        : {};
+    return {
+      c: typeof obj.c === 'string' ? obj.c : '',
+      cpp: typeof obj.cpp === 'string' ? obj.cpp : '',
+      java: typeof obj.java === 'string' ? obj.java : '',
+      javascript: typeof obj.javascript === 'string' ? obj.javascript : '',
+      python: typeof obj.python === 'string' ? obj.python : '',
+    };
   }
 
   /**
@@ -468,17 +480,27 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       content: raw.content || '',
       constraints: raw.constraints || [],
       testCases: Array.isArray(raw.testCases) ? raw.testCases : [],
-      starterCode: raw.starterCode || { c: '', cpp: '', java: '', javascript: '', python: '' },
-      solutionCode: raw.solutionCode || { c: '', cpp: '', java: '', javascript: '', python: '' },
+      starterCode: this.ensureAllLanguages(raw.starterCode),
+      solutionCode: this.ensureAllLanguages(raw.solutionCode),
       inputFormat: raw.inputFormat || '',
       outputFormat: raw.outputFormat || '',
     };
 
-    // Ensure testCases have IDs
+    // Normalize testCases: fix snake_case → camelCase and ensure IDs
     fixed.testCases = fixed.testCases.map((tc: Record<string, unknown>, i: number) => ({
-      ...tc,
       id: tc.id ?? i + 1,
+      input: tc.input ?? '',
+      // Handle both camelCase and snake_case from LLM
+      expectedOutput: tc.expectedOutput ?? tc.expected_output ?? '',
+      description: tc.description ?? '',
+      original_input: tc.original_input ?? tc.originalInput ?? '',
+      original_output: tc.original_output ?? tc.originalOutput ?? '',
     }));
+
+    // Normalize constraints if it's a string (LLM sometimes returns concatenated string)
+    if (typeof fixed.constraints === 'string') {
+      fixed.constraints = (fixed.constraints as string).split(/[;,]/).map((c: string) => c.trim()).filter(Boolean);
+    }
 
     const result = CodingQuestionSchema.safeParse(fixed);
     if (result.success) return result.data;

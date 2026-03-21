@@ -380,7 +380,17 @@ export interface CodingQuestion {
     attemptNumber: number;
     judgeDecision: 'approved' | 'rejected';
     judgeScore: CodingJudgeScore;
+    feedback?: {
+      issues: Array<{
+        category: string;
+        description: string;
+        severity: 'low' | 'medium' | 'high';
+      }>;
+      requiredChanges: string[];
+      suggestions: string[];
+    };
     evaluatedAt: string;
+    executionResults?: CodeExecutionResult[];
   }>;
   createdAt: string;
   updatedAt: string;

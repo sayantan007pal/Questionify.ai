@@ -65,7 +65,7 @@ export default function CodingResultsPage() {
       const interval = setInterval(() => {
         dispatch(fetchCodingGenerationStatus(generationId));
         dispatch(fetchCodingQuestions(generationId));
-      }, 5000);  // Poll every 5 seconds
+      }, 3000);  // Poll every 3 seconds for responsive updates
       
       setPollingInterval(interval);
     } else if (isComplete && pollingInterval) {
@@ -102,8 +102,14 @@ export default function CodingResultsPage() {
     }
   };
 
-  const approvedQuestions = questions.filter((q: CodingQuestion) => q.status === 'approved');
-  const sortedQuestions = [...approvedQuestions].sort((a, b) => a.order - b.order);
+  // Ensure questions is always an array before filtering
+  const questionsArray = Array.isArray(questions) ? questions : [];
+  // Show ALL questions sorted by order (not just approved)
+  const sortedQuestions = [...questionsArray].sort((a, b) => a.order - b.order);
+  const approvedQuestions = questionsArray.filter((q: CodingQuestion) => q.status === 'approved');
+  const pendingCount = questionsArray.filter((q: CodingQuestion) => 
+    ['generating', 'reviewing', 'executing', 'regenerating'].includes(q.status)
+  ).length;
 
   return (
     <div className="min-h-screen bg-dark-50 dark:bg-dark-900">
@@ -212,70 +218,102 @@ export default function CodingResultsPage() {
             <div className="space-y-4">
               {sortedQuestions.map((question: CodingQuestion, index: number) => {
                 const StatusIcon = statusIcons[question.status as keyof typeof statusIcons] || Clock;
+                const isApproved = question.status === 'approved';
+                const isRejected = question.status === 'rejected';
+                const isPending = ['generating', 'reviewing', 'executing', 'regenerating'].includes(question.status);
+                
+                // Skip rendering rejected questions
+                if (isRejected) return null;
                 
                 return (
                   <motion.div
-                    key={question.id}
+                    key={question.questionId || question.id || index}
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.05 * index }}
                   >
-                    <Link href={`/generate-coding/${generationId}/question/${question.questionId}`}>
-                      <div className="card-hover p-6 flex items-start justify-between group">
-                        <div className="flex items-start gap-4 flex-1 min-w-0">
-                          <div className="w-10 h-10 rounded-lg bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold flex-shrink-0">
-                            #{question.order}
+                    {isApproved ? (
+                      <Link href={`/generate-coding/${generationId}/question/${question.questionId}`}>
+                        <div className="card-hover p-6 flex items-start justify-between group">
+                          <div className="flex items-start gap-4 flex-1 min-w-0">
+                            <div className="w-10 h-10 rounded-lg bg-green-500/10 text-green-600 dark:text-green-400 flex items-center justify-center font-bold flex-shrink-0">
+                              <CheckCircle2 className="w-5 h-5" />
+                            </div>
+                            
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start gap-3 mb-2">
+                                <h3 className="font-semibold text-lg flex-1 group-hover:text-primary-500 transition-colors">
+                                  {question.title}
+                                </h3>
+                                <span
+                                  className={`text-xs px-2 py-1 rounded-full font-medium ${
+                                    difficultyColors[question.difficulty]
+                                  }`}
+                                >
+                                  {question.difficulty}
+                                </span>
+                              </div>
+                              
+                              {/* Topic Tags */}
+                              <div className="flex flex-wrap gap-2 mb-3">
+                                {question.topic_tags?.slice(0, 5).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="text-xs px-2 py-1 bg-dark-100 dark:bg-dark-700 rounded"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                                {(question.topic_tags?.length || 0) > 5 && (
+                                  <span className="text-xs px-2 py-1 text-dark-500">
+                                    +{question.topic_tags.length - 5} more
+                                  </span>
+                                )}
+                              </div>
+                              
+                              {/* Test Cases Info */}
+                              <div className="flex items-center gap-4 text-sm text-dark-500">
+                                <span>{question.testCases?.length || 0} test cases</span>
+                                <span>•</span>
+                                <span>5 language solutions</span>
+                              </div>
+                            </div>
                           </div>
                           
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-start gap-3 mb-2">
-                              <h3 className="font-semibold text-lg flex-1 group-hover:text-primary-500 transition-colors">
-                                {question.title}
-                              </h3>
-                              <span
-                                className={`text-xs px-2 py-1 rounded-full font-medium ${
-                                  difficultyColors[question.difficulty]
-                                }`}
-                              >
-                                {question.difficulty}
-                              </span>
-                            </div>
-                            
-                            {/* Topic Tags */}
-                            <div className="flex flex-wrap gap-2 mb-3">
-                              {question.topic_tags.slice(0, 5).map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="text-xs px-2 py-1 bg-dark-100 dark:bg-dark-700 rounded"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                              {question.topic_tags.length > 5 && (
-                                <span className="text-xs px-2 py-1 text-dark-500">
-                                  +{question.topic_tags.length - 5} more
-                                </span>
-                              )}
-                            </div>
-                            
-                            {/* Test Cases Info */}
-                            <div className="flex items-center gap-4 text-sm text-dark-500">
-                              <span>{question.testCases.length} test cases</span>
-                              <span>•</span>
-                              <span>5 language solutions</span>
-                            </div>
-                          </div>
+                          <ChevronRight className="w-5 h-5 text-dark-400 group-hover:text-primary-500 transition-colors flex-shrink-0 ml-4" />
+                        </div>
+                      </Link>
+                    ) : (
+                      /* Pending/generating question skeleton */
+                      <div className="card p-6 flex items-start gap-4 opacity-70 border border-dashed border-primary-500/30">
+                        <div className="w-10 h-10 rounded-lg bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center flex-shrink-0">
+                          <Loader2 className="w-5 h-5 animate-spin" />
                         </div>
                         
-                        <ChevronRight className="w-5 h-5 text-dark-400 group-hover:text-primary-500 transition-colors flex-shrink-0 ml-4" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-3 mb-2">
+                            <h3 className="font-medium text-dark-500 dark:text-dark-400">
+                              {question.title || `Question #${question.order} generating...`}
+                            </h3>
+                            <span className="text-xs px-2 py-1 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium capitalize">
+                              {question.status}
+                            </span>
+                          </div>
+                          
+                          {/* Skeleton loader */}
+                          <div className="space-y-2">
+                            <div className="h-3 bg-dark-200 dark:bg-dark-700 rounded w-3/4 animate-pulse"></div>
+                            <div className="h-3 bg-dark-200 dark:bg-dark-700 rounded w-1/2 animate-pulse"></div>
+                          </div>
+                        </div>
                       </div>
-                    </Link>
+                    )}
                   </motion.div>
                 );
               })}
               
               {/* Still generating indicator */}
-              {currentGeneration?.status !== 'complete' && currentGeneration?.progress !== 100 && (
+              {currentGeneration?.status !== 'complete' && currentGeneration?.progress !== 100 && pendingCount === 0 && (
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
