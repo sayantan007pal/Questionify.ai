@@ -1,6 +1,20 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { GenerationStatus, DifficultyLevel, OutputFormat, QuestionType } from '../types';
 
+// ===========================================
+// JD Requirements Interface (V3 Coding)
+// ===========================================
+export interface IJDRequirementsDoc {
+  companies: string[];
+  targetRole: string;
+  experienceLevel: 'junior' | 'mid' | 'senior' | 'lead';
+  requiredSkills: string[];
+  preferredLanguages: string[];
+  problemDomains: string[];
+  difficultyLevel: 'Easy' | 'Medium' | 'Hard' | 'auto';
+  questionsCount: number;
+}
+
 // Requirements subdocument interface
 export interface IRequirementsDoc {
   topic: string;
@@ -22,6 +36,9 @@ export interface IGenerationDocument extends Document {
   extractedTopics: string[];
   progress: number;
   errorMessage?: string;
+  // V3 Coding fields
+  questionCategory: 'educational' | 'coding';
+  jdRequirements?: IJDRequirementsDoc;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -106,6 +123,34 @@ const generationSchema = new Schema<IGenerationDocument>(
     errorMessage: {
       type: String,
       trim: true,
+    },
+    // V3 Coding Question Category
+    questionCategory: {
+      type: String,
+      enum: ['educational', 'coding'],
+      default: 'educational',
+      index: true,
+    },
+    // V3 JD Requirements (only for coding category)
+    jdRequirements: {
+      type: new Schema({
+        companies: { type: [String], default: [] },
+        targetRole: { type: String, trim: true },
+        experienceLevel: {
+          type: String,
+          enum: ['junior', 'mid', 'senior', 'lead'],
+        },
+        requiredSkills: { type: [String], default: [] },
+        preferredLanguages: { type: [String], default: [] },
+        problemDomains: { type: [String], default: [] },
+        difficultyLevel: {
+          type: String,
+          enum: ['Easy', 'Medium', 'Hard', 'auto'],
+          default: 'auto',
+        },
+        questionsCount: { type: Number, min: 1, max: 15 },
+      }, { _id: false }),
+      required: false,
     },
   },
   {

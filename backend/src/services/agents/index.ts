@@ -5,3 +5,8 @@ export { IAgent, BaseAgent, AgentMetrics, AgentConfig, AgentProcessingResult } f
 export { ResearchAgent, getResearchAgent } from './ResearchAgent';
 export { QuestionGenerationAgent, getQuestionGenerationAgent } from './QuestionGenerationAgent';
 export { JudgeAgent, getJudgeAgent } from './JudgeAgent';
+// V3 Coding Agents
+export { JDAnalysisAgent, getJDAnalysisAgent } from './JDAnalysisAgent';
+export { CodingResearchAgent, getCodingResearchAgent } from './CodingResearchAgent';
+export { CodingQuestionGenerationAgent, getCodingQuestionGenerationAgent } from './CodingQuestionGenerationAgent';
+export { CodingJudgeAgent, getCodingJudgeAgent } from './CodingJudgeAgent';

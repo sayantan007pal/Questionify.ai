@@ -1,11 +1,16 @@
 import { Request, Response } from 'express';
-import { Generation, Conversation, Question } from '../models';
+import { Generation, Conversation, Question, RequestTracking } from '../models';
+import { RequestStatus } from '../models/RequestTracking';
 import { generationOrchestrator } from '../services';
 import { asyncHandler } from '../middleware';
 import { AppError } from '../utils';
 import logger from '../config/logger';
 import config from '../config';
 import mongoose from 'mongoose';
+import { v4 as uuidv4 } from 'uuid';
+import { getQueueProvider } from '../providers/cloud';
+import { createJDAnalysisRequest } from '../types/messageTypes';
+import { JDRequirementsSchema } from '../types/codingQuestionTypes';
 
 /**
  * Create a new generation
@@ -297,5 +302,150 @@ export const deleteGeneration = asyncHandler(async (req: Request, res: Response)
   res.json({
     success: true,
     message: 'Generation deleted successfully',
+  });
+});
+
+// ===========================================
+// V3 Coding Question Generation
+// ===========================================
+
+/**
+ * Start JD-based coding question generation
+ * POST /api/generations/coding
+ */
+export const createCodingGeneration = asyncHandler(async (req: Request, res: Response) => {
+  const { jdText, jdRequirements: rawRequirements } = req.body;
+
+  if (!jdText && !rawRequirements?.targetRole) {
+    throw AppError.badRequest('Either jdText or jdRequirements with targetRole is required');
+  }
+
+  // Validate questionsCount is provided and within range
+  if (!rawRequirements?.questionsCount) {
+    throw AppError.badRequest('questionsCount is required (range: 1-15)');
+  }
+
+  // Validate JD requirements
+  const reqValidation = JDRequirementsSchema.safeParse({
+    ...rawRequirements,
+    questionsCount: Number(rawRequirements.questionsCount),
+  });
+
+  if (!reqValidation.success) {
+    throw AppError.badRequest(`Invalid jdRequirements: ${reqValidation.error.issues.map(i => i.message).join(', ')}`);
+  }
+
+  const jdRequirements = reqValidation.data;
+
+  // Create generation
+  const generation = new Generation({
+    userId: new mongoose.Types.ObjectId(req.userId),
+    sourceContent: jdText || `JD for ${jdRequirements.targetRole} at ${jdRequirements.companies.join(', ')}`,
+    requirements: {
+      topic: jdRequirements.targetRole || 'Software Engineering',
+      useCase: 'Coding Interview',
+      difficultyLevel: jdRequirements.difficultyLevel === 'auto' ? 'auto' : jdRequirements.difficultyLevel.toLowerCase(),
+      outputFormats: ['json'],
+      questionsPerFile: jdRequirements.questionsCount,
+      questionTypes: ['coding'],
+    },
+    questionCategory: 'coding',
+    jdRequirements,
+    status: 'pending',
+    progress: 0,
+  });
+
+  await generation.save();
+
+  const generationId = generation._id.toString();
+  const requestId = uuidv4();
+
+  // Create request tracking
+  await RequestTracking.create({
+    requestId,
+    generationId: generation._id,
+    userId: new mongoose.Types.ObjectId(req.userId),
+    status: 'researching' as RequestStatus,
+    totalQuestions: jdRequirements.questionsCount,
+    approvedQuestions: 0,
+    rejectedQuestions: 0,
+    stuckQuestions: 0,
+    stages: {
+      clarification: { status: 'pending', messageCount: 0, contextConfirmed: false },
+      research: { status: 'pending', searchQueries: [], sourcesFound: 0 },
+      generation: { status: 'pending', totalExpected: 0, generated: 0, sentToJudge: 0 },
+      review: { status: 'pending', totalReceived: 0, approved: 0, rejected: 0, averageAttempts: 1 },
+    },
+    sourceContentPreview: (jdText || '').substring(0, 500),
+  });
+
+  // Publish JD_ANALYSIS_REQUEST to queue
+  const jdAnalysisQueueUrl = config.codingQueue.jdAnalysisQueueUrl;
+  if (!jdAnalysisQueueUrl) {
+    throw AppError.internal('JD analysis queue not configured. Check SQS_JD_ANALYSIS_QUEUE_URL in environment.');
+  }
+
+  const message = createJDAnalysisRequest(generationId, jdText || '', jdRequirements);
+  const queue = getQueueProvider();
+  await queue.sendMessage(jdAnalysisQueueUrl, message as unknown as Record<string, unknown>);
+
+  // Update generation status
+  await Generation.findByIdAndUpdate(generationId, {
+    status: 'researching',
+    progress: 5,
+    extractedTopics: jdRequirements.problemDomains,
+  });
+
+  logger.info(`V3 Coding generation created: ${generationId} for ${jdRequirements.targetRole}`);
+
+  res.status(201).json({
+    success: true,
+    data: {
+      generation: {
+        id: generationId,
+        status: 'researching',
+        progress: 5,
+        questionCategory: 'coding',
+        jdRequirements,
+      },
+      requestId,
+    },
+    message: 'Coding question generation started. Monitor progress via GET /api/coding-questions/:generationId/status',
+  });
+});
+
+/**
+ * List all generations (educational + coding)
+ * GET /api/generations (existing, but add questionCategory)
+ */
+export const listCodingGenerations = asyncHandler(async (req: Request, res: Response) => {
+  const { page = 1, limit = 20, status } = req.query;
+
+  const filter: Record<string, unknown> = {
+    userId: req.userId,
+    questionCategory: 'coding',
+  };
+
+  if (status) filter.status = status;
+
+  const generations = await Generation.find(filter)
+    .sort({ createdAt: -1 })
+    .skip((Number(page) - 1) * Number(limit))
+    .limit(Number(limit))
+    .lean();
+
+  const total = await Generation.countDocuments(filter);
+
+  res.json({
+    success: true,
+    data: {
+      generations,
+      pagination: {
+        page: Number(page),
+        limit: Number(limit),
+        total,
+        pages: Math.ceil(total / Number(limit)),
+      },
+    },
   });
 });

@@ -1,6 +1,6 @@
 // Export all models
 export { User, IUserDocument, IUserModel } from './User';
-export { Generation, IGenerationDocument, IRequirementsDoc } from './Generation';
+export { Generation, IGenerationDocument, IRequirementsDoc, IJDRequirementsDoc } from './Generation';
 export { 
   Question, 
   IQuestionDocument, 
@@ -21,4 +21,11 @@ export {
   IGenerationStage,
   IReviewStage,
 } from './RequestTracking';
-
+export {
+  CodingQuestion,
+  ICodingQuestionDocument,
+  CodingQuestionStatus,
+  ICodingEvaluationEntry,
+  ITestCaseDoc,
+  ILanguageCodeDoc,
+} from './CodingQuestion';

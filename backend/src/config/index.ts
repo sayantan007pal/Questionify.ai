@@ -82,6 +82,28 @@ const envSchema = z.object({
   JUDGE_QUALITY_THRESHOLD: z.string().transform(Number).default('85'),
   MAX_REGENERATION_ATTEMPTS: z.string().transform(Number).default('5'),
   FRONTEND_POLL_INTERVAL: z.string().transform(Number).default('3000'),
+
+  // V3 SQS Queues - Coding Agent
+  SQS_JD_ANALYSIS_QUEUE_URL: z.string().optional(),
+  SQS_CODING_RESEARCH_QUEUE_URL: z.string().optional(),
+  SQS_CODING_QUESTION_GEN_QUEUE_URL: z.string().optional(),
+  SQS_CODING_JUDGE_QUEUE_URL: z.string().optional(),
+  SQS_CODING_FEEDBACK_QUEUE_URL: z.string().optional(),
+  SQS_CODING_APPROVAL_QUEUE_URL: z.string().optional(),
+
+  // V3 Code Execution (Judge0)
+  ENABLE_CODE_EXECUTION: z.string().default('false').transform(v => v === 'true'),
+  JUDGE0_API_URL: z.string().url().default('https://ce.judge0.com'),
+  JUDGE0_API_KEY: z.string().optional(),
+
+  // V3 Similarity Check
+  ENABLE_SIMILARITY_CHECK: z.string().default('false').transform(v => v === 'true'),
+  SIMILARITY_THRESHOLD: z.string().transform(Number).default('0.85'),
+
+  // V3 Coding Agent Configuration
+  CODING_JUDGE_QUALITY_THRESHOLD: z.string().transform(Number).default('80'),
+  MAX_CODING_REGENERATION_ATTEMPTS: z.string().transform(Number).default('3'),
+  CODING_QUESTIONS_MAX_PER_REQUEST: z.string().transform(Number).default('15'),
 });
 
 // Parse and validate environment
@@ -205,6 +227,36 @@ export const config = {
     judgeQualityThreshold: env.JUDGE_QUALITY_THRESHOLD,
     maxRegenerationAttempts: env.MAX_REGENERATION_ATTEMPTS,
     frontendPollInterval: env.FRONTEND_POLL_INTERVAL,
+  },
+
+  // V3 Queue URLs - Coding Agent
+  codingQueue: {
+    jdAnalysisQueueUrl: env.SQS_JD_ANALYSIS_QUEUE_URL,
+    codingResearchQueueUrl: env.SQS_CODING_RESEARCH_QUEUE_URL,
+    codingQuestionGenQueueUrl: env.SQS_CODING_QUESTION_GEN_QUEUE_URL,
+    codingJudgeQueueUrl: env.SQS_CODING_JUDGE_QUEUE_URL,
+    codingFeedbackQueueUrl: env.SQS_CODING_FEEDBACK_QUEUE_URL,
+    codingApprovalQueueUrl: env.SQS_CODING_APPROVAL_QUEUE_URL,
+  },
+
+  // V3 Code Execution (Judge0)
+  codeExecution: {
+    enabled: env.ENABLE_CODE_EXECUTION,
+    judge0ApiUrl: env.JUDGE0_API_URL,
+    judge0ApiKey: env.JUDGE0_API_KEY,
+  },
+
+  // V3 Similarity Check
+  similarity: {
+    enabled: env.ENABLE_SIMILARITY_CHECK,
+    threshold: env.SIMILARITY_THRESHOLD,
+  },
+
+  // V3 Coding Agent Configuration
+  codingAgents: {
+    judgeQualityThreshold: env.CODING_JUDGE_QUALITY_THRESHOLD,
+    maxRegenerationAttempts: env.MAX_CODING_REGENERATION_ATTEMPTS,
+    maxQuestionsPerRequest: env.CODING_QUESTIONS_MAX_PER_REQUEST,
   },
 } as const;
 

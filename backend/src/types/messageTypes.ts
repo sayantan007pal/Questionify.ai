@@ -13,6 +13,13 @@ export const MessageTypeEnum = z.enum([
   'QUESTION_REJECTED',
   'QUESTION_APPROVED',
   'USER_REGENERATION_REQUEST',
+  // V3 Coding Question Types
+  'JD_ANALYSIS_REQUEST',
+  'JD_ANALYSIS_COMPLETE',
+  'CODING_RESEARCH_COMPLETE',
+  'CODING_QUESTION_GENERATED',
+  'CODING_QUESTION_REJECTED',
+  'CODING_QUESTION_APPROVED',
 ]);
 
 export type MessageType = z.infer<typeof MessageTypeEnum>;
@@ -458,4 +465,234 @@ export function parseMessageType(data: unknown): MessageType | null {
   const obj = data as Record<string, unknown>;
   const result = MessageTypeEnum.safeParse(obj.messageType);
   return result.success ? result.data : null;
+}
+
+
+// ===========================================
+// V3 Coding Question Schemas
+// ===========================================
+import {
+  JDRequirementsSchema,
+  JDRequirements,
+  CodingResearchDataSchema,
+  CodingResearchData,
+  CodingQuestionSchema,
+  CodingQuestion,
+  CodingJudgeScoreSchema,
+  CodingJudgeScore,
+  CodingJudgeFeedbackSchema,
+  CodingJudgeFeedback,
+  CodeExecutionResult,
+} from './codingQuestionTypes';
+
+export {
+  JDRequirements,
+  CodingResearchData,
+  CodingQuestion,
+  CodingJudgeScore,
+  CodingJudgeFeedback,
+  CodeExecutionResult,
+};
+
+// ===========================================
+// V3 JD Analysis Request
+// ===========================================
+export const JDAnalysisRequestMessageSchema = BaseMessageSchema.extend({
+  messageType: z.literal('JD_ANALYSIS_REQUEST'),
+  payload: z.object({
+    generationId: z.string(),
+    jdText: z.string(),
+    jdRequirements: JDRequirementsSchema,
+  }),
+});
+export type JDAnalysisRequestMessage = z.infer<typeof JDAnalysisRequestMessageSchema>;
+
+// ===========================================
+// V3 JD Analysis Complete
+// ===========================================
+export const JDAnalysisCompleteMessageSchema = BaseMessageSchema.extend({
+  messageType: z.literal('JD_ANALYSIS_COMPLETE'),
+  payload: z.object({
+    generationId: z.string(),
+    jdRequirements: JDRequirementsSchema,
+    extractedTopics: z.array(z.string()),
+    companyPatterns: z.array(z.string()),
+    recommendedDifficulty: z.string(),
+  }),
+});
+export type JDAnalysisCompleteMessage = z.infer<typeof JDAnalysisCompleteMessageSchema>;
+
+// ===========================================
+// V3 Coding Research Complete
+// ===========================================
+export const CodingResearchCompleteMessageSchema = BaseMessageSchema.extend({
+  messageType: z.literal('CODING_RESEARCH_COMPLETE'),
+  payload: z.object({
+    generationId: z.string(),
+    jdRequirements: JDRequirementsSchema,
+    researchData: CodingResearchDataSchema,
+  }),
+});
+export type CodingResearchCompleteMessage = z.infer<typeof CodingResearchCompleteMessageSchema>;
+
+// ===========================================
+// V3 Coding Question Generated
+// ===========================================
+export const CodingQuestionGeneratedMessageSchema = BaseMessageSchema.extend({
+  messageType: z.literal('CODING_QUESTION_GENERATED'),
+  questionId: z.string(),
+  attemptNumber: z.number().min(1),
+  payload: z.object({
+    generationId: z.string(),
+    question: CodingQuestionSchema,
+    jdRequirements: JDRequirementsSchema,
+    researchData: CodingResearchDataSchema,
+    previousFeedback: CodingJudgeFeedbackSchema.optional(),
+  }),
+});
+export type CodingQuestionGeneratedMessage = z.infer<typeof CodingQuestionGeneratedMessageSchema>;
+
+// ===========================================
+// V3 Coding Question Rejected
+// ===========================================
+export const CodingQuestionRejectedMessageSchema = BaseMessageSchema.extend({
+  messageType: z.literal('CODING_QUESTION_REJECTED'),
+  questionId: z.string(),
+  attemptNumber: z.number().min(1),
+  payload: z.object({
+    generationId: z.string(),
+    originalQuestion: CodingQuestionSchema,
+    feedback: CodingJudgeFeedbackSchema,
+    judgeScore: CodingJudgeScoreSchema,
+    jdRequirements: JDRequirementsSchema,
+    researchData: CodingResearchDataSchema,
+  }),
+});
+export type CodingQuestionRejectedMessage = z.infer<typeof CodingQuestionRejectedMessageSchema>;
+
+// ===========================================
+// V3 Coding Question Approved
+// ===========================================
+export const CodingQuestionApprovedMessageSchema = BaseMessageSchema.extend({
+  messageType: z.literal('CODING_QUESTION_APPROVED'),
+  questionId: z.string(),
+  payload: z.object({
+    generationId: z.string(),
+    approvedQuestion: CodingQuestionSchema,
+    judgeScore: CodingJudgeScoreSchema,
+    attemptCount: z.number(),
+    executionResults: z.array(z.object({
+      language: z.string(),
+      status: z.string(),
+      actualOutput: z.string().optional(),
+      error: z.string().optional(),
+      executionTimeMs: z.number().optional(),
+    })).optional(),
+  }),
+});
+export type CodingQuestionApprovedMessage = z.infer<typeof CodingQuestionApprovedMessageSchema>;
+
+// ===========================================
+// V3 Factory Functions
+// ===========================================
+export function createJDAnalysisRequest(
+  generationId: string,
+  jdText: string,
+  jdRequirements: JDRequirements
+): JDAnalysisRequestMessage {
+  return {
+    messageType: 'JD_ANALYSIS_REQUEST',
+    requestId: uuidv4(),
+    timestamp: new Date().toISOString(),
+    payload: { generationId, jdText, jdRequirements },
+  };
+}
+
+export function createJDAnalysisComplete(
+  requestId: string,
+  generationId: string,
+  jdRequirements: JDRequirements,
+  extractedTopics: string[],
+  companyPatterns: string[],
+  recommendedDifficulty: string
+): JDAnalysisCompleteMessage {
+  return {
+    messageType: 'JD_ANALYSIS_COMPLETE',
+    requestId,
+    timestamp: new Date().toISOString(),
+    payload: { generationId, jdRequirements, extractedTopics, companyPatterns, recommendedDifficulty },
+  };
+}
+
+export function createCodingResearchComplete(
+  requestId: string,
+  generationId: string,
+  jdRequirements: JDRequirements,
+  researchData: CodingResearchData
+): CodingResearchCompleteMessage {
+  return {
+    messageType: 'CODING_RESEARCH_COMPLETE',
+    requestId,
+    timestamp: new Date().toISOString(),
+    payload: { generationId, jdRequirements, researchData },
+  };
+}
+
+export function createCodingQuestionGenerated(
+  requestId: string,
+  generationId: string,
+  questionId: string,
+  question: CodingQuestion,
+  jdRequirements: JDRequirements,
+  researchData: CodingResearchData,
+  attemptNumber = 1,
+  previousFeedback?: CodingJudgeFeedback
+): CodingQuestionGeneratedMessage {
+  return {
+    messageType: 'CODING_QUESTION_GENERATED',
+    requestId,
+    questionId,
+    attemptNumber,
+    timestamp: new Date().toISOString(),
+    payload: { generationId, question, jdRequirements, researchData, previousFeedback },
+  };
+}
+
+export function createCodingQuestionRejected(
+  requestId: string,
+  questionId: string,
+  attemptNumber: number,
+  generationId: string,
+  originalQuestion: CodingQuestion,
+  feedback: CodingJudgeFeedback,
+  judgeScore: CodingJudgeScore,
+  jdRequirements: JDRequirements,
+  researchData: CodingResearchData
+): CodingQuestionRejectedMessage {
+  return {
+    messageType: 'CODING_QUESTION_REJECTED',
+    requestId,
+    questionId,
+    attemptNumber: attemptNumber + 1,
+    timestamp: new Date().toISOString(),
+    payload: { generationId, originalQuestion, feedback, judgeScore, jdRequirements, researchData },
+  };
+}
+
+export function createCodingQuestionApproved(
+  requestId: string,
+  questionId: string,
+  generationId: string,
+  approvedQuestion: CodingQuestion,
+  judgeScore: CodingJudgeScore,
+  attemptCount: number,
+  executionResults?: CodeExecutionResult[]
+): CodingQuestionApprovedMessage {
+  return {
+    messageType: 'CODING_QUESTION_APPROVED',
+    requestId,
+    questionId,
+    timestamp: new Date().toISOString(),
+    payload: { generationId, approvedQuestion, judgeScore, attemptCount, executionResults },
+  };
 }
