@@ -241,6 +241,15 @@ export const getCodingGenerationStatus = asyncHandler(async (req: Request, res: 
     generationId: new mongoose.Types.ObjectId(generationId),
   }).sort({ createdAt: -1 });
 
+  // Check if any questions have been generated (past generating state)
+  // Status progression: generating -> reviewing -> executing -> approved/rejected
+  const hasGeneratedQuestions = stats.total > 0 && (
+    stats.reviewing > 0 || 
+    stats.executing > 0 || 
+    stats.approved > 0 || 
+    stats.regenerating > 0
+  );
+
   res.json({
     success: true,
     data: {
@@ -249,6 +258,7 @@ export const getCodingGenerationStatus = asyncHandler(async (req: Request, res: 
       progress: generation.progress,
       questionCategory: generation.questionCategory,
       questionStats: stats,
+      hasGeneratedQuestions,  // True when at least 1 question exists and is past generating state
       tracking: tracking ? {
         requestId: tracking.requestId,
         status: tracking.status,

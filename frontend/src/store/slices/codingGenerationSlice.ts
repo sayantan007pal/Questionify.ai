@@ -10,6 +10,7 @@ export interface CodingGeneration {
   progress: number;
   jdText?: string;
   jdRequirements: JDRequirements;
+  hasGeneratedQuestions?: boolean;  // True when at least 1 question is past generating state
   questionStats?: {
     total: number;
     approved: number;

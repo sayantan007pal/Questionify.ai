@@ -337,6 +337,9 @@ export const createCodingGeneration = asyncHandler(async (req: Request, res: Res
 
   const jdRequirements = reqValidation.data;
 
+  // [TRACE] Log questionsCount at controller level
+  logger.info(`[TRACE] Controller questionsCount: ${jdRequirements.questionsCount}`);
+
   // Create generation
   const generation = new Generation({
     userId: new mongoose.Types.ObjectId(req.userId),

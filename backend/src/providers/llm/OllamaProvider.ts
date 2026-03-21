@@ -60,6 +60,7 @@ export class OllamaProvider extends BaseLLMProvider {
         prompt: prompt,
         system: systemPrompt || 'You are a helpful AI assistant.',
         stream: false,
+        think: false, // Disable reasoning mode for direct responses (prevents token exhaustion on chain-of-thought)
         options: {
           temperature: mergedOptions.temperature,
           num_predict: mergedOptions.maxTokens,
@@ -72,17 +73,25 @@ export class OllamaProvider extends BaseLLMProvider {
 
       const data = response.data;
       
-      // Log full response for debugging cloud model issues
-      if (!data.response) {
+      // Handle reasoning models (like glm-4.7) that return content in 'thinking' field
+      // instead of 'response' field
+      let responseContent = data.response;
+      
+      if (!responseContent && data.thinking) {
+        logger.info(`Ollama: Model ${this.model} returned content in 'thinking' field (reasoning model)`);    
+        responseContent = data.thinking;
+      }
+      
+      if (!responseContent) {
         logger.warn(`Ollama: Empty response from model ${this.model}`);
         logger.debug(`Ollama: Full API response: ${JSON.stringify(data).substring(0, 1000)}`);
         throw new Error(`Ollama returned empty response from model ${this.model}`);
       }
 
-      logger.debug(`Ollama: Received ${data.response.length} chars from ${this.model}`);
+      logger.debug(`Ollama: Received ${responseContent.length} chars from ${this.model}`);
 
       return {
-        content: data.response,
+        content: responseContent,
         usage: {
           promptTokens: data.prompt_eval_count || 0,
           completionTokens: data.eval_count || 0,
@@ -118,6 +127,7 @@ export class OllamaProvider extends BaseLLMProvider {
           prompt: prompt,
           system: systemPrompt || 'You are a helpful AI assistant.',
           stream: true,
+          think: false, // Disable reasoning mode for direct responses
           options: {
             temperature: mergedOptions.temperature,
             num_predict: mergedOptions.maxTokens,

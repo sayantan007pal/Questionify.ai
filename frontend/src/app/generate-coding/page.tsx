@@ -160,6 +160,9 @@ export default function GenerateCodingPage() {
     }
 
     try {
+      // [TRACE] Log questionsCount at frontend level
+      console.log('[TRACE] Frontend questionsCount:', questionsCount);
+      
       const result = await dispatch(
         createCodingGeneration({
           jdText: jdText.trim() || undefined,

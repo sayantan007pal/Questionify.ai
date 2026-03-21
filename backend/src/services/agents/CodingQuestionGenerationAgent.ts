@@ -74,6 +74,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
     const { generationId, jdRequirements, researchData } = msg.payload;
 
     logger.info(`${this.name}: Generating ${jdRequirements.questionsCount} coding questions for ${generationId}`);
+    logger.info(`[TRACE] CodingQuestionGeneration questionsCount: ${jdRequirements.questionsCount}`);
 
     // Generate questions using LLM
     const questions = await this.generateQuestions(jdRequirements, researchData);
@@ -278,6 +279,10 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
         const arrayEnd = jsonStr.lastIndexOf(']');
         if (arrayEnd !== -1) {
           jsonStr = jsonStr.slice(arrayStart, arrayEnd + 1);
+        } else {
+          // Array not closed - try to repair
+          jsonStr = jsonStr.slice(arrayStart);
+          jsonStr = this.repairTruncatedJson(jsonStr, 'array');
         }
         const parsed = JSON.parse(jsonStr);
         const arr = Array.isArray(parsed) ? parsed : [parsed];
@@ -288,7 +293,13 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       } else if (objectStart !== -1) {
         // Parse as single object or object with questions array
         const objectEnd = jsonStr.lastIndexOf('}');
-        if (objectEnd !== -1) jsonStr = jsonStr.slice(objectStart, objectEnd + 1);
+        if (objectEnd !== -1) {
+          jsonStr = jsonStr.slice(objectStart, objectEnd + 1);
+        } else {
+          // Object not closed - try to repair
+          jsonStr = jsonStr.slice(objectStart);
+          jsonStr = this.repairTruncatedJson(jsonStr, 'object');
+        }
         const parsed = JSON.parse(jsonStr);
 
         // Check if it's a wrapper with a questions array
@@ -306,9 +317,135 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       logger.error(`${this.name}: Could not find JSON in response`);
       return [];
     } catch (error) {
+      // If JSON parsing fails, try to extract partial questions
+      logger.warn(`${this.name}: JSON parse failed, attempting partial extraction`);
+      const partialQuestions = this.extractPartialQuestions(content, expectedCount);
+      if (partialQuestions.length > 0) {
+        logger.info(`${this.name}: Extracted ${partialQuestions.length} partial questions`);
+        return partialQuestions;
+      }
       logger.error(`${this.name}: Failed to parse questions from LLM response:`, error);
       return [];
     }
+  }
+
+  /**
+   * Repair truncated JSON by closing unclosed brackets/braces
+   */
+  private repairTruncatedJson(jsonStr: string, type: 'array' | 'object'): string {
+    logger.warn(`${this.name}: Attempting to repair truncated JSON (${type})`);
+    
+    // Count open/close brackets
+    let openBraces = 0;
+    let openBrackets = 0;
+    let openStrings = false;
+    let escaped = false;
+
+    for (let i = 0; i < jsonStr.length; i++) {
+      const char = jsonStr[i];
+      
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+
+      if (char === '"' && !escaped) {
+        openStrings = !openStrings;
+        continue;
+      }
+
+      if (openStrings) continue;
+
+      if (char === '{') openBraces++;
+      if (char === '}') openBraces--;
+      if (char === '[') openBrackets++;
+      if (char === ']') openBrackets--;
+    }
+
+    // If we're in a string, close it first
+    if (openStrings) {
+      // Find last clean point (complete object) and truncate there
+      const lastCompleteObject = jsonStr.lastIndexOf('},');
+      if (lastCompleteObject !== -1) {
+        jsonStr = jsonStr.substring(0, lastCompleteObject + 1);
+        // Recount
+        openBraces = (jsonStr.match(/{/g) || []).length - (jsonStr.match(/}/g) || []).length;
+        openBrackets = (jsonStr.match(/\[/g) || []).length - (jsonStr.match(/]/g) || []).length;
+      } else {
+        jsonStr += '"';  // Close the string
+      }
+    }
+
+    // Close any open braces/brackets
+    while (openBraces > 0) {
+      jsonStr += '}';
+      openBraces--;
+    }
+    while (openBrackets > 0) {
+      jsonStr += ']';
+      openBrackets--;
+    }
+
+    return jsonStr;
+  }
+
+  /**
+   * Extract individual complete question objects from partially valid JSON
+   */
+  private extractPartialQuestions(content: string, expectedCount: number): CodingQuestion[] {
+    const questions: CodingQuestion[] = [];
+    
+    // Try to find complete question objects using regex patterns
+    // Look for objects with "title" and "content" fields
+    const questionPattern = /\{[^{}]*"title"\s*:\s*"[^"]+[^{}]*"content"\s*:\s*"[^{}]*\}/gs;
+    
+    // Alternative: split by obvious boundaries and try each chunk
+    const chunks = content.split(/(?<=\})\s*,\s*(?=\{)/);
+    
+    for (const chunk of chunks) {
+      try {
+        let jsonChunk = chunk.trim();
+        
+        // Ensure it starts with { and ends with }
+        if (!jsonChunk.startsWith('{')) {
+          const start = jsonChunk.indexOf('{');
+          if (start !== -1) jsonChunk = jsonChunk.slice(start);
+          else continue;
+        }
+        
+        // Try to close the chunk if needed
+        const openBraces = (jsonChunk.match(/{/g) || []).length;
+        const closeBraces = (jsonChunk.match(/}/g) || []).length;
+        
+        if (openBraces > closeBraces) {
+          // Check if ending string is incomplete
+          if (jsonChunk.match(/"[^"]*$/)) {
+            jsonChunk += '"';
+          }
+          // Add missing braces
+          for (let i = 0; i < openBraces - closeBraces; i++) {
+            jsonChunk += '}';
+          }
+        }
+        
+        const parsed = JSON.parse(jsonChunk);
+        const question = this.validateAndFixQuestion(parsed);
+        if (question) {
+          questions.push(question);
+          if (questions.length >= expectedCount) break;
+        }
+      } catch {
+        // Skip this chunk
+        continue;
+      }
+    }
+    
+    return questions;
   }
 
   /**

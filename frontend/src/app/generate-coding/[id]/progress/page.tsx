@@ -55,13 +55,18 @@ export default function CodingGenerationProgressPage() {
     };
   }, [generationId, dispatch]);
 
-  // Redirect when completed
+  // Redirect when completed OR when first question is generated (early nav)
   useEffect(() => {
-    if (currentGeneration?.status === 'complete' || currentGeneration?.progress === 100) {
+    const isComplete = currentGeneration?.status === 'complete' || currentGeneration?.progress === 100;
+    const hasGeneratedQuestions = currentGeneration?.hasGeneratedQuestions;
+    const hasAnyQuestions = (currentGeneration?.questionStats?.total || 0) > 0;
+    
+    // Early navigation: go to results when first question is generated
+    if (isComplete || hasGeneratedQuestions || hasAnyQuestions) {
       if (pollingInterval) clearInterval(pollingInterval);
       setTimeout(() => {
         router.push(`/generate-coding/${generationId}/results`);
-      }, 1500);
+      }, isComplete ? 1500 : 500);  // Shorter delay for early nav
     }
   }, [currentGeneration, generationId, router, pollingInterval]);
 

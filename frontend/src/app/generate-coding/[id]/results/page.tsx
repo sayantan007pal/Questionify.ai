@@ -44,13 +44,40 @@ export default function CodingResultsPage() {
   const { questions, isLoading } = useAppSelector((state) => state.codingQuestions);
   const { currentGeneration } = useAppSelector((state) => state.codingGeneration);
   const [isExporting, setIsExporting] = useState(false);
+  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
 
+  // Initial fetch
   useEffect(() => {
     if (!generationId) return;
     
     dispatch(fetchCodingGenerationStatus(generationId));
     dispatch(fetchCodingQuestions(generationId));
   }, [generationId, dispatch]);
+
+  // Background polling while generation is not complete
+  useEffect(() => {
+    if (!generationId) return;
+    
+    const isComplete = currentGeneration?.status === 'complete' || currentGeneration?.progress === 100;
+    
+    if (!isComplete && !pollingInterval) {
+      // Start polling for new questions
+      const interval = setInterval(() => {
+        dispatch(fetchCodingGenerationStatus(generationId));
+        dispatch(fetchCodingQuestions(generationId));
+      }, 5000);  // Poll every 5 seconds
+      
+      setPollingInterval(interval);
+    } else if (isComplete && pollingInterval) {
+      // Stop polling when complete
+      clearInterval(pollingInterval);
+      setPollingInterval(null);
+    }
+    
+    return () => {
+      if (pollingInterval) clearInterval(pollingInterval);
+    };
+  }, [generationId, currentGeneration?.status, currentGeneration?.progress, dispatch, pollingInterval]);
 
   const handleExport = async () => {
     try {
@@ -246,6 +273,26 @@ export default function CodingResultsPage() {
                   </motion.div>
                 );
               })}
+              
+              {/* Still generating indicator */}
+              {currentGeneration?.status !== 'complete' && currentGeneration?.progress !== 100 && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="card p-4 flex items-center gap-3 bg-primary-500/5 border border-primary-500/20"
+                >
+                  <Loader2 className="w-5 h-5 animate-spin text-primary-500" />
+                  <div>
+                    <p className="text-sm font-medium text-primary-600 dark:text-primary-400">
+                      More questions are being generated...
+                    </p>
+                    <p className="text-xs text-dark-500">
+                      {currentGeneration?.questionStats?.generating || 0} generating, {' '}
+                      {currentGeneration?.questionStats?.reviewing || 0} reviewing
+                    </p>
+                  </div>
+                </motion.div>
+              )}
             </div>
           )}
 

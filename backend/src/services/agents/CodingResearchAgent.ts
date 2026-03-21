@@ -44,6 +44,7 @@ export class CodingResearchAgent extends BaseAgent {
       const { generationId, jdRequirements, extractedTopics, companyPatterns } = msg.payload;
 
       logger.info(`${this.name}: Researching coding patterns for ${generationId}`);
+      logger.info(`[TRACE] CodingResearch questionsCount: ${jdRequirements.questionsCount}`);
 
       await Generation.findByIdAndUpdate(generationId, {
         status: 'researching',

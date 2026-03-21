@@ -45,6 +45,7 @@ export class JDAnalysisAgent extends BaseAgent {
       const { generationId, jdText, jdRequirements } = request.payload;
 
       logger.info(`${this.name}: Analyzing JD for generation ${generationId}`);
+      logger.info(`[TRACE] JDAnalysis questionsCount: ${jdRequirements.questionsCount}`);
 
       // Update generation status
       await Generation.findByIdAndUpdate(generationId, {
