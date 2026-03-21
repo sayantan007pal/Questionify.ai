@@ -1,6 +1,24 @@
 #!/bin/bash
 
+# LocalStack container name - update if different
+CONTAINER_NAME="${LOCALSTACK_CONTAINER:-selectprism-localstack}"
+
+# Helper function to run awslocal commands inside the container
+awslocal() {
+  docker exec "$CONTAINER_NAME" awslocal "$@"
+}
+
 echo "Initializing LocalStack V3 Coding Question Agent Queues..."
+echo "Using LocalStack container: $CONTAINER_NAME"
+
+# Verify container is running
+if ! docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+  echo "❌ Error: LocalStack container '$CONTAINER_NAME' is not running."
+  echo "   Start it with: docker-compose up -d"
+  exit 1
+fi
+
+echo "✅ LocalStack container is running"
 
 # ===========================================
 # V3 Coding Agent Dead Letter Queues (DLQs)
@@ -21,38 +39,43 @@ echo "✅ Created V3 Dead Letter Queues"
 # ===========================================
 echo "Creating V3 main SQS queues with DLQ policies..."
 
+# Helper to create queue (ignore if exists)
+create_queue() {
+  awslocal sqs create-queue "$@" 2>&1 | grep -v "QueueAlreadyExists" || true
+}
+
 # JD Analysis Queue - receives JD analysis requests from API
-awslocal sqs create-queue --queue-name jd-analysis-queue --attributes '{
+create_queue --queue-name jd-analysis-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:jd-analysis-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Coding Research Queue - receives JD_ANALYSIS_COMPLETE, performs research
-awslocal sqs create-queue --queue-name coding-research-queue --attributes '{
+create_queue --queue-name coding-research-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:coding-research-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Coding Question Generation Queue - receives CODING_RESEARCH_COMPLETE
-awslocal sqs create-queue --queue-name coding-question-gen-queue --attributes '{
+create_queue --queue-name coding-question-gen-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:coding-question-gen-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "600"
 }'
 
 # Coding Judge Queue - evaluates generated questions
-awslocal sqs create-queue --queue-name coding-judge-queue --attributes '{
+create_queue --queue-name coding-judge-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:coding-judge-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Coding Feedback Queue - rejected questions sent back for regeneration
-awslocal sqs create-queue --queue-name coding-feedback-queue --attributes '{
+create_queue --queue-name coding-feedback-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:coding-feedback-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Coding Approval Queue - approved questions (final sink)
-awslocal sqs create-queue --queue-name coding-approval-queue --attributes '{
+create_queue --queue-name coding-approval-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:coding-approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "60"
 }'
