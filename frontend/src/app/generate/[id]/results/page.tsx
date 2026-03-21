@@ -23,12 +23,13 @@ import {
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchGeneration, pollProgress } from '@/store/slices/generationSlice';
-import { fetchQuestionsByGeneration, updateQuestion, regenerateQuestion } from '@/store/slices/questionsSlice';
+import { fetchQuestionsByGeneration, fetchQuestionsIncremental, updateQuestion, regenerateQuestion } from '@/store/slices/questionsSlice';
 import { checkAuth } from '@/store/slices/authSlice';
 import { filesAPI } from '@/lib/api';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { Question, QuestionType, DifficultyLevel, ConversationMessage } from '@/types';
+import { Pagination } from '@/components/ui';
 
 const typeLabels: Record<QuestionType, string> = {
   mcq: 'Multiple Choice',
@@ -63,6 +64,10 @@ export default function ResultsPage() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(new Set());
   const prevQuestionsMapRef = useRef<Map<string, string>>(new Map());
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Track updates for highlighting
   useEffect(() => {
@@ -118,12 +123,14 @@ export default function ResultsPage() {
   }, [dispatch, id]);
 
   // Poll for updates when generation is still in progress
+  // Uses incremental fetch to merge new questions without disrupting existing ones
   useEffect(() => {
     const status = currentGeneration?.status;
     if (id && status && !['completed', 'failed'].includes(status)) {
       const interval = setInterval(() => {
         dispatch(pollProgress(id));
-        dispatch(fetchQuestionsByGeneration(id)); // Refresh questions list
+        // Use incremental fetch to preserve existing questions and only update changed ones
+        dispatch(fetchQuestionsIncremental(id));
       }, 5000); // Poll every 5 seconds
       
       return () => clearInterval(interval);
@@ -240,6 +247,25 @@ export default function ResultsPage() {
   const filteredQuestions = filterType === 'all' 
     ? questions 
     : questions.filter(q => q.type === filterType);
+
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredQuestions.length / itemsPerPage);
+  const paginatedQuestions = filteredQuestions.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  // Reset to page 1 when filter changes or when current page exceeds total
+  useEffect(() => {
+    if (currentPage > totalPages && totalPages > 0) {
+      setCurrentPage(1);
+    }
+  }, [totalPages, currentPage]);
+
+  // Reset to page 1 when filter type changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterType]);
 
   const questionTypeStats = questions.reduce((acc, q) => {
     acc[q.type] = (acc[q.type] || 0) + 1;
@@ -394,12 +420,16 @@ export default function ResultsPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredQuestions.map((question, index) => (
+              {paginatedQuestions.map((question, index) => {
+                // Calculate the actual question number based on pagination
+                const questionNumber = (currentPage - 1) * itemsPerPage + index + 1;
+                
+                return (
                 <motion.div
                   key={question.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
+                  transition={{ delay: Math.min(index, 5) * 0.05 }}
                   className={`card overflow-hidden transition-colors duration-500 ${
                     highlightedIds.has(question.id) 
                       ? 'ring-2 ring-primary-500 bg-primary-50 dark:bg-primary-900/20 shadow-lg' 
@@ -413,7 +443,7 @@ export default function ResultsPage() {
                   >
                     <div className="flex items-start gap-4">
                       <div className="w-8 h-8 rounded-lg bg-primary-500/10 flex items-center justify-center text-primary-500 font-bold text-sm flex-shrink-0">
-                        {index + 1}
+                        {questionNumber}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-4">
@@ -574,7 +604,20 @@ export default function ResultsPage() {
                     )}
                   </AnimatePresence>
                 </motion.div>
-              ))}
+              )})}
+              
+              {/* Pagination */}
+              {filteredQuestions.length > 0 && (
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  totalItems={filteredQuestions.length}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={setCurrentPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  className="mt-6 border-t border-dark-200 dark:border-dark-700"
+                />
+              )}
             </div>
           )}
 

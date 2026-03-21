@@ -46,7 +46,7 @@ export default function CodingGenerationProgressPage() {
     // Start polling
     const interval = setInterval(() => {
       dispatch(fetchCodingGenerationStatus(generationId));
-    }, 3000); // Poll every 3 seconds
+    }, 8000); // Poll every 8 seconds
 
     setPollingInterval(interval);
 

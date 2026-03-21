@@ -52,7 +52,7 @@ export default function ProgressPage() {
     if (id && currentGeneration?.status !== 'completed' && currentGeneration?.status !== 'failed') {
       const interval = setInterval(() => {
         dispatch(pollProgress(id));
-      }, 3000); // Poll every 3 seconds
+      }, 8000); // Poll every 8 seconds
       
       setPollingInterval(interval);
       

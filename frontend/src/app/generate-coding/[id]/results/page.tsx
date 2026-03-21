@@ -15,12 +15,13 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { fetchCodingQuestions } from '@/store/slices/codingQuestionsSlice';
+import { fetchCodingQuestions, fetchCodingQuestionsIncremental } from '@/store/slices/codingQuestionsSlice';
 import { fetchCodingGenerationStatus } from '@/store/slices/codingGenerationSlice';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { codingQuestionsAPI } from '@/lib/api';
 import { CodingQuestion } from '@/types';
+import { Pagination } from '@/components/ui';
 
 const difficultyColors = {
   Easy: 'bg-green-500/10 text-green-600 dark:text-green-400',
@@ -45,6 +46,10 @@ export default function CodingResultsPage() {
   const { currentGeneration } = useAppSelector((state) => state.codingGeneration);
   const [isExporting, setIsExporting] = useState(false);
   const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Initial fetch
   useEffect(() => {
@@ -55,6 +60,7 @@ export default function CodingResultsPage() {
   }, [generationId, dispatch]);
 
   // Background polling while generation is not complete
+  // Uses incremental fetch to merge new questions without disrupting existing ones
   useEffect(() => {
     if (!generationId) return;
     
@@ -64,8 +70,9 @@ export default function CodingResultsPage() {
       // Start polling for new questions
       const interval = setInterval(() => {
         dispatch(fetchCodingGenerationStatus(generationId));
-        dispatch(fetchCodingQuestions(generationId));
-      }, 3000);  // Poll every 3 seconds for responsive updates
+        // Use incremental fetch to preserve existing questions and only update changed ones
+        dispatch(fetchCodingQuestionsIncremental(generationId));
+      }, 8000);  // Poll every 8 seconds for responsive updates
       
       setPollingInterval(interval);
     } else if (isComplete && pollingInterval) {
@@ -104,8 +111,24 @@ export default function CodingResultsPage() {
 
   // Ensure questions is always an array before filtering
   const questionsArray = Array.isArray(questions) ? questions : [];
-  // Show ALL questions sorted by order (not just approved)
-  const sortedQuestions = [...questionsArray].sort((a, b) => a.order - b.order);
+  // Show ALL questions sorted by order (not just approved), excluding rejected
+  const sortedQuestions = [...questionsArray]
+    .filter((q: CodingQuestion) => q.status !== 'rejected')
+    .sort((a, b) => a.order - b.order);
+  
+  // Pagination calculations
+  const totalPages = Math.ceil(sortedQuestions.length / itemsPerPage);
+  const paginatedQuestions = sortedQuestions.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+  
+  // Reset to page 1 when questions change significantly
+  useEffect(() => {
+    if (currentPage > totalPages && totalPages > 0) {
+      setCurrentPage(1);
+    }
+  }, [totalPages, currentPage]);
   const approvedQuestions = questionsArray.filter((q: CodingQuestion) => q.status === 'approved');
   const pendingCount = questionsArray.filter((q: CodingQuestion) => 
     ['generating', 'reviewing', 'executing', 'regenerating'].includes(q.status)
@@ -216,21 +239,19 @@ export default function CodingResultsPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {sortedQuestions.map((question: CodingQuestion, index: number) => {
+              {paginatedQuestions.map((question: CodingQuestion, index: number) => {
                 const StatusIcon = statusIcons[question.status as keyof typeof statusIcons] || Clock;
                 const isApproved = question.status === 'approved';
-                const isRejected = question.status === 'rejected';
                 const isPending = ['generating', 'reviewing', 'executing', 'regenerating'].includes(question.status);
-                
-                // Skip rendering rejected questions
-                if (isRejected) return null;
+                // Calculate the actual question number based on pagination
+                const questionNumber = (currentPage - 1) * itemsPerPage + index + 1;
                 
                 return (
                   <motion.div
                     key={question.questionId || question.id || index}
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.05 * index }}
+                    transition={{ delay: 0.05 * Math.min(index, 5) }}
                   >
                     {isApproved ? (
                       <Link href={`/generate-coding/${generationId}/question/${question.questionId}`}>
@@ -330,6 +351,19 @@ export default function CodingResultsPage() {
                     </p>
                   </div>
                 </motion.div>
+              )}
+              
+              {/* Pagination */}
+              {sortedQuestions.length > 0 && (
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  totalItems={sortedQuestions.length}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={setCurrentPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  className="mt-6 border-t border-dark-200 dark:border-dark-700"
+                />
               )}
             </div>
           )}
