@@ -51,6 +51,22 @@ export class CodingJudgeAgent extends BaseAgent {
       if (!validation.success) {
         logger.error(`${this.name}: Invalid message schema`, validation.error);
         this.recordProcessingFailure();
+        
+        // Try to extract questionId and mark as validation_failed
+        const body = message.body as Record<string, unknown>;
+        const questionId = body.questionId as string | undefined;
+        const requestId = body.requestId as string | undefined;
+        if (questionId) {
+          logger.warn(`${this.name}: Marking question ${questionId} as validation_failed due to schema error`);
+          await CodingQuestionModel.findOneAndUpdate(
+            { questionId },
+            { $set: { status: 'validation_failed' } }
+          );
+          // Check completion if we have requestId
+          if (requestId) {
+            await this.checkAndMarkComplete(requestId);
+          }
+        }
         return;
       }
 

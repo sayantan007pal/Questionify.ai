@@ -183,6 +183,17 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       researchData
     );
 
+    // Validate regenerated question has testCases
+    if (!regenerated.testCases || regenerated.testCases.length === 0) {
+      logger.error(`${this.name}: Regenerated question ${msg.questionId} has empty testCases after ${attemptNumber} attempts - marking as stuck`);
+      await CodingQuestionModel.findOneAndUpdate(
+        { questionId: msg.questionId },
+        { $set: { status: 'stuck', currentVersion: attemptNumber } }
+      );
+      await this.checkAndMarkComplete(msg.requestId);
+      return;
+    }
+
     // Update question in DB
     await CodingQuestionModel.findOneAndUpdate(
       { questionId: msg.questionId },
