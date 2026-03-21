@@ -1,9 +1,27 @@
 #!/bin/bash
 
+# LocalStack container name - update if different
+CONTAINER_NAME="${LOCALSTACK_CONTAINER:-selectprism-localstack}"
+
+# Helper function to run awslocal commands inside the container
+awslocal() {
+  docker exec "$CONTAINER_NAME" awslocal "$@"
+}
+
 echo "Initializing LocalStack resources for Questionify V2..."
+echo "Using LocalStack container: $CONTAINER_NAME"
+
+# Verify container is running
+if ! docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+  echo "❌ Error: LocalStack container '$CONTAINER_NAME' is not running."
+  echo "   Start it with: docker-compose up -d"
+  exit 1
+fi
+
+echo "✅ LocalStack container is running"
 
 # Create S3 bucket for file storage
-awslocal s3 mb s3://questionify-files
+awslocal s3 mb s3://questionify-files 2>/dev/null || echo "   (bucket may already exist)"
 echo "✅ Created S3 bucket: questionify-files"
 
 # ===========================================
@@ -27,19 +45,24 @@ echo "✅ Created Dead Letter Queues"
 # ===========================================
 echo "Creating main SQS queues with DLQ policies..."
 
+# Helper to create queue (ignore if exists)
+create_queue() {
+  awslocal sqs create-queue "$@" 2>&1 | grep -v "QueueAlreadyExists" || true
+}
+
 # V1 Queues (existing)
-awslocal sqs create-queue --queue-name generation-queue --attributes '{
+create_queue --queue-name generation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
-awslocal sqs create-queue --queue-name file-generation-queue --attributes '{
+create_queue --queue-name file-generation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:file-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # V2 Multi-Agent Queues
-awslocal sqs create-queue --queue-name research-requests-queue --attributes '{
+create_queue --queue-name research-requests-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:research-requests-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'

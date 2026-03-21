@@ -1,6 +1,24 @@
 #!/bin/bash
 
+# LocalStack container name - update if different
+CONTAINER_NAME="${LOCALSTACK_CONTAINER:-selectprism-localstack}"
+
+# Helper function to run awslocal commands inside the container
+awslocal() {
+  docker exec "$CONTAINER_NAME" awslocal "$@"
+}
+
 echo "Initializing LocalStack V3 Coding Question Agent Queues..."
+echo "Using LocalStack container: $CONTAINER_NAME"
+
+# Verify container is running
+if ! docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+  echo "❌ Error: LocalStack container '$CONTAINER_NAME' is not running."
+  echo "   Start it with: docker-compose up -d"
+  exit 1
+fi
+
+echo "✅ LocalStack container is running"
 
 # ===========================================
 # V3 Coding Agent Dead Letter Queues (DLQs)
