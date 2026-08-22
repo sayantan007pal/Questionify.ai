@@ -440,6 +440,9 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
 
       // Step 3: Build user requirements from generation
       const userRequirements = this.buildUserRequirements(generation);
+      logger.info(
+        `V2 generation questionsPerFile: ${userRequirements.questionsPerFile} for ${generationId}`
+      );
 
       // Step 4: Create RequestTracking record
       await RequestTracking.create({

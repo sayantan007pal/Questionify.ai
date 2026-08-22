@@ -472,19 +472,21 @@ export class JudgeAgent extends BaseAgent {
     attemptNumber: number
   ): Promise<void> {
     try {
-      const update: Record<string, unknown> = {
-        $inc: approved 
-          ? { approvedQuestions: 1, 'stages.review.approved': 1 }
-          : { rejectedQuestions: 1, 'stages.review.rejected': 1 },
+      const incrementFields: Record<string, number> = {
+        'stages.review.totalReceived': 1,
       };
 
-      // Update average attempts
+      if (approved) {
+        incrementFields.approvedQuestions = 1;
+        incrementFields['stages.review.approved'] = 1;
+      } else {
+        incrementFields.rejectedQuestions = 1;
+        incrementFields['stages.review.rejected'] = 1;
+      }
+
       await RequestTracking.findOneAndUpdate(
         { requestId },
-        {
-          ...update,
-          $inc: { 'stages.review.totalReceived': 1 },
-        }
+        { $inc: incrementFields }
       );
 
       // Check if all questions have been processed

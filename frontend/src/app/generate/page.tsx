@@ -19,6 +19,13 @@ import { checkAuth } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import type { DifficultyLevel, QuestionType } from '@/types';
+import {
+  clampQuestionCount,
+  DEFAULT_QUESTION_COUNT,
+  MAX_QUESTION_COUNT,
+  MIN_QUESTION_COUNT,
+  parseQuestionCountInput,
+} from '@/lib/questionCountInput';
 
 const difficultyOptions: { value: DifficultyLevel; label: string; description: string }[] = [
   { value: 'auto', label: 'Auto-detect', description: 'AI determines appropriate difficulty' },
@@ -47,7 +54,8 @@ export default function GeneratePage() {
   const [useCase, setUseCase] = useState('');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('auto');
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(['mcq', 'short_answer']);
-  const [questionsCount, setQuestionsCount] = useState(10);
+  const [questionsCount, setQuestionsCount] = useState(DEFAULT_QUESTION_COUNT);
+  const [questionsCountInput, setQuestionsCountInput] = useState(String(DEFAULT_QUESTION_COUNT));
   const [additionalInstructions, setAdditionalInstructions] = useState('');
 
   useEffect(() => {
@@ -75,6 +83,11 @@ export default function GeneratePage() {
     }
 
     try {
+      const normalizedCount = parseQuestionCountInput(
+        questionsCountInput,
+        questionsCount || DEFAULT_QUESTION_COUNT
+      );
+
       const result = await dispatch(createGeneration({
         sourceContent,
         requirements: {
@@ -82,7 +95,7 @@ export default function GeneratePage() {
           useCase: useCase || 'General Assessment',
           difficultyLevel: difficulty,
           questionTypes: selectedTypes,
-          questionsPerFile: questionsCount,
+          questionsPerFile: normalizedCount,
           additionalInstructions,
         },
       })).unwrap();
@@ -258,10 +271,27 @@ export default function GeneratePage() {
                 <label className="label">Number of Questions</label>
                 <input
                   type="number"
-                  value={questionsCount}
-                  onChange={(e) => setQuestionsCount(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
-                  min={1}
-                  max={100}
+                  value={questionsCountInput}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setQuestionsCountInput(raw);
+                    if (raw !== '') {
+                      const parsed = parseInt(raw, 10);
+                      if (!Number.isNaN(parsed)) {
+                        setQuestionsCount(clampQuestionCount(parsed));
+                      }
+                    }
+                  }}
+                  onBlur={() => {
+                    const normalized = parseQuestionCountInput(
+                      questionsCountInput,
+                      questionsCount || DEFAULT_QUESTION_COUNT
+                    );
+                    setQuestionsCount(normalized);
+                    setQuestionsCountInput(String(normalized));
+                  }}
+                  min={MIN_QUESTION_COUNT}
+                  max={MAX_QUESTION_COUNT}
                   className="input"
                 />
               </div>

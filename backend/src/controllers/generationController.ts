@@ -240,7 +240,10 @@ export const updateRequirements = asyncHandler(async (req: Request, res: Respons
   if (requirements.useCase) generation.requirements.useCase = requirements.useCase;
   if (requirements.difficultyLevel) generation.requirements.difficultyLevel = requirements.difficultyLevel;
   if (requirements.outputFormats) generation.requirements.outputFormats = requirements.outputFormats;
-  if (requirements.questionsPerFile) generation.requirements.questionsPerFile = requirements.questionsPerFile;
+  if (requirements.questionsPerFile !== undefined) {
+    generation.requirements.questionsPerFile = requirements.questionsPerFile;
+    logger.info(`Requirements updated questionsPerFile: ${requirements.questionsPerFile} for generation ${id}`);
+  }
   if (requirements.questionTypes) generation.requirements.questionTypes = requirements.questionTypes;
   if (requirements.additionalInstructions !== undefined) {
     generation.requirements.additionalInstructions = requirements.additionalInstructions;

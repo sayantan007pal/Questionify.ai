@@ -34,6 +34,13 @@ import { checkAuth } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { ConversationMessage, DifficultyLevel, OutputFormat, QuestionType } from '@/types';
+import {
+  clampQuestionCount,
+  DEFAULT_QUESTION_COUNT,
+  MAX_QUESTION_COUNT,
+  MIN_QUESTION_COUNT,
+  parseQuestionCountInput,
+} from '@/lib/questionCountInput';
 
 const difficultyOptions: { value: DifficultyLevel; label: string; description: string }[] = [
   { value: 'auto', label: 'Auto-detect', description: 'AI determines difficulty' },
@@ -85,7 +92,8 @@ export default function ReviewPage() {
   const [useCase, setUseCase] = useState('');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('auto');
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(['mcq', 'short_answer']);
-  const [questionsCount, setQuestionsCount] = useState(10);
+  const [questionsCount, setQuestionsCount] = useState(DEFAULT_QUESTION_COUNT);
+  const [questionsCountInput, setQuestionsCountInput] = useState(String(DEFAULT_QUESTION_COUNT));
   const [selectedFormats, setSelectedFormats] = useState<OutputFormat[]>(['pdf']);
   const [additionalInstructions, setAdditionalInstructions] = useState('');
   const [extractedTopics, setExtractedTopics] = useState<string[]>([]);
@@ -119,7 +127,10 @@ export default function ReviewPage() {
       setUseCase(currentGeneration.requirements?.useCase || '');
       setDifficulty(currentGeneration.requirements?.difficultyLevel || 'auto');
       setSelectedTypes(currentGeneration.requirements?.questionTypes || ['mcq', 'short_answer']);
-      setQuestionsCount(currentGeneration.requirements?.questionsPerFile || 10);
+      setQuestionsCount(currentGeneration.requirements?.questionsPerFile || DEFAULT_QUESTION_COUNT);
+      setQuestionsCountInput(
+        String(currentGeneration.requirements?.questionsPerFile || DEFAULT_QUESTION_COUNT)
+      );
       setSelectedFormats(currentGeneration.requirements?.outputFormats || ['pdf']);
       setAdditionalInstructions(currentGeneration.requirements?.additionalInstructions || '');
       setExtractedTopics(currentGeneration.extractedTopics || []);
@@ -196,6 +207,13 @@ export default function ReviewPage() {
 
     setIsStartingGeneration(true);
     try {
+      const normalizedCount = parseQuestionCountInput(
+        questionsCountInput,
+        questionsCount || DEFAULT_QUESTION_COUNT
+      );
+      setQuestionsCount(normalizedCount);
+      setQuestionsCountInput(String(normalizedCount));
+
       // First, save the requirements
       await dispatch(updateRequirements({
         id,
@@ -204,7 +222,7 @@ export default function ReviewPage() {
           useCase,
           difficultyLevel: difficulty,
           questionTypes: selectedTypes,
-          questionsPerFile: questionsCount,
+          questionsPerFile: normalizedCount,
           outputFormats: selectedFormats,
           additionalInstructions,
         },
@@ -691,10 +709,27 @@ export default function ReviewPage() {
                         </label>
                         <input
                           type="number"
-                          value={questionsCount}
-                          onChange={(e) => setQuestionsCount(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
-                          min={1}
-                          max={100}
+                          value={questionsCountInput}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setQuestionsCountInput(raw);
+                            if (raw !== '') {
+                              const parsed = parseInt(raw, 10);
+                              if (!Number.isNaN(parsed)) {
+                                setQuestionsCount(clampQuestionCount(parsed));
+                              }
+                            }
+                          }}
+                          onBlur={() => {
+                            const normalized = parseQuestionCountInput(
+                              questionsCountInput,
+                              questionsCount || DEFAULT_QUESTION_COUNT
+                            );
+                            setQuestionsCount(normalized);
+                            setQuestionsCountInput(String(normalized));
+                          }}
+                          min={MIN_QUESTION_COUNT}
+                          max={MAX_QUESTION_COUNT}
                           className="input"
                         />
                         <p className="text-sm text-dark-500">
