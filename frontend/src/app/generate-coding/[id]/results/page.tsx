@@ -64,7 +64,8 @@ export default function CodingResultsPage() {
   useEffect(() => {
     if (!generationId) return;
     
-    const isComplete = currentGeneration?.status === 'complete' || currentGeneration?.progress === 100;
+    // A finished or failed run will not change any more
+    const isComplete = currentGeneration?.status === 'completed' || currentGeneration?.status === 'failed';
     
     // Clear any existing interval first to prevent duplicates
     if (pollingIntervalRef.current) {
@@ -336,8 +337,14 @@ export default function CodingResultsPage() {
                 );
               })}
               
+              {currentGeneration?.status === 'failed' && (
+                <div className="card p-4 bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400">
+                  Generation stopped: {currentGeneration.errorMessage || 'an error occurred'}
+                </div>
+              )}
+
               {/* Still generating indicator */}
-              {currentGeneration?.status !== 'complete' && currentGeneration?.progress !== 100 && pendingCount === 0 && (
+              {currentGeneration?.status !== 'completed' && currentGeneration?.status !== 'failed' && pendingCount === 0 && (
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}

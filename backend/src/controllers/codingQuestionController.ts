@@ -256,6 +256,7 @@ export const getCodingGenerationStatus = asyncHandler(async (req: Request, res: 
       generationId,
       status: generation.status,
       progress: generation.progress,
+      errorMessage: generation.errorMessage,
       questionCategory: generation.questionCategory,
       questionStats: stats,
       hasGeneratedQuestions,  // True when at least 1 question exists and is past generating state
