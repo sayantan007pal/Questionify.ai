@@ -6,8 +6,8 @@ import config from '../../config';
 import { requireScores } from './judgeScores';
 import logger from '../../config/logger';
 import { parseJson } from '../../utils/jsonRepair';
-import { Question, RequestTracking } from '../../models';
-import { checkRequestComplete } from './requestCompletion';
+import { Question } from '../../models';
+import { recordJudgement } from './requestCompletion';
 import {
   QuestionGeneratedMessageSchema,
   QuestionGeneratedMessage,
@@ -186,10 +186,11 @@ export class JudgeAgent extends BaseAgent {
       }
 
       // Update request tracking
-      await this.updateRequestTracking(
+      await recordJudgement(
         questionMsg.requestId,
-        overallScore >= this.qualityThreshold,
-        questionMsg.attemptNumber
+        questionMsg.questionId,
+        questionMsg.attemptNumber,
+        overallScore >= this.qualityThreshold
       );
 
       const processingTime = Date.now() - startTime;
@@ -452,38 +453,6 @@ export class JudgeAgent extends BaseAgent {
 
       const queue = getQueueProvider();
       await queue.sendMessage(queueUrl, message as unknown as Record<string, unknown>);
-    }
-  }
-
-  /**
-   * Update request tracking with evaluation result
-   */
-  private async updateRequestTracking(
-    requestId: string,
-    approved: boolean,
-    attemptNumber: number
-  ): Promise<void> {
-    try {
-      const incrementFields: Record<string, number> = {
-        'stages.review.totalReceived': 1,
-      };
-
-      if (approved) {
-        incrementFields.approvedQuestions = 1;
-        incrementFields['stages.review.approved'] = 1;
-      } else {
-        incrementFields.rejectedQuestions = 1;
-        incrementFields['stages.review.rejected'] = 1;
-      }
-
-      await RequestTracking.findOneAndUpdate(
-        { requestId },
-        { $inc: incrementFields }
-      );
-
-      await checkRequestComplete(requestId);
-    } catch (error) {
-      logger.warn(`${this.name}: Failed to update request tracking`, error);
     }
   }
 

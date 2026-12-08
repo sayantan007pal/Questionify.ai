@@ -129,27 +129,41 @@ describe('a request never hangs', () => {
   });
 });
 
-describe('judges use the shared completion check', () => {
-  const { JudgeAgent } = require('../../src/services/agents/JudgeAgent');
-  const { CodingJudgeAgent } = require('../../src/services/agents/CodingJudgeAgent');
-  const judges = [
-    ['JudgeAgent', (id: string, ok: boolean) => new JudgeAgent()['updateRequestTracking'](id, ok, 1)],
-    ['CodingJudgeAgent', (id: string, ok: boolean) => new CodingJudgeAgent()['updateRequestTracking'](id, ok)],
-  ] as const;
+describe('judge decisions and stuck questions are counted once', () => {
+  const { recordJudgement, recordQuestionStuck } = require('../../src/services/agents/requestCompletion');
 
   beforeAll(connectTestDb);
   afterAll(dropTestDb);
 
-  it.each(judges)('%s completes the request on the last approval', async (_, judge) => {
+  it('completes the request on the last approval', async () => {
     const { requestId, generationId } = await createRequest(2, { approvedQuestions: 1 });
-    await judge(requestId, true);
+    await recordJudgement(requestId, 'q2', 1, true);
     expect((await tracking(requestId))?.status).toBe('complete');
     expect((await generation(generationId))?.status).toBe('completed');
   });
 
-  it.each(judges)('%s leaves a failed request failed when a late result arrives', async (_, judge) => {
+  it('leaves a failed request failed when a late result arrives', async () => {
     const { requestId } = await createRequest(1, { status: 'failed' });
-    await judge(requestId, true);
+    await recordJudgement(requestId, 'q1', 1, true);
     expect((await tracking(requestId))?.status).toBe('failed');
+  });
+
+  it('a redelivered judge message does not finish the request early', async () => {
+    const { requestId } = await createRequest(3);
+    await recordJudgement(requestId, 'q1', 1, true);
+    await recordJudgement(requestId, 'q1', 1, true); // same attempt delivered again
+    await recordJudgement(requestId, 'q2', 1, true);
+    expect(await tracking(requestId)).toMatchObject({ approvedQuestions: 2, status: 'generating' });
+
+    await recordJudgement(requestId, 'q3', 1, false);
+    await recordJudgement(requestId, 'q3', 2, true); // a new attempt is a new decision
+    expect(await tracking(requestId)).toMatchObject({ approvedQuestions: 3, rejectedQuestions: 1, status: 'complete' });
+  });
+
+  it('a question marked stuck twice counts once', async () => {
+    const { requestId } = await createRequest(2);
+    await recordQuestionStuck(requestId, 'q1');
+    await recordQuestionStuck(requestId, 'q1');
+    expect(await tracking(requestId)).toMatchObject({ stuckQuestions: 1, status: 'generating' });
   });
 });
