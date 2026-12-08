@@ -76,6 +76,7 @@ export interface Generation {
   progress: number;
   errorMessage?: string;
   questionStats?: QuestionStats;
+  questionCategory?: 'educational' | 'coding';
   createdAt: string;
   updatedAt: string;
 }
@@ -300,7 +301,149 @@ export interface V2Question extends Question {
   userEdits: UserEditEntry[];
 }
 
-// Agent health status
+// ===========================================
+// V3 Coding Question Types
+// ===========================================
+
+export type CodingDifficulty = 'Easy' | 'Medium' | 'Hard';
+export type ExperienceLevel = 'junior' | 'mid' | 'senior' | 'lead';
+export type CodingLanguage = 'python' | 'javascript' | 'java' | 'cpp' | 'c';
+
+export interface JDRequirements {
+  companies: string[];
+  targetRole: string;
+  experienceLevel: ExperienceLevel;
+  requiredSkills: string[];
+  preferredLanguages: string[];
+  problemDomains: string[];
+  difficultyLevel: CodingDifficulty | 'auto';
+  questionsCount: number;
+}
+
+export interface TestCase {
+  id: number;
+  input: string;
+  expectedOutput: string;
+  description?: string;
+  original_input?: string;
+  original_output?: string;
+}
+
+export interface LanguageCode {
+  c: string;
+  cpp: string;
+  java: string;
+  javascript: string;
+  python: string;
+}
+
+export interface CodingJudgeScore {
+  jdAlignment: number;
+  uniqueness: number;
+  problemClarity: number;
+  testCaseQuality: number;
+  solutionCorrectness: number;
+  difficultyMatch: number;
+  overallScore: number;
+}
+
+export type CodingQuestionStatus =
+  | 'pending'
+  | 'jd_analyzing'
+  | 'researching'
+  | 'generating'
+  | 'reviewing'
+  | 'executing'
+  | 'approved'
+  | 'rejected'
+  | 'regenerating';
+
+export interface CodingQuestion {
+  id: string;
+  generationId: string;
+  questionId: string;
+  status: CodingQuestionStatus;
+  currentVersion: number;
+  question_id: string;
+  title: string;
+  difficulty: CodingDifficulty;
+  slug: string;
+  topic_tags: string[];
+  content: string;
+  constraints: string[];
+  testCases: TestCase[];
+  starterCode: LanguageCode;
+  solutionCode: LanguageCode;
+  inputFormat: string;
+  outputFormat: string;
+  order: number;
+  evaluationHistory: Array<{
+    attemptNumber: number;
+    judgeDecision: 'approved' | 'rejected';
+    judgeScore: CodingJudgeScore;
+    feedback?: {
+      issues: Array<{
+        category: string;
+        description: string;
+        severity: 'low' | 'medium' | 'high';
+      }>;
+      requiredChanges: string[];
+      suggestions: string[];
+    };
+    evaluatedAt: string;
+    executionResults?: CodeExecutionResult[];
+  }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CodeExecutionResult {
+  language: string;
+  status: 'accepted' | 'wrong_answer' | 'runtime_error' | 'compilation_error' | 'time_limit_exceeded' | 'skipped' | 'pending';
+  actualOutput?: string;
+  expectedOutput?: string;
+  error?: string;
+  executionTimeMs?: number;
+}
+
+export interface V3QuestionStats {
+  total: number;
+  approved: number;
+  reviewing: number;
+  executing: number;
+  rejected: number;
+  regenerating: number;
+  generating: number;
+  pending: number;
+}
+
+export interface V3GenerationStatus {
+  generationId: string;
+  status: string;
+  progress: number;
+  questionCategory: 'coding' | 'educational';
+  questionStats: V3QuestionStats;
+  tracking: {
+    requestId: string;
+    status: string;
+    totalQuestions: number;
+    approvedQuestions: number;
+    stages: {
+      clarification: { status: string };
+      research: { status: string };
+      generation: { status: string; totalExpected?: number; generated?: number };
+      review: { status: string; approved?: number; rejected?: number };
+    };
+  } | null;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface AgentHealth {
   status: 'active' | 'inactive';
   metrics: {

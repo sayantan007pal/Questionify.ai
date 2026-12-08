@@ -1,7 +1,48 @@
 import { getQueueProvider } from '../providers/cloud';
-import { IAgent } from '../services/agents/IAgent';
+import { IAgent, QueueMessage } from '../services/agents/IAgent';
 import config from '../config';
 import logger from '../config/logger';
+import { CodingQuestion, Question } from '../models';
+import { markRequestFailed, recordQuestionStuck } from '../services/agents/requestCompletion';
+
+// Must match maxReceiveCount in the queues' redrive policy (infrastructure/localstack/*-init-aws.sh)
+export const MAX_RECEIVES = 5;
+
+const PER_QUESTION_MESSAGES = new Set([
+  'QUESTION_GENERATED',
+  'QUESTION_REJECTED',
+  'CODING_QUESTION_GENERATED',
+  'CODING_QUESTION_REJECTED',
+]);
+
+/**
+ * A message failed on its last delivery and goes to the dead-letter queue.
+ * Close out its question or request so the user is not left waiting forever.
+ */
+export async function giveUp(message: QueueMessage, error: unknown): Promise<void> {
+  const { requestId, questionId, messageType } = message.body as {
+    requestId?: string;
+    questionId?: string;
+    messageType?: string;
+  };
+  if (!requestId) return;
+
+  try {
+    if (messageType && PER_QUESTION_MESSAGES.has(messageType)) {
+      if (questionId && messageType.startsWith('CODING_')) {
+        await CodingQuestion.updateOne({ questionId }, { $set: { status: 'rejected' } });
+      } else if (questionId) {
+        await Question.updateOne({ questionId }, { $set: { status: 'rejected' } });
+      }
+      await recordQuestionStuck(requestId);
+    } else {
+      const reason = error instanceof Error ? error.message : String(error);
+      await markRequestFailed(requestId, `Generation failed: ${reason}`);
+    }
+  } catch (closeError) {
+    logger.error(`Failed to close out request ${requestId} after final delivery`, closeError);
+  }
+}
 
 /**
  * AgentWorker - Generic worker that polls a queue and processes messages with an agent
@@ -13,7 +54,8 @@ export class AgentWorker {
   private queueUrl: string;
   private isRunning = false;
   private pollInterval = 5000; // 5 seconds between polls
-  private maxMessagesPerPoll = 10;
+  // One at a time: a held message is invisible to other workers until this one finishes it
+  private maxMessagesPerPoll = 1;
   private waitTimeSeconds = 20; // Long polling
 
   constructor(agent: IAgent, queueUrl: string) {
@@ -39,14 +81,17 @@ export class AgentWorker {
     logger.info(`${this.agent.name} worker started, polling ${this.queueUrl}`);
 
     while (this.isRunning) {
+      let handled = 0;
       try {
-        await this.pollAndProcess();
+        handled = await this.pollAndProcess();
       } catch (error) {
         logger.error(`${this.agent.name} worker poll error:`, error);
       }
 
-      // Wait before next poll
-      await this.sleep(this.pollInterval);
+      // Pause only when there was nothing to do (or the poll failed)
+      if (handled === 0) {
+        await this.sleep(this.pollInterval);
+      }
     }
   }
 
@@ -62,7 +107,7 @@ export class AgentWorker {
   /**
    * Poll queue and process messages
    */
-  private async pollAndProcess(): Promise<void> {
+  private async pollAndProcess(): Promise<number> {
     const queue = getQueueProvider();
 
     try {
@@ -73,7 +118,7 @@ export class AgentWorker {
       );
 
       if (messages.length === 0) {
-        return;
+        return 0;
       }
 
       logger.info(`${this.agent.name} received ${messages.length} messages`);
@@ -88,12 +133,17 @@ export class AgentWorker {
           }
         } catch (error) {
           logger.error(`${this.agent.name} failed to process message ${message.messageId}:`, error);
-          // Message will become visible again for retry
+          // Message will become visible again for retry, unless this was its last delivery
+          if ((message.receiveCount ?? 1) >= MAX_RECEIVES) {
+            await giveUp(message, error);
+          }
         }
       }
+      return messages.length;
     } catch (error) {
       if ((error as Error).message?.includes('Queue not configured')) {
         logger.debug(`${this.agent.name}: Queue not configured, skipping poll`);
+        return 0;
       } else {
         throw error;
       }

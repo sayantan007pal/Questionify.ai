@@ -52,7 +52,7 @@ export default function ProgressPage() {
     if (id && currentGeneration?.status !== 'completed' && currentGeneration?.status !== 'failed') {
       const interval = setInterval(() => {
         dispatch(pollProgress(id));
-      }, 3000); // Poll every 3 seconds
+      }, 8000); // Poll every 8 seconds
       
       setPollingInterval(interval);
       
@@ -66,21 +66,23 @@ export default function ProgressPage() {
   useEffect(() => {
     const stats = currentGeneration?.questionStats;
     const isGenerating = ['generating', 'researching'].includes(currentGeneration?.status || '');
+    const isCoding = currentGeneration?.questionCategory === 'coding';
+    const resultsPath = isCoding ? `/generate-coding/${id}/results` : `/generate/${id}/results`;
     
     // Early redirect: if at least 1 question is approved and we're past clarification
     if (stats && stats.approved >= 1 && isGenerating) {
-      router.push(`/generate/${id}/results`);
+      router.push(resultsPath);
       return;
     }
     
     // Standard redirect when completed
     if (currentGeneration?.status === 'completed') {
       const timer = setTimeout(() => {
-        router.push(`/generate/${id}/results`);
+        router.push(resultsPath);
       }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [currentGeneration?.status, currentGeneration?.questionStats, id, router]);
+  }, [currentGeneration?.status, currentGeneration?.questionStats, currentGeneration?.questionCategory, id, router]);
 
   const getCurrentStepIndex = () => {
     if (!currentGeneration) return 0;

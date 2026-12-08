@@ -138,7 +138,7 @@ cd backend && npm run worker:all
 |--------|----------|-------------|
 | GET | `/api/health` | Simple health check |
 | GET | `/api/health/full` | Comprehensive health status |
-| GET | `/api/health/metrics` | Agent metrics |
+| GET | `/api/health/metrics` | API process memory and CPU |
 | GET | `/api/health/config` | Public configuration |
 
 ## Configuration

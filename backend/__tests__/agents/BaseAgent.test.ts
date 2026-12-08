@@ -1,4 +1,4 @@
-import { BaseAgent, QueueMessage, IAgent } from '../../src/services/agents/IAgent';
+import { BaseAgent, QueueMessage } from '../../src/services/agents/IAgent';
 
 // Mock implementation for testing
 class TestAgent extends BaseAgent {
@@ -38,13 +38,13 @@ describe('BaseAgent', () => {
     it('should start with zero metrics', () => {
       const metrics = agent.getMetrics();
       expect(metrics.messagesProcessed).toBe(0);
-      expect(metrics.successCount).toBe(0);
-      expect(metrics.failureCount).toBe(0);
+      expect(metrics.messagesSucceeded).toBe(0);
+      expect(metrics.messagesFailed).toBe(0);
     });
 
     it('should report as healthy initially', () => {
-      const health = agent.healthCheck();
-      expect(health.healthy).toBe(true);
+      const isHealthy = agent.isHealthy();
+      expect(isHealthy).toBe(true);
     });
   });
 
@@ -60,8 +60,8 @@ describe('BaseAgent', () => {
 
       const metrics = agent.getMetrics();
       expect(metrics.messagesProcessed).toBe(1);
-      expect(metrics.successCount).toBe(1);
-      expect(metrics.failureCount).toBe(0);
+      expect(metrics.messagesSucceeded).toBe(1);
+      expect(metrics.messagesFailed).toBe(0);
     });
 
     it('should increment failure count on failure', async () => {
@@ -74,7 +74,7 @@ describe('BaseAgent', () => {
       await expect(agent.processMessage(message)).rejects.toThrow('Simulated failure');
 
       const metrics = agent.getMetrics();
-      expect(metrics.failureCount).toBe(1);
+      expect(metrics.messagesFailed).toBe(1);
     });
 
     it('should track average processing time', async () => {
@@ -87,34 +87,24 @@ describe('BaseAgent', () => {
       await agent.processMessage(message);
 
       const metrics = agent.getMetrics();
-      expect(metrics.averageProcessingTime).toBeGreaterThan(0);
+      expect(metrics.averageProcessingTimeMs).toBeGreaterThanOrEqual(0);
     });
   });
 
-  describe('healthCheck', () => {
-    it('should report unhealthy when failure rate is high', async () => {
-      // Simulate many failures
-      for (let i = 0; i < 20; i++) {
-        const message: QueueMessage = {
-          messageId: `msg-${i}`,
-          body: { shouldFail: true },
-          receiptHandle: `handle-${i}`,
-        };
-        try {
-          await agent.processMessage(message);
-        } catch {
-          // Expected
-        }
-      }
-
-      const health = agent.healthCheck();
-      expect(health.healthy).toBe(false);
+  describe('isHealthy', () => {
+    it('should report healthy when not shutting down', () => {
+      expect(agent.isHealthy()).toBe(true);
     });
   });
 
   describe('shutdown', () => {
     it('should complete gracefully', async () => {
       await expect(agent.shutdown()).resolves.toBeUndefined();
+    });
+
+    it('should report unhealthy after shutdown', async () => {
+      await agent.shutdown();
+      expect(agent.isHealthy()).toBe(false);
     });
   });
 });

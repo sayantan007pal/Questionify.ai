@@ -8,6 +8,8 @@ import {
   updateRequirements,
   startGeneration,
   deleteGeneration,
+  createCodingGeneration,
+  listCodingGenerations,
 } from '../controllers/generationController';
 import { authenticate, validate } from '../middleware';
 
@@ -55,9 +57,32 @@ const updateValidation = [
   body('requirements').isObject().withMessage('Requirements must be an object'),
 ];
 
+// V3 Coding Generation Validation
+const codingGenerationValidation = [
+  body('jdRequirements.targetRole')
+    .isString()
+    .notEmpty()
+    .withMessage('targetRole is required'),
+  body('jdRequirements.experienceLevel')
+    .isIn(['junior', 'mid', 'senior', 'lead'])
+    .withMessage('experienceLevel must be junior, mid, senior, or lead'),
+  body('jdRequirements.questionsCount')
+    .isInt({ min: 1, max: 15 })
+    .withMessage('questionsCount must be between 1 and 15'),
+  body('jdRequirements.requiredSkills')
+    .optional()
+    .isArray()
+    .withMessage('requiredSkills must be an array'),
+];
+
 // Routes
 router.post('/', validate(createValidation), createGeneration);
 router.get('/', getGenerations);
+
+// V3 Coding Generation Routes
+router.post('/coding', validate(codingGenerationValidation), createCodingGeneration);
+router.get('/coding/list', listCodingGenerations);
+
 router.get('/:id', getGeneration);
 router.get('/:id/progress', getProgress);
 router.put('/:id/requirements', validate(updateValidation), updateRequirements);

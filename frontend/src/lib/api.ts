@@ -1,5 +1,6 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import { apiLogger } from './logger';
+import { JDRequirements } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
@@ -146,38 +147,13 @@ export const filesAPI = {
     api.delete(`/files/${id}`),
 };
 
-// ===========================================
-// V2 Multi-Agent Requests API
-// ===========================================
 export const requestsAPI = {
-  /**
-   * Start a new V2 multi-agent generation workflow
-   * @param generationId - The generation ID to start processing
-   * @returns { requestId: string } - Unique request ID for tracking
-   */
   startMultiAgent: (generationId: string) =>
     api.post(`/requests/${generationId}/start`),
-  
-  /**
-   * Get the status of a multi-agent request (for polling)
-   * @param requestId - The unique request tracking ID
-   */
   getStatus: (requestId: string) =>
     api.get(`/requests/${requestId}/status`),
-  
-  /**
-   * Get questions for a request
-   * @param requestId - The unique request tracking ID
-   * @param statusFilter - Optional: 'approved' | 'all' (default: 'approved')
-   */
   getQuestions: (requestId: string, statusFilter: 'approved' | 'all' = 'approved') =>
     api.get(`/requests/${requestId}/questions`, { params: { status: statusFilter } }),
-  
-  /**
-   * Edit a question manually
-   * @param questionId - The question's unique ID (not MongoDB _id)
-   * @param data - The updated question data
-   */
   editQuestion: (questionId: string, data: {
     content?: string;
     explanation?: string;
@@ -186,28 +162,42 @@ export const requestsAPI = {
     editReason?: string;
   }) =>
     api.put(`/requests/questions/${questionId}/edit`, data),
-  
-  /**
-   * Trigger regeneration for a specific question
-   * @param questionId - The question's unique ID
-   * @param feedback - Optional feedback to guide regeneration
-   */
   regenerateQuestion: (questionId: string, feedback?: string) =>
     api.post(`/requests/questions/${questionId}/regenerate`, { feedback }),
-  
-  /**
-   * Bulk regenerate multiple questions
-   * @param questionIds - Array of question IDs to regenerate
-   * @param feedback - Optional feedback to guide regeneration
-   */
   bulkRegenerate: (questionIds: string[], feedback?: string) =>
     api.post('/requests/questions/bulk-regenerate', { questionIds, feedback }),
-  
-  /**
-   * Get agent health status
-   */
   getAgentHealth: () =>
     api.get('/requests/agents/health'),
+};
+
+// ===========================================
+// V3 Coding Generation API
+// ===========================================
+export const codingGenerationsAPI = {
+  create: (data: { jdText?: string; jdRequirements: JDRequirements }) =>
+    api.post('/generations/coding', data),
+  getList: (page = 1, limit = 10) =>
+    api.get(`/generations/coding/list?page=${page}&limit=${limit}`),
+  getStatus: (generationId: string) =>
+    api.get(`/coding-questions/${generationId}/status`),
+};
+
+// V3 Coding Questions API
+export const codingQuestionsAPI = {
+  getByGeneration: (generationId: string) =>
+    api.get(`/coding-questions/${generationId}`),
+  getStatus: (generationId: string) =>
+    api.get(`/coding-questions/${generationId}/status`),
+  getQuestion: (questionId: string) =>
+    api.get(`/coding-questions/question/${questionId}`),
+  execute: (questionId: string, language: string, customCode?: string) =>
+    api.post(`/coding-questions/question/${questionId}/execute`, { language, customCode }),
+  executeAll: (questionId: string) =>
+    api.post(`/coding-questions/question/${questionId}/execute-all`),
+  exportQuestions: (generationId: string, status = 'approved') =>
+    api.get(`/coding-questions/${generationId}/export?status=${status}`, {
+      responseType: 'blob',
+    }),
 };
 
 export default api;

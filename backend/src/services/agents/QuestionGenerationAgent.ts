@@ -5,6 +5,7 @@ import config from '../../config';
 import logger from '../../config/logger';
 import { RequestTracking, Question } from '../../models';
 import { v4 as uuidv4 } from 'uuid';
+import { checkRequestComplete, markRequestFailed, recordQuestionStuck } from './requestCompletion';
 import {
   ResearchCompleteMessageSchema,
   ResearchCompleteMessage,
@@ -63,7 +64,7 @@ export class QuestionGenerationAgent extends BaseAgent {
   }
 
   /**
-   * Handle research complete - generate all questions
+   * Handle research complete - generate questions one at a time
    */
   private async handleResearchComplete(message: QueueMessage): Promise<void> {
     const validation = ResearchCompleteMessageSchema.safeParse(message.body);
@@ -74,63 +75,84 @@ export class QuestionGenerationAgent extends BaseAgent {
 
     const researchMsg: ResearchCompleteMessage = validation.data;
     const { generationId, clarificationData, userRequirements, researchData } = researchMsg.payload;
+    const totalQuestions = userRequirements.questionsPerFile;
 
-    logger.info(`${this.name}: Generating questions for ${generationId}`);
-
-    // Update request tracking
-    await this.updateGenerationStatus(researchMsg.requestId, 'in_progress');
-
-    // Get research summary for AI
-    const researchSummary = await this.buildResearchSummary(researchData);
-
-    // Generate questions using AI
-    const questions = await this.generateQuestions(
-      userRequirements,
-      researchData,
-      researchSummary
+    logger.info(
+      `${this.name}: Generating ${totalQuestions} questions for ${generationId} (one at a time)`
     );
+    logger.info(`[TRACE] QuestionGeneration questionsPerFile: ${totalQuestions}`);
 
-    // Update generation progress with actual count BEFORE publishing to avoid race condition with Judge
-    await this.updateGenerationProgress(researchMsg.requestId, questions.length);
+    await this.updateGenerationStatus(researchMsg.requestId, 'in_progress');
+    await this.initGenerationProgress(researchMsg.requestId, totalQuestions);
 
-    logger.info(`${this.name}: Generated ${questions.length} questions`);
+    const researchSummary = await this.buildResearchSummary(researchData);
+    const alreadyGeneratedConcepts: string[] = [];
+    let successCount = 0;
 
-    // Publish each question individually to Judge queue
-    for (let i = 0; i < questions.length; i++) {
-      const question = questions[i];
-      const metadata: QuestionMetadata = {
-        topic: userRequirements.topic,
-        concept: question.concept,
-        difficulty: question.difficulty as 'easy' | 'medium' | 'hard',
-        type: question.type,
-        tags: [],
-      };
+    for (let i = 0; i < totalQuestions; i++) {
+      const questionNumber = i + 1;
+      logger.info(`${this.name}: Generating question ${questionNumber}/${totalQuestions}`);
 
-      // Create question record in database
-      const questionId = uuidv4();
-      await this.createQuestionRecord(
-        generationId,
-        researchMsg.requestId,
-        questionId,
-        question,
-        i
-      );
+      try {
+        const question = await this.generateSingleQuestion(
+          userRequirements,
+          researchData,
+          researchSummary,
+          questionNumber,
+          totalQuestions,
+          alreadyGeneratedConcepts
+        );
 
-      // Publish to Judge queue
-      await this.publishToJudge(
-        researchMsg.requestId,
-        generationId,
-        questionId,
-        question,
-        metadata,
-        clarificationData,
-        userRequirements,
-        researchData,
-        1 // First attempt
-      );
+        if (!question) {
+          logger.warn(`${this.name}: Failed to generate question ${questionNumber}, skipping`);
+          continue;
+        }
+
+        const metadata: QuestionMetadata = {
+          topic: userRequirements.topic,
+          concept: question.concept,
+          difficulty: question.difficulty as 'easy' | 'medium' | 'hard',
+          type: question.type,
+          tags: [],
+        };
+
+        const questionId = uuidv4();
+        await this.createQuestionRecord(
+          generationId,
+          researchMsg.requestId,
+          questionId,
+          question,
+          i
+        );
+
+        await this.publishToJudge(
+          researchMsg.requestId,
+          generationId,
+          questionId,
+          question,
+          metadata,
+          clarificationData,
+          userRequirements,
+          researchData,
+          1
+        );
+
+        await this.recordQuestionGenerated(researchMsg.requestId, successCount === 0);
+        alreadyGeneratedConcepts.push(question.concept);
+        successCount++;
+
+        logger.info(
+          `${this.name}: Question ${questionNumber} generated and sent to judge: ${question.concept}`
+        );
+      } catch (error) {
+        logger.error(`${this.name}: Error generating question ${questionNumber}:`, error);
+      }
     }
 
-
+    await this.markGenerationStageComplete(researchMsg.requestId, successCount, totalQuestions);
+    logger.info(
+      `${this.name}: Completed generation: ${successCount}/${totalQuestions} questions generated`
+    );
   }
 
   /**
@@ -224,13 +246,70 @@ export class QuestionGenerationAgent extends BaseAgent {
   }
 
   /**
+   * Generate a single question using AI (with diversity from prior questions)
+   */
+  private async generateSingleQuestion(
+    requirements: UserRequirements,
+    researchData: ResearchData,
+    researchSummary: string,
+    questionNumber: number,
+    totalQuestions: number,
+    alreadyGeneratedConcepts: string[]
+  ): Promise<GeneratedQuestion | null> {
+    const maxRetries = 3;
+    const diversityNote = alreadyGeneratedConcepts.length > 0
+      ? `\n\nAlready covered concepts (do NOT repeat):\n${alreadyGeneratedConcepts.map((c, i) => `${i + 1}. ${c}`).join('\n')}`
+      : '\n\nThis is the first question — establish strong coverage of a core concept.';
+
+    const additionalInstructions = [
+      requirements.additionalInstructions || '',
+      `Generate exactly 1 question. This is question ${questionNumber} of ${totalQuestions}.`,
+      diversityNote,
+    ].filter(Boolean).join('\n');
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const questions = await this.generateQuestions(
+          requirements,
+          researchData,
+          researchSummary,
+          1,
+          additionalInstructions
+        );
+
+        if (questions.length > 0 && questions[0]) {
+          return questions[0];
+        }
+
+        logger.warn(
+          `${this.name}: No valid question returned for ${questionNumber} (attempt ${attempt}/${maxRetries})`
+        );
+      } catch (error) {
+        logger.error(
+          `${this.name}: Error on attempt ${attempt} for question ${questionNumber}:`,
+          error
+        );
+      }
+
+      if (attempt < maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Generate questions using AI
    */
   private async generateQuestions(
     requirements: UserRequirements,
     researchData: ResearchData,
-    researchSummary: string
+    researchSummary: string,
+    questionCount?: number,
+    additionalInstructions?: string
   ): Promise<GeneratedQuestion[]> {
+    const count = questionCount ?? requirements.questionsPerFile;
     // Build topic analysis from research data
     const topicAnalysis = {
       topics: Object.keys(researchData.topicCoverage || {}).map(topic => ({
@@ -242,7 +321,7 @@ export class QuestionGenerationAgent extends BaseAgent {
       })),
       overallTheme: requirements.topic,
       suggestedDifficulty: requirements.difficultyLevel,
-      estimatedQuestionCount: requirements.questionsPerFile,
+      estimatedQuestionCount: count,
     };
 
     // Use AIAgentService to synthesize questions
@@ -254,8 +333,8 @@ export class QuestionGenerationAgent extends BaseAgent {
         useCase: requirements.useCase,
         difficulty: requirements.difficultyLevel,
         questionTypes: requirements.questionTypes,
-        questionCount: requirements.questionsPerFile,
-        additionalInstructions: requirements.additionalInstructions,
+        questionCount: count,
+        additionalInstructions: additionalInstructions ?? requirements.additionalInstructions,
       }
     );
 
@@ -467,25 +546,87 @@ export class QuestionGenerationAgent extends BaseAgent {
   }
 
   /**
-   * Update generation progress
+   * Initialize generation progress with the requested question count (do not shrink to AI output size)
    */
-  private async updateGenerationProgress(requestId: string, totalGenerated: number): Promise<void> {
+  private async initGenerationProgress(requestId: string, expectedTotal: number): Promise<void> {
     try {
       await RequestTracking.findOneAndUpdate(
         { requestId },
         {
           $set: {
-            totalQuestions: totalGenerated,
-            'stages.generation.totalExpected': totalGenerated,
-            'stages.generation.generated': totalGenerated,
-            'stages.generation.sentToJudge': totalGenerated,
-            'stages.review.status': 'in_progress',
-            'stages.review.startedAt': new Date(),
-          }
+            'stages.generation.totalExpected': expectedTotal,
+            'stages.generation.generated': 0,
+            'stages.generation.sentToJudge': 0,
+          },
         }
       );
     } catch (error) {
-      logger.warn(`${this.name}: Failed to update generation progress`, error);
+      logger.warn(`${this.name}: Failed to init generation progress`, error);
+    }
+  }
+
+  /**
+   * Record each question as it is sent to the judge
+   */
+  private async recordQuestionGenerated(requestId: string, isFirst: boolean): Promise<void> {
+    try {
+      const update: Record<string, unknown> = {
+        $inc: {
+          'stages.generation.generated': 1,
+          'stages.generation.sentToJudge': 1,
+        },
+      };
+
+      if (isFirst) {
+        update.$set = {
+          'stages.review.status': 'in_progress',
+          'stages.review.startedAt': new Date(),
+        };
+      }
+
+      await RequestTracking.findOneAndUpdate({ requestId }, update);
+    } catch (error) {
+      logger.warn(`${this.name}: Failed to record question generated`, error);
+    }
+  }
+
+  /**
+   * Mark generation stage complete after all questions are processed
+   */
+  private async markGenerationStageComplete(
+    requestId: string,
+    successCount: number,
+    expectedTotal: number
+  ): Promise<void> {
+    try {
+      const update: Record<string, unknown> = {
+        'stages.generation.status': 'completed',
+        'stages.generation.completedAt': new Date(),
+        'stages.generation.generated': successCount,
+        'stages.generation.sentToJudge': successCount,
+      };
+
+      if (successCount < expectedTotal) {
+        logger.warn(
+          `${this.name}: Generated ${successCount}/${expectedTotal} questions for request ${requestId}; adjusting totalQuestions for completion tracking`
+        );
+        update.totalQuestions = successCount;
+        update['stages.generation.totalExpected'] = successCount;
+      }
+
+      await RequestTracking.findOneAndUpdate(
+        { requestId },
+        { $set: update }
+      );
+
+      if (successCount === 0) {
+        await markRequestFailed(requestId, 'No questions could be generated. Please try again.');
+      } else {
+        // The judge may already have reviewed every question before the total was lowered.
+        await checkRequestComplete(requestId);
+      }
+    } catch (error) {
+      logger.warn(`${this.name}: Failed to mark generation stage complete`, error);
     }
   }
 
@@ -498,39 +639,7 @@ export class QuestionGenerationAgent extends BaseAgent {
       { $set: { status: 'rejected' } }
     );
 
-    await RequestTracking.findOneAndUpdate(
-      { requestId },
-      { $inc: { stuckQuestions: 1 } }
-    );
-
-    // Check if we should mark generation as complete
-    try {
-      const tracking = await RequestTracking.findOne({ requestId });
-      if (tracking && tracking.approvedQuestions + tracking.stuckQuestions >= tracking.totalQuestions) {
-        // Mark as complete
-        await RequestTracking.findOneAndUpdate(
-          { requestId },
-          {
-            $set: {
-              status: tracking.approvedQuestions === tracking.totalQuestions ? 'complete' : 'partial',
-              'stages.review.status': 'completed',
-              'stages.review.completedAt': new Date(),
-            }
-          }
-        );
-
-        if (tracking.generationId) {
-          logger.info(`${this.name}: Marking generation ${tracking.generationId} as completed (Stuck question triggered completion)`);
-          const Generation = require('../../models/Generation').default;
-          await Generation.findByIdAndUpdate(tracking.generationId, {
-             status: 'completed',
-             progress: 100
-          });
-        }
-      }
-    } catch (error) {
-      logger.error(`${this.name}: Failed to check completion status in markQuestionStuck`, error);
-    }
+    await recordQuestionStuck(requestId);
   }
 }
 

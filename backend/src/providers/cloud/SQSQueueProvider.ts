@@ -72,6 +72,7 @@ export class SQSQueueProvider implements IQueueProvider {
           MaxNumberOfMessages: maxMessages,
           WaitTimeSeconds: waitTimeSeconds,
           MessageAttributeNames: ['All'],
+          MessageSystemAttributeNames: ['ApproximateReceiveCount'],
         })
       );
 
@@ -83,6 +84,7 @@ export class SQSQueueProvider implements IQueueProvider {
         messageId: msg.MessageId || '',
         receiptHandle: msg.ReceiptHandle || '',
         body: msg.Body ? JSON.parse(msg.Body) : {},
+        receiveCount: Number(msg.Attributes?.ApproximateReceiveCount ?? 1),
       }));
     } catch (error) {
       logger.error(`SQS: Failed to receive messages from ${queueUrl}`, error);

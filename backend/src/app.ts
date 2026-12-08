@@ -37,6 +37,8 @@ export function createApp(): Application {
     },
     standardHeaders: true,
     legacyHeaders: false,
+    // Reads and CORS preflights are cheap and the UI polls them every few seconds while a generation runs
+    skip: (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
   });
   app.use(limiter);
 

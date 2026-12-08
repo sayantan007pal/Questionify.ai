@@ -65,17 +65,17 @@ function Hero() {
                 whileTap={{ scale: 0.95 }}
                 className="btn-primary btn-lg group"
               >
-                Start Generating
+                Educational Questions
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </motion.button>
             </Link>
-            <Link href="/login">
+            <Link href="/generate-coding">
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="btn-outline btn-lg"
               >
-                Sign In
+                Coding Questions
               </motion.button>
             </Link>
           </div>

@@ -98,6 +98,8 @@ export interface QueueMessage {
   messageId: string;
   receiptHandle: string;
   body: Record<string, unknown>;
+  /** How many times this message has been delivered, including this time */
+  receiveCount?: number;
 }
 
 /**

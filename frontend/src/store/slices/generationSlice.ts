@@ -1,12 +1,13 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { generationsAPI, conversationsAPI } from '@/lib/api';
-import { Generation, GenerationState, Requirements, Conversation, ClarificationStatus } from '@/types';
+import { Generation, GenerationState, Requirements, Conversation, ClarificationStatus, Pagination } from '@/types';
 import { generationLogger } from '@/lib/logger';
 
 interface ExtendedGenerationState extends GenerationState {
   conversation: Conversation | null;
   clarificationStatus: ClarificationStatus | null;
   readyToGenerate: boolean;
+  pagination: Pagination | null;
 }
 
 const initialState: ExtendedGenerationState = {
@@ -17,6 +18,7 @@ const initialState: ExtendedGenerationState = {
   readyToGenerate: false,
   isLoading: false,
   error: null,
+  pagination: null,
 };
 
 // Async thunks

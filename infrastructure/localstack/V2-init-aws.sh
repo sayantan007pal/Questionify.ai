@@ -1,6 +1,24 @@
 #!/bin/bash
 
+# LocalStack container name - update if different
+CONTAINER_NAME="${LOCALSTACK_CONTAINER:-selectprism-localstack}"
+
+# Helper function to run awslocal commands inside the container
+awslocal() {
+  docker exec "$CONTAINER_NAME" awslocal "$@"
+}
+
 echo "Initializing LocalStack V2 Multi-Agent Queues..."
+echo "Using LocalStack container: $CONTAINER_NAME"
+
+# Verify container is running
+if ! docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+  echo "❌ Error: LocalStack container '$CONTAINER_NAME' is not running."
+  echo "   Start it with: docker-compose up -d"
+  exit 1
+fi
+
+echo "✅ LocalStack container is running"
 
 # ===========================================
 # V2 Multi-Agent Dead Letter Queues (DLQs)
@@ -21,38 +39,47 @@ echo "✅ Created V2 Dead Letter Queues"
 # ===========================================
 echo "Creating V2 main SQS queues with DLQ policies..."
 
+# Helper to create queue (ignore if exists)
+create_queue() {
+  awslocal sqs create-queue "$@" 2>&1 | grep -v "QueueAlreadyExists" || true
+}
+
 # Research Agent Queue - receives research requests, publishes to question-generation-queue
-awslocal sqs create-queue --queue-name research-requests-queue --attributes '{
+create_queue --queue-name research-requests-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:research-requests-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Question Generation Agent Queue - receives research results, generates questions
-awslocal sqs create-queue --queue-name question-generation-queue --attributes '{
+create_queue --queue-name question-generation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:question-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
-  "VisibilityTimeout": "300"
+  "VisibilityTimeout": "3600"
 }'
+# A generation run makes one AI call per question in a row, which can take far longer than 5 minutes.
+# The message must stay hidden for the whole run, or another worker starts the same run again.
+# set-queue-attributes also updates a queue that already exists (create_queue skips those).
+awslocal sqs set-queue-attributes --queue-url "http://localhost:4566/000000000000/question-generation-queue" --attributes VisibilityTimeout=3600
 
 # Judge Agent Queue - evaluates questions for quality
-awslocal sqs create-queue --queue-name judge-evaluation-queue --attributes '{
+create_queue --queue-name judge-evaluation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:judge-evaluation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Feedback Queue - rejected questions sent back for regeneration
-awslocal sqs create-queue --queue-name feedback-queue --attributes '{
+create_queue --queue-name feedback-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:feedback-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
 
 # Approval Queue - approved questions ready for final processing
-awslocal sqs create-queue --queue-name approval-queue --attributes '{
+create_queue --queue-name approval-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "60"
 }'
 
 # User Update Queue - notifications to frontend
-awslocal sqs create-queue --queue-name user-update-queue --attributes '{
+create_queue --queue-name user-update-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:user-update-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
 }'
@@ -64,7 +91,7 @@ echo "✅ Created V2 main SQS queues"
 # ===========================================
 echo "Creating V2 SNS topic..."
 
-awslocal sns create-topic --name agent-events
+awslocal sns create-topic --name agent-events 2>/dev/null || true
 
 echo "✅ Created agent-events SNS topic"
 

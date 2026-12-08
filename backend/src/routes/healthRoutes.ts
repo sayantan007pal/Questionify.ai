@@ -12,7 +12,7 @@ router.get('/full', getFullHealth);
 
 /**
  * @route   GET /api/health/metrics
- * @desc    Get detailed metrics for agents and system
+ * @desc    Get memory and CPU metrics of the API process
  * @access  Public (in production, consider authentication)
  */
 router.get('/metrics', getMetrics);

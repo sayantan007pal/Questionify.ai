@@ -1,5 +1,4 @@
 import { Request, Response } from 'express';
-import { createAgentWorkers } from '../workers';
 import { getQueueProvider } from '../providers/cloud';
 import config from '../config';
 import logger from '../config/logger';
@@ -18,7 +17,6 @@ interface HealthStatus {
   components: {
     database: ComponentHealth;
     queue: ComponentHealth;
-    agents: AgentHealthSummary;
   };
 }
 
@@ -26,12 +24,6 @@ interface ComponentHealth {
   status: 'up' | 'down' | 'unknown';
   latency?: number;
   message?: string;
-}
-
-interface AgentHealthSummary {
-  status: 'up' | 'down' | 'partial';
-  activeWorkers: number;
-  totalWorkers: number;
 }
 
 const startTime = Date.now();
@@ -49,7 +41,6 @@ export const getFullHealth = async (req: Request, res: Response): Promise<void> 
     components: {
       database: await checkDatabaseHealth(),
       queue: await checkQueueHealth(),
-      agents: await checkAgentsHealth(),
     },
   };
 
@@ -57,12 +48,11 @@ export const getFullHealth = async (req: Request, res: Response): Promise<void> 
   const componentStatuses = [
     health.components.database.status,
     health.components.queue.status,
-    health.components.agents.status,
   ];
 
   if (componentStatuses.includes('down')) {
     health.status = 'unhealthy';
-  } else if (componentStatuses.some(s => s === 'unknown' || s === 'partial')) {
+  } else if (componentStatuses.includes('unknown')) {
     health.status = 'degraded';
   }
 
@@ -113,50 +103,15 @@ async function checkQueueHealth(): Promise<ComponentHealth> {
 }
 
 /**
- * Check agents health
- */
-async function checkAgentsHealth(): Promise<AgentHealthSummary> {
-  try {
-    const workers = createAgentWorkers();
-    
-    const activeCount = [
-      workers.researchWorker,
-      workers.questionGenWorker,
-      workers.judgeWorker,
-      workers.feedbackWorker,
-    ].filter(w => w.isActive()).length;
-
-    return {
-      status: activeCount === 4 ? 'up' : activeCount > 0 ? 'partial' : 'down',
-      activeWorkers: activeCount,
-      totalWorkers: 4,
-    };
-  } catch (error) {
-    return {
-      status: 'down',
-      activeWorkers: 0,
-      totalWorkers: 4,
-    };
-  }
-}
-
-/**
- * Get agent metrics
+ * Get process metrics
  * GET /api/health/metrics
+ * Agents run in separate worker processes, so their state is not visible here.
  */
 export const getMetrics = async (req: Request, res: Response): Promise<void> => {
   try {
-    const workers = createAgentWorkers();
-
     const metrics = {
       timestamp: new Date().toISOString(),
       uptime: Math.floor((Date.now() - startTime) / 1000),
-      agents: {
-        researchAgent: workers.researchWorker.getMetrics(),
-        questionGenerationAgent: workers.questionGenWorker.getMetrics(),
-        judgeAgent: workers.judgeWorker.getMetrics(),
-        feedbackWorker: workers.feedbackWorker.getMetrics(),
-      },
       memory: process.memoryUsage(),
       cpu: process.cpuUsage(),
     };

@@ -3,8 +3,10 @@ import { getQueueProvider } from '../../providers/cloud';
 import { webResearchService } from '../research';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
+import { requireScores } from './judgeScores';
 import logger from '../../config/logger';
-import { Question, RequestTracking, Generation } from '../../models';
+import { Question, RequestTracking } from '../../models';
+import { checkRequestComplete } from './requestCompletion';
 import {
   QuestionGeneratedMessageSchema,
   QuestionGeneratedMessage,
@@ -72,6 +74,15 @@ Return your evaluation as JSON:
     "suggestions": ["<improvement suggestion>"]
   }
 }`;
+
+const JUDGE_SCORE_KEYS = [
+  'requirementsAlignment',
+  'researchAccuracy',
+  'difficultyMatch',
+  'uniqueness',
+  'clarityGrammar',
+  'industryStandardsComparison',
+] as const;
 
 /**
  * Judge Agent
@@ -276,63 +287,35 @@ export class JudgeAgent extends BaseAgent {
       .replace('{{industryStandards}}', this.formatIndustryStandards(judgeResearchData))
       .replace('{{previousFeedback}}', previousFeedback ? JSON.stringify(previousFeedback, null, 2) : 'None');
 
-    try {
-      const response = await llm.generateCompletion(prompt, 'You are a QA expert.');
-      
-      // Parse JSON response
-      let jsonStr = response.content;
-      const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[1];
-      }
-      
-      // Find JSON object in response
-      const jsonStartIdx = jsonStr.indexOf('{');
-      const jsonEndIdx = jsonStr.lastIndexOf('}');
-      if (jsonStartIdx !== -1 && jsonEndIdx !== -1) {
-        jsonStr = jsonStr.slice(jsonStartIdx, jsonEndIdx + 1);
-      }
+    // No fallback: if the model call or its JSON fails, the error goes back to the queue for a retry
+    const response = await llm.generateCompletion(prompt, 'You are a QA expert.');
 
-      const result = JSON.parse(jsonStr.trim());
-
-      return {
-        scores: {
-          requirementsAlignment: result.scores?.requirementsAlignment ?? 70,
-          researchAccuracy: result.scores?.researchAccuracy ?? 70,
-          difficultyMatch: result.scores?.difficultyMatch ?? 70,
-          uniqueness: result.scores?.uniqueness ?? 70,
-          clarityGrammar: result.scores?.clarityGrammar ?? 70,
-          industryStandardsComparison: result.scores?.industryStandardsComparison ?? 70,
-        },
-        decision: result.decision ?? 'approved',
-        feedback: result.feedback ?? {
-          issues: [],
-          requiredChanges: [],
-          qualityGaps: [],
-          suggestions: [],
-        },
-      };
-    } catch (error) {
-      logger.error(`${this.name}: LLM evaluation failed`, error);
-      // Default to approval if evaluation fails
-      return {
-        scores: {
-          requirementsAlignment: 80,
-          researchAccuracy: 80,
-          difficultyMatch: 80,
-          uniqueness: 80,
-          clarityGrammar: 80,
-          industryStandardsComparison: 80,
-        },
-        decision: 'approved',
-        feedback: {
-          issues: [],
-          requiredChanges: [],
-          qualityGaps: [],
-          suggestions: [],
-        },
-      };
+    // Parse JSON response
+    let jsonStr = response.content;
+    const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1];
     }
+
+    // Find JSON object in response
+    const jsonStartIdx = jsonStr.indexOf('{');
+    const jsonEndIdx = jsonStr.lastIndexOf('}');
+    if (jsonStartIdx !== -1 && jsonEndIdx !== -1) {
+      jsonStr = jsonStr.slice(jsonStartIdx, jsonEndIdx + 1);
+    }
+
+    const result = JSON.parse(jsonStr.trim());
+
+    return {
+      scores: requireScores(result.scores, JUDGE_SCORE_KEYS),
+      decision: result.decision ?? 'approved',
+      feedback: result.feedback ?? {
+        issues: [],
+        requiredChanges: [],
+        qualityGaps: [],
+        suggestions: [],
+      },
+    };
   }
 
   /**
@@ -472,48 +455,24 @@ export class JudgeAgent extends BaseAgent {
     attemptNumber: number
   ): Promise<void> {
     try {
-      const update: Record<string, unknown> = {
-        $inc: approved 
-          ? { approvedQuestions: 1, 'stages.review.approved': 1 }
-          : { rejectedQuestions: 1, 'stages.review.rejected': 1 },
+      const incrementFields: Record<string, number> = {
+        'stages.review.totalReceived': 1,
       };
 
-      // Update average attempts
+      if (approved) {
+        incrementFields.approvedQuestions = 1;
+        incrementFields['stages.review.approved'] = 1;
+      } else {
+        incrementFields.rejectedQuestions = 1;
+        incrementFields['stages.review.rejected'] = 1;
+      }
+
       await RequestTracking.findOneAndUpdate(
         { requestId },
-        {
-          ...update,
-          $inc: { 'stages.review.totalReceived': 1 },
-        }
+        { $inc: incrementFields }
       );
 
-      // Check if all questions have been processed
-      const tracking = await RequestTracking.findOne({ requestId });
-      if (tracking && tracking.approvedQuestions + tracking.stuckQuestions >= tracking.totalQuestions) {
-        await RequestTracking.findOneAndUpdate(
-          { requestId },
-          {
-            $set: {
-              status: tracking.approvedQuestions === tracking.totalQuestions ? 'complete' : 'partial',
-              'stages.review.status': 'completed',
-              'stages.review.completedAt': new Date(),
-            }
-          }
-        );
-
-        // Update Generation status to completed
-        if (tracking.generationId) {
-          logger.info(`JudgeAgent: Marking generation ${tracking.generationId} as completed (Approved: ${tracking.approvedQuestions}/${tracking.totalQuestions})`);
-          await Generation.findByIdAndUpdate(tracking.generationId, {
-             status: 'completed',
-             progress: 100
-          });
-        }
-      } else {
-         if (tracking) {
-           logger.debug(`JudgeAgent: Progress check - Approved: ${tracking.approvedQuestions}, Total: ${tracking.totalQuestions}, Stuck: ${tracking.stuckQuestions}`);
-         }
-      }
+      await checkRequestComplete(requestId);
     } catch (error) {
       logger.warn(`${this.name}: Failed to update request tracking`, error);
     }
