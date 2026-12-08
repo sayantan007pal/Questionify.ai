@@ -24,6 +24,16 @@ import {
   CODING_SYSTEM_PROMPT,
 } from '../ai/codingPrompts';
 import { recordQuestionStuck } from './requestCompletion';
+import { requireScores } from './judgeScores';
+
+const CODING_SCORE_KEYS = [
+  'jdAlignment',
+  'uniqueness',
+  'problemClarity',
+  'testCaseQuality',
+  'solutionCorrectness',
+  'difficultyMatch',
+] as const;
 
 /**
  * Coding Judge Agent (V3)
@@ -184,45 +194,26 @@ export class CodingJudgeAgent extends BaseAgent {
       executionResults: executionSummary,
     });
 
-    try {
-      const response = await llm.generateCompletion(prompt, CODING_SYSTEM_PROMPT, {
-        maxTokens: 2000,
-        temperature: 0.2,
-      });
+    // No fallback: if the model call or its JSON fails, the error goes back to the queue for a retry
+    const response = await llm.generateCompletion(prompt, CODING_SYSTEM_PROMPT, {
+      maxTokens: 2000,
+      temperature: 0.2,
+    });
 
-      let jsonStr = response.content.trim();
-      const match = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (match) jsonStr = match[1];
-      const start = jsonStr.indexOf('{');
-      const end = jsonStr.lastIndexOf('}');
-      if (start !== -1 && end !== -1) jsonStr = jsonStr.slice(start, end + 1);
+    let jsonStr = response.content.trim();
+    const match = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (match) jsonStr = match[1];
+    const start = jsonStr.indexOf('{');
+    const end = jsonStr.lastIndexOf('}');
+    if (start !== -1 && end !== -1) jsonStr = jsonStr.slice(start, end + 1);
 
-      const result = JSON.parse(jsonStr);
+    const result = JSON.parse(jsonStr);
 
-      return {
-        scores: {
-          jdAlignment: result.scores?.jdAlignment ?? 75,
-          uniqueness: result.scores?.uniqueness ?? (similarityScore > 0.85 ? 30 : 80),
-          problemClarity: result.scores?.problemClarity ?? 75,
-          testCaseQuality: result.scores?.testCaseQuality ?? 75,
-          solutionCorrectness: result.scores?.solutionCorrectness ?? 75,
-          difficultyMatch: result.scores?.difficultyMatch ?? 75,
-        },
-        decision: result.decision ?? 'approved',
-        feedback: result.feedback ?? { issues: [], requiredChanges: [], suggestions: [] },
-      };
-    } catch (error) {
-      logger.error(`${this.name}: LLM evaluation failed`, error);
-      // Default to approval if evaluation fails
-      return {
-        scores: {
-          jdAlignment: 80, uniqueness: 80, problemClarity: 80,
-          testCaseQuality: 80, solutionCorrectness: 80, difficultyMatch: 80,
-        },
-        decision: 'approved',
-        feedback: { issues: [], requiredChanges: [], suggestions: [] },
-      };
-    }
+    return {
+      scores: requireScores(result.scores, CODING_SCORE_KEYS),
+      decision: result.decision ?? 'approved',
+      feedback: result.feedback ?? { issues: [], requiredChanges: [], suggestions: [] },
+    };
   }
 
   /**

@@ -3,6 +3,7 @@ import { getQueueProvider } from '../../providers/cloud';
 import { webResearchService } from '../research';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
+import { requireScores } from './judgeScores';
 import logger from '../../config/logger';
 import { Question, RequestTracking, Generation } from '../../models';
 import {
@@ -72,6 +73,15 @@ Return your evaluation as JSON:
     "suggestions": ["<improvement suggestion>"]
   }
 }`;
+
+const JUDGE_SCORE_KEYS = [
+  'requirementsAlignment',
+  'researchAccuracy',
+  'difficultyMatch',
+  'uniqueness',
+  'clarityGrammar',
+  'industryStandardsComparison',
+] as const;
 
 /**
  * Judge Agent
@@ -276,63 +286,35 @@ export class JudgeAgent extends BaseAgent {
       .replace('{{industryStandards}}', this.formatIndustryStandards(judgeResearchData))
       .replace('{{previousFeedback}}', previousFeedback ? JSON.stringify(previousFeedback, null, 2) : 'None');
 
-    try {
-      const response = await llm.generateCompletion(prompt, 'You are a QA expert.');
-      
-      // Parse JSON response
-      let jsonStr = response.content;
-      const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[1];
-      }
-      
-      // Find JSON object in response
-      const jsonStartIdx = jsonStr.indexOf('{');
-      const jsonEndIdx = jsonStr.lastIndexOf('}');
-      if (jsonStartIdx !== -1 && jsonEndIdx !== -1) {
-        jsonStr = jsonStr.slice(jsonStartIdx, jsonEndIdx + 1);
-      }
+    // No fallback: if the model call or its JSON fails, the error goes back to the queue for a retry
+    const response = await llm.generateCompletion(prompt, 'You are a QA expert.');
 
-      const result = JSON.parse(jsonStr.trim());
-
-      return {
-        scores: {
-          requirementsAlignment: result.scores?.requirementsAlignment ?? 70,
-          researchAccuracy: result.scores?.researchAccuracy ?? 70,
-          difficultyMatch: result.scores?.difficultyMatch ?? 70,
-          uniqueness: result.scores?.uniqueness ?? 70,
-          clarityGrammar: result.scores?.clarityGrammar ?? 70,
-          industryStandardsComparison: result.scores?.industryStandardsComparison ?? 70,
-        },
-        decision: result.decision ?? 'approved',
-        feedback: result.feedback ?? {
-          issues: [],
-          requiredChanges: [],
-          qualityGaps: [],
-          suggestions: [],
-        },
-      };
-    } catch (error) {
-      logger.error(`${this.name}: LLM evaluation failed`, error);
-      // Default to approval if evaluation fails
-      return {
-        scores: {
-          requirementsAlignment: 80,
-          researchAccuracy: 80,
-          difficultyMatch: 80,
-          uniqueness: 80,
-          clarityGrammar: 80,
-          industryStandardsComparison: 80,
-        },
-        decision: 'approved',
-        feedback: {
-          issues: [],
-          requiredChanges: [],
-          qualityGaps: [],
-          suggestions: [],
-        },
-      };
+    // Parse JSON response
+    let jsonStr = response.content;
+    const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1];
     }
+
+    // Find JSON object in response
+    const jsonStartIdx = jsonStr.indexOf('{');
+    const jsonEndIdx = jsonStr.lastIndexOf('}');
+    if (jsonStartIdx !== -1 && jsonEndIdx !== -1) {
+      jsonStr = jsonStr.slice(jsonStartIdx, jsonEndIdx + 1);
+    }
+
+    const result = JSON.parse(jsonStr.trim());
+
+    return {
+      scores: requireScores(result.scores, JUDGE_SCORE_KEYS),
+      decision: result.decision ?? 'approved',
+      feedback: result.feedback ?? {
+        issues: [],
+        requiredChanges: [],
+        qualityGaps: [],
+        suggestions: [],
+      },
+    };
   }
 
   /**
