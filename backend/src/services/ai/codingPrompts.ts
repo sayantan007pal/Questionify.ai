@@ -185,43 +185,8 @@ CRITICAL INSTRUCTIONS:
 // ===========================================
 // 3b. Single Coding Question Prompt (Preferred - one at a time for reliability)
 // ===========================================
-export const CODING_SINGLE_QUESTION_PROMPT = `You are a coding assistant that generates exactly ONE original algorithmic problem with working solutions in five programming languages.
-
-## CONTEXT FROM JOB DESCRIPTION
-Target Company: {{targetCompany}}
-Role: {{targetRole}}
-Experience Level: {{experienceLevel}}
-Required Topics: {{requiredTopics}}
-Preferred Languages: {{preferredLanguages}}
-
-## RESEARCH INSIGHTS (Patterns to AVOID copying)
-Existing Problems Found (DO NOT COPY):
-{{existingProblems}}
-
-Common Patterns in Industry:
-{{commonPatterns}}
-
-Coverage Gaps (opportunities for original questions):
-{{coverageGaps}}
-
-## ALREADY GENERATED QUESTIONS (DO NOT DUPLICATE)
-{{alreadyGenerated}}
-
----
-
-## YOUR TASK
-Generate exactly 1 ORIGINAL coding problem that:
-1. Matches the JD requirements above
-2. Is INSPIRED BY but NOT COPIED from existing problems
-3. Tests the candidate's understanding of: {{targetTopics}}
-4. Follows competitive programming standards (LeetCode/Codeforces style)
-5. Target difficulty: {{difficultyLevel}}
-6. MUST BE DIFFERENT from already generated questions (different topic/approach)
-7. This is question {{questionNumber}} of {{totalQuestions}} - ensure topic diversity
-
----
-
-### TARGET JSON SCHEMA
+// Output format for one question: used when generating and when regenerating, so both return the same fields
+const SINGLE_QUESTION_FORMAT = `### TARGET JSON SCHEMA
 Return a SINGLE JSON object (not an array):
 {
   "question_id": "<descriptive-slug-with-numbers>",
@@ -290,6 +255,44 @@ CRITICAL INSTRUCTIONS:
 5. Each solution must be syntactically correct and complete.
 6. Generate exactly 1 question.
 7. Validate your JSON output is parseable before responding.`;
+
+export const CODING_SINGLE_QUESTION_PROMPT = `You are a coding assistant that generates exactly ONE original algorithmic problem with working solutions in five programming languages.
+
+## CONTEXT FROM JOB DESCRIPTION
+Target Company: {{targetCompany}}
+Role: {{targetRole}}
+Experience Level: {{experienceLevel}}
+Required Topics: {{requiredTopics}}
+Preferred Languages: {{preferredLanguages}}
+
+## RESEARCH INSIGHTS (Patterns to AVOID copying)
+Existing Problems Found (DO NOT COPY):
+{{existingProblems}}
+
+Common Patterns in Industry:
+{{commonPatterns}}
+
+Coverage Gaps (opportunities for original questions):
+{{coverageGaps}}
+
+## ALREADY GENERATED QUESTIONS (DO NOT DUPLICATE)
+{{alreadyGenerated}}
+
+---
+
+## YOUR TASK
+Generate exactly 1 ORIGINAL coding problem that:
+1. Matches the JD requirements above
+2. Is INSPIRED BY but NOT COPIED from existing problems
+3. Tests the candidate's understanding of: {{targetTopics}}
+4. Follows competitive programming standards (LeetCode/Codeforces style)
+5. Target difficulty: {{difficultyLevel}}
+6. MUST BE DIFFERENT from already generated questions (different topic/approach)
+7. This is question {{questionNumber}} of {{totalQuestions}} - ensure topic diversity
+
+---
+
+${SINGLE_QUESTION_FORMAT}`;
 
 // ===========================================
 // 4. Coding Judge Evaluation Prompt
@@ -393,7 +396,11 @@ Target Difficulty: {{difficultyLevel}}
 6. Remain ORIGINAL (do not copy from known problems)
 7. Maintain the specified difficulty level
 
-Generate an IMPROVED version of this question. Return ONLY ONE valid JSON object following the exact schema (single object, NOT an array).`;
+Generate an IMPROVED version of this question: a complete question with all its fields, not only the parts you changed.
+
+---
+
+${SINGLE_QUESTION_FORMAT}`;
 
 /**
  * Helper function to fill prompt templates with variables
