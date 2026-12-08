@@ -42,7 +42,7 @@ export class Judge0Service {
   }
 
   /**
-   * Execute a solution for a single language against all test cases
+   * Execute a solution for a single language against every test case, stopping at the first failure
    */
   async executeSolution(
     code: string,
@@ -59,23 +59,38 @@ export class Judge0Service {
       return { language, status: 'skipped' };
     }
 
-    // Test against the first test case to validate
-    const testCase = testCases[0];
-    if (!testCase) {
+    if (testCases.length === 0) {
       return { language, status: 'skipped' };
     }
 
-    try {
-      const result = await this.submitAndWait(code, languageId, testCase.input, testCase.expectedOutput);
-      return { ...result, language };
-    } catch (error) {
-      logger.error(`Judge0: Execution failed for ${language}:`, error);
-      return {
-        language,
-        status: 'runtime_error',
-        error: error instanceof Error ? error.message : 'Execution failed',
-      };
+    let totalTimeMs = 0;
+    for (let i = 0; i < testCases.length; i++) {
+      const testCase = testCases[i];
+      try {
+        const result = await this.submitAndWait(code, languageId, testCase.input, testCase.expectedOutput);
+        totalTimeMs += result.executionTimeMs ?? 0;
+        if (result.status !== 'accepted') {
+          return { ...result, language, testsRun: i + 1, testsPassed: i };
+        }
+      } catch (error) {
+        logger.error(`Judge0: Execution failed for ${language} on test ${testCase.id}:`, error);
+        return {
+          language,
+          status: 'runtime_error',
+          error: error instanceof Error ? error.message : 'Execution failed',
+          testsRun: i + 1,
+          testsPassed: i,
+        };
+      }
     }
+
+    return {
+      language,
+      status: 'accepted',
+      executionTimeMs: totalTimeMs,
+      testsRun: testCases.length,
+      testsPassed: testCases.length,
+    };
   }
 
   /**

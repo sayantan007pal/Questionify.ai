@@ -34,6 +34,8 @@ export interface ICodingEvaluationEntry {
     actualOutput?: string;
     error?: string;
     executionTimeMs?: number;
+    testsRun?: number;
+    testsPassed?: number;
   }>;
   evaluatedAt: Date;
 }
@@ -131,6 +133,8 @@ const executionResultSchema = new Schema(
     actualOutput: { type: String },
     error: { type: String },
     executionTimeMs: { type: Number },
+    testsRun: { type: Number },
+    testsPassed: { type: Number },
   },
   { _id: false }
 );
