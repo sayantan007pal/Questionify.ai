@@ -1,6 +1,5 @@
 import { Generation, Question, Conversation, IGenerationDocument, IQuestionDocument, RequestTracking } from '../../models';
-import { aiAgentService, GeneratedQuestion, TopicExtractionResult } from '../ai';
-import { webResearchService, ResearchResult } from '../research';
+import { aiAgentService, TopicExtractionResult } from '../ai';
 import { getQueueProvider, getPubSubProvider } from '../../providers/cloud';
 import config from '../../config';
 import logger from '../../config/logger';
@@ -39,112 +38,6 @@ export class GenerationOrchestrator {
   }
 
   /**
-   * Start a new generation process
-   */
-  async startGeneration(generationId: string): Promise<void> {
-    logger.info(`Starting generation process for: ${generationId}`);
-
-    const generation = await Generation.findById(generationId);
-    if (!generation) {
-      throw AppError.notFound('Generation not found');
-    }
-
-    try {
-      // Update status to processing
-      await this.updateStatus(generationId, {
-        status: 'researching',
-        progress: 5,
-      });
-
-      // Step 1: Extract topics from source content
-      const topicAnalysis = await this.extractTopics(generation);
-      await this.updateProgress(generationId, 15);
-
-      // Step 2: Check if clarification is needed
-      const needsClarification = await this.checkClarification(generation, topicAnalysis);
-      
-      if (needsClarification) {
-        await this.updateStatus(generationId, {
-          status: 'clarifying',
-          progress: 20,
-        });
-        return; // Wait for user input
-      }
-
-      // Step 3: Perform web research
-      await this.updateStatus(generationId, {
-        status: 'researching',
-        progress: 25,
-      });
-      
-      const research = await this.performResearch(generation);
-      await this.updateProgress(generationId, 40);
-
-      // Step 4: Generate questions
-      await this.updateStatus(generationId, {
-        status: 'generating',
-        progress: 50,
-      });
-      
-      const questions = await this.generateQuestions(
-        generation,
-        topicAnalysis,
-        research
-      );
-      await this.updateProgress(generationId, 75);
-
-      // Step 5: Quality check
-      const qualityResult = await aiAgentService.checkQuality(
-        questions,
-        research.rawContent.substring(0, 5000)
-      );
-      await this.updateProgress(generationId, 85);
-
-      // Step 6: Save questions to database
-      await this.saveQuestions(generationId, questions);
-      await this.updateProgress(generationId, 95);
-
-      // Step 7: Mark as completed
-      await this.updateStatus(generationId, {
-        status: 'completed',
-        progress: 100,
-      });
-
-      logger.info(`Generation completed successfully: ${generationId}`);
-    } catch (error) {
-      logger.error(`Generation failed for ${generationId}:`, error);
-      
-      await this.updateStatus(generationId, {
-        status: 'failed',
-        progress: 0,
-        message: error instanceof Error ? error.message : 'Unknown error occurred',
-      });
-
-      throw error;
-    }
-  }
-
-  /**
-   * Queue a generation job for async processing
-   */
-  async queueGenerationJob(generationId: string): Promise<string> {
-    try {
-      const queue = getQueueProvider();
-      
-      return await queue.sendMessage(config.queue.generationQueueUrl!, {
-        type: 'generation',
-        generationId,
-        timestamp: new Date().toISOString(),
-      });
-    } catch (error) {
-      logger.warn('Queue not available, processing synchronously');
-      // If queue is not available, start synchronously
-      await this.startGeneration(generationId);
-      return 'sync';
-    }
-  }
-
-  /**
    * Extract topics from source content
    */
   private async extractTopics(
@@ -172,116 +65,6 @@ export class GenerationOrchestrator {
     );
 
     return result;
-  }
-
-  /**
-   * Check if clarification is needed
-   */
-  private async checkClarification(
-    generation: IGenerationDocument,
-    topicAnalysis: TopicExtractionResult
-  ): Promise<boolean> {
-    const contentSummary = `
-Topic: ${topicAnalysis.overallTheme}
-Sub-topics: ${topicAnalysis.topics.map(t => t.name).join(', ')}
-Estimated questions: ${topicAnalysis.estimatedQuestionCount}
-    `.trim();
-
-    const result = await aiAgentService.checkClarificationNeeded(
-      generation.requirements.topic,
-      generation.requirements.useCase,
-      generation.requirements.difficultyLevel,
-      contentSummary
-    );
-
-    if (result.needsClarification) {
-      // Check if conversation already exists (from clarification flow)
-      const existingConversation = await Conversation.findOne({ generationId: generation._id });
-      
-      if (!existingConversation) {
-        // Create conversation with clarifying questions only if one doesn't exist
-        const conversation = new Conversation({
-          generationId: generation._id,
-          messages: [{
-            role: 'assistant',
-            content: result.questions.join('\n\n'),
-            timestamp: new Date(),
-          }],
-        });
-        await conversation.save();
-      }
-    }
-
-    return result.needsClarification;
-  }
-
-  /**
-   * Perform web research
-   */
-  private async performResearch(
-    generation: IGenerationDocument
-  ): Promise<ResearchResult> {
-    return webResearchService.performComprehensiveResearch(
-      generation.requirements.topic,
-      generation.requirements.difficultyLevel,
-      generation.requirements.useCase
-    );
-  }
-
-  /**
-   * Generate questions using AI
-   */
-  private async generateQuestions(
-    generation: IGenerationDocument,
-    topicAnalysis: TopicExtractionResult,
-    research: ResearchResult
-  ): Promise<GeneratedQuestion[]> {
-    const researchSummary = await webResearchService.getResearchSummary(research);
-
-    const result = await aiAgentService.synthesizeQuestions(
-      topicAnalysis,
-      researchSummary,
-      {
-        topic: generation.requirements.topic,
-        useCase: generation.requirements.useCase,
-        difficulty: generation.requirements.difficultyLevel,
-        questionTypes: generation.requirements.questionTypes,
-        questionCount: generation.requirements.questionsPerFile,
-        additionalInstructions: generation.requirements.additionalInstructions,
-      }
-    );
-
-    // Validate that AI returned questions array
-    if (!result || !result.questions || !Array.isArray(result.questions)) {
-      logger.error('AI returned invalid questions structure:', JSON.stringify(result).substring(0, 500));
-      throw new Error('AI failed to generate valid questions array');
-    }
-
-    logger.info(`Generated ${result.questions.length} questions successfully`);
-    return result.questions;
-  }
-
-  /**
-   * Save generated questions to database
-   */
-  private async saveQuestions(
-    generationId: string,
-    questions: GeneratedQuestion[]
-  ): Promise<IQuestionDocument[]> {
-    const questionDocs = questions.map((q, index) => ({
-      generationId: new mongoose.Types.ObjectId(generationId),
-      content: q.content,
-      type: q.type,
-      difficulty: q.difficulty,
-      concept: q.concept,
-      explanation: q.explanation,
-      options: q.options,
-      correctAnswer: q.correctAnswer,
-      isEdited: false,
-      order: index,
-    }));
-
-    return Question.insertMany(questionDocs);
   }
 
   /**
@@ -315,30 +98,6 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
       // PubSub might not be available in development
       logger.debug('PubSub not available for status update');
     }
-  }
-
-  /**
-   * Update generation progress
-   */
-  private async updateProgress(generationId: string, progress: number): Promise<void> {
-    await Generation.findByIdAndUpdate(generationId, { progress });
-  }
-
-  /**
-   * Continue generation after clarification
-   */
-  async continueAfterClarification(generationId: string): Promise<void> {
-    const generation = await Generation.findById(generationId);
-    if (!generation) {
-      throw AppError.notFound('Generation not found');
-    }
-
-    if (generation.status !== 'clarifying') {
-      throw AppError.badRequest('Generation is not in clarifying state');
-    }
-
-    // Resume the generation process
-    await this.startGeneration(generationId);
   }
 
   /**

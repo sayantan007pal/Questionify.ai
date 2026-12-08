@@ -52,41 +52,6 @@ CRITICAL INSTRUCTIONS:
 Required JSON structure:
 {"topics":[{"name":"string","subTopics":["string"],"keyTerms":["string"],"relationships":["string"],"misconceptions":["string"]}],"overallTheme":"string","suggestedDifficulty":"easy|medium|hard","estimatedQuestionCount":number}`;
 
-export const CLARIFICATION_PROMPT = `Based on the user's input, determine if you ABSOLUTELY need any clarification to generate high-quality questions. 
-
-User's requirements:
-- Topic: {{topic}}
-- Use Case: {{useCase}}
-- Difficulty: {{difficulty}}
-- Source Content Summary: {{contentSummary}}
-
-CRITICAL: You should ONLY set needsClarification to true if:
-1. The topic is completely missing or too vague to understand (e.g., just "science" with no context)
-2. The source content is empty or makes no sense
-3. There's a direct contradiction in requirements
-
-You should set needsClarification to FALSE and proceed with generation if:
-- You have a topic, use case, and difficulty level specified
-- There is source content to analyze
-- The requirements are reasonably clear (even if not perfectly specified)
-
-Default to proceeding with generation. Users can always request regeneration with different parameters later.
-
-If you truly need clarification, ask only 1-2 essential questions strictly strictly related to the TOPIC or SCOPE.
-DO NOT ask about target audience, format, or general preferences unless they fundamentally define what subject matter to research.
-DO NOT ask for the number of questions or question count (this is already defined).
-Your goal is strictly to ensure the Research Agent searches for the correct information.
-
-CRITICAL INSTRUCTIONS:
-1. OUTPUT ONLY VALID JSON.
-2. DO NOT wrap in markdown code blocks like \`\`\`json.
-3. DO NOT include any introductory or concluding text.
-4. Ensure all keys and string values are properly double-quoted.
-5. The output must be a single, parseable JSON object.
-
-Required JSON structure:
-{"needsClarification":boolean,"questions":["string"],"reasoning":"string"}`;
-
 export const RESEARCH_ANALYSIS_PROMPT = `Analyze the following search results to understand existing question patterns and ensure we create unique questions.
 
 Search Results:
@@ -150,32 +115,6 @@ CRITICAL INSTRUCTIONS:
 Your payload MUST be a single object with a "questions" key containing the array of questions.
 Required JSON structure:
 {"questions":[{"content":"string","type":"mcq|short_answer|long_answer|true_false|fill_blank","difficulty":"easy|medium|hard","concept":"string","explanation":"string","options":[{"text":"string","isCorrect":boolean}],"correctAnswer":"string"}]}`;
-
-export const QUALITY_CHECK_PROMPT = `Review the following generated questions for quality and uniqueness.
-
-Generated Questions:
-{{questions}}
-
-Original Research (to check for plagiarism):
-{{researchResults}}
-
-Evaluate each question on:
-1. Uniqueness (not copied from existing sources): 1-10
-2. Clarity (unambiguous wording): 1-10
-3. Depth (tests understanding vs recall): 1-10
-4. Difficulty alignment: 1-10
-5. Concept coverage: 1-10
-
-CRITICAL INSTRUCTIONS:
-1. OUTPUT ONLY VALID JSON.
-2. DO NOT wrap in markdown code blocks like \`\`\`json.
-3. DO NOT include any introductory or concluding text.
-4. Ensure all keys and string values are properly double-quoted.
-5. The output must be a single, parseable JSON object.
-6. Keep feedback concise and direct.
-
-Required JSON structure:
-{"overallScore":number,"questionsNeedingRevision":[number],"evaluations":[{"questionIndex":number,"uniqueness":number,"clarity":number,"depth":number,"difficultyAlignment":number,"conceptCoverage":number,"issues":["string"],"suggestions":["string"]}],"missingConcepts":["string"],"overallFeedback":"string"}`;
 
 export const REFINEMENT_PROMPT = `Refine the following question based on user feedback.
 

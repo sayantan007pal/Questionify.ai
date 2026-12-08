@@ -3,9 +3,7 @@ import { ILLMOptions, ILLMResponse } from '../../types';
 import {
   SYSTEM_PROMPT,
   TOPIC_EXTRACTION_PROMPT,
-  CLARIFICATION_PROMPT,
   QUESTION_SYNTHESIS_PROMPT,
-  QUALITY_CHECK_PROMPT,
   REFINEMENT_PROMPT,
   CONVERSATION_PROMPT,
   fillPromptTemplate,
@@ -27,15 +25,6 @@ export interface TopicExtractionResult {
   overallTheme: string;
   suggestedDifficulty: string;
   estimatedQuestionCount: number;
-}
-
-/**
- * Clarification result
- */
-export interface ClarificationResult {
-  needsClarification: boolean;
-  questions: string[];
-  reasoning: string;
 }
 
 /**
@@ -65,26 +54,6 @@ export interface GeneratedQuestion {
   explanation?: string;
   options?: Array<{ text: string; isCorrect: boolean }>;
   correctAnswer?: string;
-}
-
-/**
- * Quality check result
- */
-export interface QualityCheckResult {
-  overallScore: number;
-  questionsNeedingRevision: number[];
-  evaluations: Array<{
-    questionIndex: number;
-    uniqueness: number;
-    clarity: number;
-    depth: number;
-    difficultyAlignment: number;
-    conceptCoverage: number;
-    issues: string[];
-    suggestions: string[];
-  }>;
-  missingConcepts: string[];
-  overallFeedback: string;
 }
 
 /**
@@ -141,27 +110,6 @@ export class AIAgentService {
     return this.generateAndParseJSON<TopicExtractionResult>(prompt, SYSTEM_PROMPT, {
       maxTokens: 4000, // a short topic list; gpt-4o rejects anything above 16384
     });
-  }
-
-  /**
-   * Check if clarification is needed
-   */
-  async checkClarificationNeeded(
-    topic: string,
-    useCase: string,
-    difficulty: string,
-    contentSummary: string
-  ): Promise<ClarificationResult> {
-    logger.info('Checking if clarification is needed');
-
-    const prompt = fillPromptTemplate(CLARIFICATION_PROMPT, {
-      topic,
-      useCase,
-      difficulty,
-      contentSummary: contentSummary.substring(0, 2000),
-    });
-
-    return this.generateAndParseJSON<ClarificationResult>(prompt);
   }
 
   /**
@@ -273,25 +221,6 @@ Format your response as a friendly message with numbered questions.`;
     return this.generateAndParseJSON<{ questions: GeneratedQuestion[] }>(prompt, SYSTEM_PROMPT, {
       maxTokens: 8000,
       temperature: 0.7,
-    });
-  }
-
-  /**
-   * Check quality of generated questions
-   */
-  async checkQuality(
-    questions: GeneratedQuestion[],
-    researchResults: string
-  ): Promise<QualityCheckResult> {
-    logger.info('Checking question quality');
-
-    const prompt = fillPromptTemplate(QUALITY_CHECK_PROMPT, {
-      questions: JSON.stringify(questions),
-      researchResults,
-    });
-
-    return this.generateAndParseJSON<QualityCheckResult>(prompt, SYSTEM_PROMPT, {
-      maxTokens: 8000
     });
   }
 

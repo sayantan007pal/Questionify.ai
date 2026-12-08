@@ -29,7 +29,6 @@ echo "✅ Created S3 bucket: questionify-files"
 # ===========================================
 echo "Creating Dead Letter Queues..."
 
-awslocal sqs create-queue --queue-name generation-queue-dlq
 awslocal sqs create-queue --queue-name file-generation-queue-dlq
 awslocal sqs create-queue --queue-name research-requests-queue-dlq
 awslocal sqs create-queue --queue-name question-generation-queue-dlq
@@ -49,12 +48,6 @@ echo "Creating main SQS queues with DLQ policies..."
 create_queue() {
   awslocal sqs create-queue "$@" 2>&1 | grep -v "QueueAlreadyExists" || true
 }
-
-# V1 Queues (existing)
-create_queue --queue-name generation-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
-  "VisibilityTimeout": "300"
-}'
 
 create_queue --queue-name file-generation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:file-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
@@ -107,24 +100,6 @@ awslocal sns create-topic --name generation-events 2>/dev/null || true
 awslocal sns create-topic --name agent-events 2>/dev/null || true
 
 echo "✅ Created SNS topics"
-
-# ===========================================
-# SNS Subscriptions
-# ===========================================
-echo "Setting up SNS subscriptions..."
-
-GENERATION_QUEUE_ARN=$(awslocal sqs get-queue-attributes \
-  --queue-url http://localhost:4566/000000000000/generation-queue \
-  --attribute-names QueueArn \
-  --query 'Attributes.QueueArn' \
-  --output text)
-
-awslocal sns subscribe \
-  --topic-arn arn:aws:sns:ap-south-1:000000000000:generation-events \
-  --protocol sqs \
-  --notification-endpoint $GENERATION_QUEUE_ARN
-
-echo "✅ Subscribed generation-queue to generation-events topic"
 
 # ===========================================
 # Summary
