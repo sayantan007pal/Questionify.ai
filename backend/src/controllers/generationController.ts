@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Generation, Conversation, Question, RequestTracking, CodingQuestion } from '../models';
+import { Generation, Conversation, Question, RequestTracking, CodingQuestion, GeneratedFile } from '../models';
 import { RequestStatus } from '../models/RequestTracking';
 import { generationOrchestrator } from '../services';
 import { asyncHandler } from '../middleware';
@@ -8,7 +8,7 @@ import logger from '../config/logger';
 import config from '../config';
 import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
-import { getQueueProvider } from '../providers/cloud';
+import { getQueueProvider, getStorageProvider } from '../providers/cloud';
 import { createJDAnalysisRequest } from '../types/messageTypes';
 import { JDRequirementsSchema } from '../types/codingQuestionTypes';
 
@@ -349,9 +349,22 @@ export const deleteGeneration = asyncHandler(async (req: Request, res: Response)
     throw AppError.notFound('Generation not found');
   }
 
-  // Also delete related conversation and questions
-  await Conversation.deleteOne({ generationId: id });
-  // Questions will be deleted by the question controller or cascade
+  // Remove everything that belongs to this generation, stored files included
+  const files = await GeneratedFile.find({ generationId: id }, { s3Key: 1 }).lean();
+  for (const file of files) {
+    try {
+      await getStorageProvider().delete(file.s3Key);
+    } catch (error) {
+      logger.warn(`Failed to delete file from storage: ${file.s3Key}`);
+    }
+  }
+  await Promise.all([
+    Conversation.deleteOne({ generationId: id }),
+    Question.deleteMany({ generationId: id }),
+    CodingQuestion.deleteMany({ generationId: id }),
+    RequestTracking.deleteMany({ generationId: id }),
+    GeneratedFile.deleteMany({ generationId: id }),
+  ]);
 
   logger.info(`Generation deleted: ${id}`);
 
