@@ -162,6 +162,9 @@ export class QuestionGenerationAgent extends BaseAgent {
     const validation = QuestionRejectedMessageSchema.safeParse(message.body);
     if (!validation.success) {
       logger.error(`${this.name}: Invalid QUESTION_REJECTED schema`, validation.error);
+      // It cannot be regenerated from a broken message: count it as stuck so the request still finishes
+      const { requestId, questionId } = (message.body ?? {}) as { requestId?: string; questionId?: string };
+      if (requestId && questionId) await recordQuestionStuck(requestId, questionId);
       return;
     }
 
