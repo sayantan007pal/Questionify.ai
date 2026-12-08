@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { Conversation, Generation } from '../models';
-import { aiAgentService, generationOrchestrator } from '../services';
+import { aiAgentService } from '../services';
 import { asyncHandler } from '../middleware';
 import { AppError } from '../utils';
 import logger from '../config/logger';
@@ -164,28 +164,7 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
 
   logger.info(`Conversation round ${conversation.clarificationStatus.roundsCompleted} completed for generation: ${generationId}`);
 
-  // Auto-trigger generation when clarification is complete
   const isReadyToGenerate = conversation.isReadyToGenerate();
-  let autoStarted = false;
-  
-  if (isReadyToGenerate) {
-    // Check if generation is still in clarifying status (not already started)
-    const currentGen = await Generation.findById(generationId);
-    if (currentGen && currentGen.status === 'clarifying') {
-      try {
-        await generationOrchestrator.queueGenerationJob(generationId);
-        await Generation.findByIdAndUpdate(generationId, { 
-          status: 'researching', 
-          progress: 25 
-        });
-        autoStarted = true;
-        logger.info(`Auto-triggered generation for ${generationId}`);
-      } catch (error) {
-        logger.warn(`Failed to auto-trigger generation for ${generationId}:`, error);
-        // Don't fail the request if auto-trigger fails
-      }
-    }
-  }
 
   res.json({
     success: true,
@@ -195,7 +174,6 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
       conversation,
       clarificationStatus: conversation.clarificationStatus,
       readyToGenerate: isReadyToGenerate,
-      autoStarted,
     },
   });
 });
