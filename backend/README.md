@@ -34,8 +34,8 @@ Copy `.env.example` to `.env` and configure your settings.
 # Start LocalStack (S3, SQS, SNS)
 cd infrastructure/localstack && docker-compose up -d
 
-# Create SQS queue (if not auto-created)
-aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name generation-queue --region us-east-1
+# Create queues, topics and bucket (if not auto-created)
+../infrastructure/localstack/init-aws.sh
 
 # Run API server
 npm run dev
@@ -84,10 +84,11 @@ Before question generation, users must complete a clarification process:
 | Script | Description |
 |--------|-------------|
 | `npm run dev` | Start API server with hot-reload |
-| `npm run worker` | Start SQS worker with hot-reload |
+| `npm run worker:agents` | Start the text agent workers with hot-reload |
+| `npm run worker:coding-agents` | Start the coding agent workers with hot-reload |
 | `npm run build` | Compile TypeScript to JavaScript |
 | `npm start` | Run production API server |
-| `npm run start:worker` | Run production worker |
+| `npm run start:worker:agents` | Run production text agent workers |
 | `npm run typecheck` | Type-check without emitting |
 | `npm run lint` | Run ESLint |
 | `npm test` | Run tests with coverage |
@@ -111,7 +112,6 @@ cd infrastructure/localstack && docker-compose up -d
 
 # Or manually:
 aws --endpoint-url=http://localhost:4566 s3 mb s3://questionify-files --region us-east-1
-aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name generation-queue --region us-east-1
 aws --endpoint-url=http://localhost:4566 sns create-topic --name generation-events --region us-east-1
 ```
 
@@ -136,6 +136,6 @@ aws --endpoint-url=http://localhost:4566 s3 cp \
 | Issue | Solution |
 |-------|----------|
 | `NoSuchBucket` | Run: `aws --endpoint-url=http://localhost:4566 s3 mb s3://questionify-files --region us-east-1` |
-| `QueueDoesNotExist` | Run: `aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name generation-queue --region us-east-1` |
+| `QueueDoesNotExist` | Run: `infrastructure/localstack/init-aws.sh` |
 | `Topic does not exist` | Run: `aws --endpoint-url=http://localhost:4566 sns create-topic --name generation-events --region us-east-1` |
 

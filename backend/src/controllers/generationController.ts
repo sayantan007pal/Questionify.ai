@@ -295,42 +295,22 @@ export const startGeneration = asyncHandler(async (req: Request, res: Response) 
     );
   }
 
-  // Use V2 multi-agent flow if queue is configured, otherwise fallback to V1
-  if (config.queue.researchQueueUrl) {
-    // V2 Multi-Agent Flow: enables incremental question saving
-    logger.info(`Starting V2 multi-agent generation for: ${id}`);
-    const { requestId } = await generationOrchestrator.startMultiAgentGeneration(id);
-    
-    logger.info(`V2 generation started: ${id}, requestId: ${requestId}`);
+  // V2 Multi-Agent Flow: enables incremental question saving
+  logger.info(`Starting V2 multi-agent generation for: ${id}`);
+  const { requestId } = await generationOrchestrator.startMultiAgentGeneration(id);
+  
+  logger.info(`V2 generation started: ${id}, requestId: ${requestId}`);
 
-    res.json({
-      success: true,
-      data: {
-        generationId: id,
-        requestId,
-        status: 'queued',
-        mode: 'v2-multi-agent',
-      },
-      message: 'Generation started (V2 multi-agent flow)',
-    });
-  } else {
-    // V1 Fallback: synchronous batch processing
-    logger.info(`Starting V1 synchronous generation for: ${id} (queue not configured)`);
-    const jobId = await generationOrchestrator.queueGenerationJob(id);
-
-    logger.info(`V1 generation started: ${id}, job: ${jobId}`);
-
-    res.json({
-      success: true,
-      data: {
-        generationId: id,
-        jobId,
-        status: 'queued',
-        mode: 'v1-synchronous',
-      },
-      message: 'Generation started',
-    });
-  }
+  res.json({
+    success: true,
+    data: {
+      generationId: id,
+      requestId,
+      status: 'queued',
+      mode: 'v2-multi-agent',
+    },
+    message: 'Generation started (V2 multi-agent flow)',
+  });
 });
 
 /**

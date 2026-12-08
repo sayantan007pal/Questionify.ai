@@ -32,7 +32,7 @@ export class SQSQueueProvider implements IQueueProvider {
   }
 
   isAvailable(): boolean {
-    return !!config.queue.generationQueueUrl;
+    return !!(config.queue.researchQueueUrl || config.codingQueue.jdAnalysisQueueUrl);
   }
 
   async sendMessage(queueUrl: string, message: Record<string, unknown>): Promise<string> {
