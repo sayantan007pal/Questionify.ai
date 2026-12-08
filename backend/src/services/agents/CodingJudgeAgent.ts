@@ -131,15 +131,18 @@ export class CodingJudgeAgent extends BaseAgent {
 
       logger.info(`${this.name}: Score for ${msg.questionId}: ${overallScore} (threshold: ${this.qualityThreshold})`);
 
-      // 4. Approve or reject
-      if (overallScore >= this.qualityThreshold) {
+      // 4. Approve or reject. A solution that fails its own tests is never approved, whatever the score
+      const runIssues = executionIssues(executionResults);
+      const approved = overallScore >= this.qualityThreshold && runIssues.length === 0;
+      if (approved) {
         await this.approveQuestion(msg, question, judgeScore, executionResults);
       } else {
-        await this.rejectQuestion(msg, question, judgeScore, evaluation.feedback, jdRequirements, researchData);
+        const feedback = { ...evaluation.feedback, issues: [...runIssues, ...(evaluation.feedback.issues ?? [])] };
+        await this.rejectQuestion(msg, question, judgeScore, feedback, jdRequirements, researchData);
       }
 
       // 5. Update tracking
-      await this.updateRequestTracking(msg.requestId, overallScore >= this.qualityThreshold);
+      await this.updateRequestTracking(msg.requestId, approved);
 
       const processingTime = Date.now() - startTime;
       this.recordProcessingSuccess(processingTime);
@@ -342,6 +345,21 @@ export class CodingJudgeAgent extends BaseAgent {
       logger.warn(`${this.name}: Failed to update request tracking`, error);
     }
   }
+}
+
+/** One high-severity issue per language whose reference solution did not pass every test case. */
+export function executionIssues(results?: CodeExecutionResult[]): CodingJudgeFeedback['issues'] {
+  return (results ?? [])
+    .filter((r) => r.status !== 'accepted' && r.status !== 'skipped')
+    .map((r) => ({
+      category: 'solution_error' as const,
+      severity: 'high' as const,
+      description:
+        `${r.language} solution: ${r.status}` +
+        (r.testsRun ? ` on test ${r.testsRun}` : '') +
+        (r.status === 'wrong_answer' ? ` (expected ${r.expectedOutput}, got ${r.actualOutput})` : '') +
+        (r.error ? ` (${r.error.substring(0, 200)})` : ''),
+    }));
 }
 
 let codingJudgeAgentInstance: CodingJudgeAgent | null = null;
