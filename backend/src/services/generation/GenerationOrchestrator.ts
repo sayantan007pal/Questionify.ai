@@ -407,11 +407,11 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
     const generation = await Generation.findOneAndUpdate(
       { 
         _id: generationId,
-        status: { $in: ['pending', 'clarifying'] } // Only allow start if pending/clarifying
+        status: { $in: ['pending', 'clarifying', 'failed'] } // 'failed' allows a retry
       },
       { 
-        status: 'researching', 
-        progress: 5 
+        $set: { status: 'researching', progress: 5 },
+        $unset: { errorMessage: 1 },
       },
       { new: true }
     );

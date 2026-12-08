@@ -40,3 +40,11 @@ export async function createRequest(totalQuestions: number, extra: Record<string
 
 export const tracking = (requestId: string) => RequestTracking.findOne({ requestId }).lean();
 export const generation = (id: string) => Generation.findById(id).lean();
+
+/** A real user and a valid JWT for API tests. */
+export async function createUser(tag = 'user') {
+  const { User } = await import('../../src/models');
+  const { generateToken } = await import('../../src/middleware/auth');
+  const user = await User.create({ email: `${tag}-${randomUUID().slice(0, 8)}@example.com`, name: `Test ${tag}`, passwordHash: 'password123!' });
+  return { user, userId: user._id, token: generateToken(user) };
+}
