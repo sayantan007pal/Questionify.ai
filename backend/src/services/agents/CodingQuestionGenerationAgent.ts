@@ -522,6 +522,15 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       return null;
     }
 
+    // A question can only be judged if every test has an expected output and every language has a solution
+    const missingSolutions = Object.entries(fixed.solutionCode).filter(([, code]) => !code.trim()).map(([lang]) => lang);
+    if (missingSolutions.length > 0 || fixed.testCases.some((tc) => !String(tc.expectedOutput).trim())) {
+      logger.warn(
+        `${this.name}: Question incomplete (missing solutions: ${missingSolutions.join(', ') || 'none'}, or a test without expected output), rejecting`
+      );
+      return null;
+    }
+
     // Normalize constraints if it's a string (LLM sometimes returns concatenated string)
     if (typeof fixed.constraints === 'string') {
       fixed.constraints = (fixed.constraints as string).split(/[;,]/).map((c: string) => c.trim()).filter(Boolean);
