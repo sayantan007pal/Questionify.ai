@@ -156,9 +156,9 @@ export const CodingJudgeFeedbackSchema = z.object({
       'solution_error',
       'difficulty_mismatch',
       'format_issue',
-    ]),
+    ]).catch('format_issue'), // the model sometimes invents a label; keep the issue, not the label
     description: z.string(),
-    severity: z.enum(['low', 'medium', 'high']),
+    severity: z.enum(['low', 'medium', 'high']).catch('medium'),
   })),
   requiredChanges: z.array(z.string()),
   suggestions: z.array(z.string()),
