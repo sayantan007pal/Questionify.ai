@@ -8,6 +8,8 @@ module.exports = {
   transform: {
     '^.+\\.ts$': ['ts-jest', {
       tsconfig: 'tsconfig.json',
+      // Transpile only, like `npm run dev`; type errors are caught by `npm run typecheck`.
+      diagnostics: false,
     }],
   },
   collectCoverageFrom: [
