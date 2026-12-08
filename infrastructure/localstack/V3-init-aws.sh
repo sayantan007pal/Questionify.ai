@@ -59,8 +59,12 @@ create_queue --queue-name coding-research-queue --attributes '{
 # Coding Question Generation Queue - receives CODING_RESEARCH_COMPLETE
 create_queue --queue-name coding-question-gen-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:coding-question-gen-queue-dlq\",\"maxReceiveCount\":\"5\"}",
-  "VisibilityTimeout": "600"
+  "VisibilityTimeout": "3600"
 }'
+# A generation run makes one AI call per question in a row, which can take far longer than 5 minutes.
+# The message must stay hidden for the whole run, or another worker starts the same run again.
+# set-queue-attributes also updates a queue that already exists (create_queue skips those).
+awslocal sqs set-queue-attributes --queue-url "http://localhost:4566/000000000000/coding-question-gen-queue" --attributes VisibilityTimeout=3600
 
 # Coding Judge Queue - evaluates generated questions
 create_queue --queue-name coding-judge-queue --attributes '{

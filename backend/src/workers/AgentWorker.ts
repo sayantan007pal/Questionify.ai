@@ -54,7 +54,8 @@ export class AgentWorker {
   private queueUrl: string;
   private isRunning = false;
   private pollInterval = 5000; // 5 seconds between polls
-  private maxMessagesPerPoll = 10;
+  // One at a time: a held message is invisible to other workers until this one finishes it
+  private maxMessagesPerPoll = 1;
   private waitTimeSeconds = 20; // Long polling
 
   constructor(agent: IAgent, queueUrl: string) {
@@ -80,14 +81,17 @@ export class AgentWorker {
     logger.info(`${this.agent.name} worker started, polling ${this.queueUrl}`);
 
     while (this.isRunning) {
+      let handled = 0;
       try {
-        await this.pollAndProcess();
+        handled = await this.pollAndProcess();
       } catch (error) {
         logger.error(`${this.agent.name} worker poll error:`, error);
       }
 
-      // Wait before next poll
-      await this.sleep(this.pollInterval);
+      // Pause only when there was nothing to do (or the poll failed)
+      if (handled === 0) {
+        await this.sleep(this.pollInterval);
+      }
     }
   }
 
@@ -103,7 +107,7 @@ export class AgentWorker {
   /**
    * Poll queue and process messages
    */
-  private async pollAndProcess(): Promise<void> {
+  private async pollAndProcess(): Promise<number> {
     const queue = getQueueProvider();
 
     try {
@@ -114,7 +118,7 @@ export class AgentWorker {
       );
 
       if (messages.length === 0) {
-        return;
+        return 0;
       }
 
       logger.info(`${this.agent.name} received ${messages.length} messages`);
@@ -135,9 +139,11 @@ export class AgentWorker {
           }
         }
       }
+      return messages.length;
     } catch (error) {
       if ((error as Error).message?.includes('Queue not configured')) {
         logger.debug(`${this.agent.name}: Queue not configured, skipping poll`);
+        return 0;
       } else {
         throw error;
       }

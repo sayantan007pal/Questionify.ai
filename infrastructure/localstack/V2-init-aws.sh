@@ -53,8 +53,12 @@ create_queue --queue-name research-requests-queue --attributes '{
 # Question Generation Agent Queue - receives research results, generates questions
 create_queue --queue-name question-generation-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:question-generation-queue-dlq\",\"maxReceiveCount\":\"5\"}",
-  "VisibilityTimeout": "300"
+  "VisibilityTimeout": "3600"
 }'
+# A generation run makes one AI call per question in a row, which can take far longer than 5 minutes.
+# The message must stay hidden for the whole run, or another worker starts the same run again.
+# set-queue-attributes also updates a queue that already exists (create_queue skips those).
+awslocal sqs set-queue-attributes --queue-url "http://localhost:4566/000000000000/question-generation-queue" --attributes VisibilityTimeout=3600
 
 # Judge Agent Queue - evaluates questions for quality
 create_queue --queue-name judge-evaluation-queue --attributes '{
