@@ -90,7 +90,7 @@ async function checkDatabaseHealth(): Promise<ComponentHealth> {
 async function checkQueueHealth(): Promise<ComponentHealth> {
   try {
     // Just check if queue provider is available
-    const queue = getQueueProvider();
+    getQueueProvider();
     return {
       status: 'up',
     };

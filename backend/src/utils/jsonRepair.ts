@@ -406,17 +406,6 @@ function closeTruncatedJson(jsonStr: string): string {
  * Find position of last complete JSON property (ends with ", or }})
  */
 function findLastCompleteProperty(jsonStr: string): number {
-  // Look for last occurrence of "},", "}", '"]', or complete value patterns
-  const patterns = [
-    /},\s*$/,
-    /"\s*}?\s*$/,
-    /\]\s*$/,
-    /\d\s*}?\s*$/,
-    /true\s*}?\s*$/,
-    /false\s*}?\s*$/,
-    /null\s*}?\s*$/,
-  ];
-
   // First, try to find the last complete object boundary
   let lastComplete = jsonStr.lastIndexOf('},');
   if (lastComplete !== -1) return lastComplete;

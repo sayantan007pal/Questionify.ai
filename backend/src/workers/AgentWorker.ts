@@ -4,6 +4,7 @@ import config from '../config';
 import logger from '../config/logger';
 import { CodingQuestion, Question } from '../models';
 import { markRequestFailed, recordQuestionStuck } from '../services/agents/requestCompletion';
+import { getResearchAgent, getQuestionGenerationAgent, getJudgeAgent } from '../services/agents';
 
 // Must match maxReceiveCount in the queues' redrive policy (infrastructure/localstack/*-init-aws.sh)
 export const MAX_RECEIVES = 5;
@@ -181,8 +182,6 @@ export function createAgentWorkers(): {
   judgeWorker: AgentWorker;
   feedbackWorker: AgentWorker;
 } {
-  const { getResearchAgent, getQuestionGenerationAgent, getJudgeAgent } = require('../services/agents');
-
   return {
     researchWorker: new AgentWorker(
       getResearchAgent(),

@@ -156,9 +156,9 @@ const generationSchema = new Schema<IGenerationDocument>(
   {
     timestamps: true,
     toJSON: {
-      transform: (_, ret) => {
-        ret.id = ret._id.toString();
-        ret.userId = ret.userId.toString();
+      transform: (_: unknown, ret: Record<string, unknown>) => {
+        ret.id = String(ret._id);
+        ret.userId = String(ret.userId);
         delete ret._id;
         delete ret.__v;
         return ret;

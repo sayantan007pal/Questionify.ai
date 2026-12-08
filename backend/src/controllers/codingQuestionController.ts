@@ -3,7 +3,6 @@ import { CodingQuestion, Generation, RequestTracking } from '../models';
 import { asyncHandler } from '../middleware';
 import { AppError } from '../utils';
 import { judge0Service } from '../services/code/Judge0Service';
-import logger from '../config/logger';
 import mongoose from 'mongoose';
 
 // Helper to cast param to string

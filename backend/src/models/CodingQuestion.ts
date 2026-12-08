@@ -289,9 +289,7 @@ const codingQuestionSchema = new Schema<ICodingQuestionDocument>(
         if (ret['generationId']) {
           ret['generationId'] = (ret['generationId'] as { toString(): string }).toString();
         }
-        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
         delete (ret as Record<string, unknown>)['_id'];
-        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
         delete (ret as Record<string, unknown>)['__v'];
         return ret;
       },
