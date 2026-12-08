@@ -95,10 +95,11 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
   }
 
   // Look up RequestTracking for accurate status (source of truth for multi-agent pipeline)
+  // Newest run: a retried generation also has the tracking records of its earlier, failed runs
   const tracking = await RequestTracking.findOne(
     { generationId: new mongoose.Types.ObjectId(id) },
     { status: 1, totalQuestions: 1, approvedQuestions: 1, rejectedQuestions: 1, stages: 1 }
-  );
+  ).sort({ createdAt: -1 });
 
   // Determine the correct question model based on questionCategory
   const isCodingGeneration = generation.questionCategory === 'coding';

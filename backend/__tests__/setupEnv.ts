@@ -7,6 +7,7 @@ process.env.LOG_LEVEL = 'error';
 // Fake queue URLs: tests mock the queue provider and must never reach a real queue.
 process.env.SQS_JUDGE_QUEUE_URL = 'http://localhost/test-judge-queue';
 process.env.SQS_FEEDBACK_QUEUE_URL = 'http://localhost/test-feedback-queue';
+process.env.SQS_RESEARCH_QUEUE_URL = 'http://localhost/test-research-queue';
 // Hermetic providers: identical in CI (no .env) and locally, and never reach a paid API.
 process.env.LLM_PROVIDER = 'ollama';
 process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:9';
