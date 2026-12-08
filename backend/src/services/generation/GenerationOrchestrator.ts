@@ -604,49 +604,6 @@ Estimated questions: ${topicAnalysis.estimatedQuestionCount}
     logger.info(`Published research request to queue for generation ${generationId}`);
   }
 
-  /**
-   * Get the status of a multi-agent generation request
-   */
-  async getMultiAgentRequestStatus(requestId: string): Promise<{
-    status: string;
-    progress: number;
-    totalQuestions: number;
-    approvedQuestions: number;
-    rejectedQuestions: number;
-    stuckQuestions: number;
-    stages: Record<string, unknown>;
-  } | null> {
-    const tracking = await RequestTracking.findOne({ requestId });
-    
-    if (!tracking) {
-      return null;
-    }
-
-    // Calculate overall progress based on stages
-    let progress = 0;
-    if (tracking.stages.clarification.status === 'completed') progress += 15;
-    if (tracking.stages.research.status === 'completed') progress += 25;
-    if (tracking.stages.generation.status === 'completed') progress += 30;
-    if (tracking.status === 'complete') {
-      progress = 100;
-    } else if (tracking.stages.review.status === 'in_progress') {
-      // Calculate based on approved questions
-      const reviewProgress = tracking.totalQuestions > 0 
-        ? (tracking.approvedQuestions / tracking.totalQuestions) * 30
-        : 0;
-      progress = 70 + Math.round(reviewProgress);
-    }
-
-    return {
-      status: tracking.status,
-      progress,
-      totalQuestions: tracking.totalQuestions,
-      approvedQuestions: tracking.approvedQuestions,
-      rejectedQuestions: tracking.rejectedQuestions,
-      stuckQuestions: tracking.stuckQuestions,
-      stages: tracking.stages,
-    };
-  }
 }
 
 export const generationOrchestrator = GenerationOrchestrator.getInstance();
