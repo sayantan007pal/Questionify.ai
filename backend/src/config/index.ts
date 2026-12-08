@@ -29,7 +29,6 @@ const envSchema = z.object({
   S3_BUCKET_NAME: z.string().default('questionify-files'),
 
   // SQS - V1 Queues
-  SQS_GENERATION_QUEUE_URL: z.string().optional(),
   SQS_FILE_QUEUE_URL: z.string().optional(),
 
   // SQS - V2 Multi-Agent Queues
@@ -160,7 +159,6 @@ export const config = {
   // Queue (SQS)
   queue: {
     // V1 Queues
-    generationQueueUrl: env.SQS_GENERATION_QUEUE_URL,
     fileQueueUrl: env.SQS_FILE_QUEUE_URL,
     // V2 Multi-Agent Queues
     researchQueueUrl: env.SQS_RESEARCH_QUEUE_URL,

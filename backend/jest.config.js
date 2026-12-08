@@ -16,7 +16,6 @@ module.exports = {
     'src/**/*.ts',
     '!src/**/*.d.ts',
     '!src/index.ts',
-    '!src/worker.ts',
     '!src/workers/**',
   ],
   coverageDirectory: 'coverage',
