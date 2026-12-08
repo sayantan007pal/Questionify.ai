@@ -523,7 +523,10 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
     }
 
     // A question can only be judged if every test has an expected output and every language has a solution
-    const missingSolutions = Object.entries(fixed.solutionCode).filter(([, code]) => !code.trim()).map(([lang]) => lang);
+    // C, C++ and Java only run as programs with a main(); a bare function fails to compile in Judge0
+    const missingSolutions = Object.entries(fixed.solutionCode)
+      .filter(([lang, code]) => !code.trim() || (['c', 'cpp', 'java'].includes(lang) && !/\bmain\s*\(/.test(code)))
+      .map(([lang]) => lang);
     if (missingSolutions.length > 0 || fixed.testCases.some((tc) => !String(tc.expectedOutput).trim())) {
       logger.warn(
         `${this.name}: Question incomplete (missing solutions: ${missingSolutions.join(', ') || 'none'}, or a test without expected output), rejecting`
