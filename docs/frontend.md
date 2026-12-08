@@ -1,8 +1,8 @@
 # Questionify Frontend - Technical Documentation
 
-> **Version**: 1.0.0  
-> **Last Updated**: January 2026  
-> **Framework**: Next.js 14 (App Router)  
+> **Package version**: 1.0.0 (`frontend/package.json`)  
+> **Last Updated**: December 2026  
+> **Framework**: Next.js 14.2 (App Router)  
 > **State Management**: Redux Toolkit
 
 ---
@@ -15,17 +15,23 @@
 4. [App Router & Pages](#4-app-router--pages)
 5. [State Management (Redux)](#5-state-management-redux)
 6. [API Client](#6-api-client)
-7. [Custom Hooks](#7-custom-hooks)
+7. [Polling & Data Flow](#7-polling--data-flow)
 8. [Components Library](#8-components-library)
 9. [Types & Interfaces](#9-types--interfaces)
 10. [Styling System](#10-styling-system)
 11. [Quick Reference: Where to Make Changes](#11-quick-reference-where-to-make-changes)
+12. [Known Issues](#12-known-issues)
 
 ---
 
 ## 1. Architecture Overview
 
-Questionify Frontend is built with **Next.js 14** using the **App Router** paradigm. It follows a **feature-based architecture** with centralized state management via Redux Toolkit.
+The frontend is a **Next.js 14** app using the **App Router**. Every page is a client component (`'use client'`) that talks to the Express backend through a shared Axios instance, mostly via Redux Toolkit async thunks. There are no Next.js API routes, no middleware and no server components that fetch data.
+
+It covers two question flows:
+
+- **Educational (MCQ / written) questions** under `/generate/...`: paste source content, clarify requirements in a chat with the AI, generate, then review, edit, regenerate and download.
+- **Coding questions** under `/generate-coding/...`: describe a job (role, skills, languages), generate coding problems, then browse them and run the reference solutions against test cases.
 
 ### High-Level Architecture
 
@@ -35,31 +41,30 @@ Questionify Frontend is built with **Next.js 14** using the **App Router** parad
 └─────────────────┬───────────────────────────────────────────────┘
                   ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  Next.js App Router                                              │
-│  ├── Layout (providers, global state)                           │
-│  ├── Pages (route-based components)                             │
-│  └── Components (reusable UI)                                   │
+│  Next.js App Router (src/app)                                    │
+│  ├── layout.tsx + providers.tsx (Redux, next-themes, Toaster)    │
+│  ├── page.tsx files (all client components)                     │
+│  └── components/ui (Badge, Button, Card, Input, Pagination)      │
 └─────────────────┬───────────────────────────────────────────────┘
                   ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  State Layer                                                     │
-│  ├── Redux Store (global state)                                 │
-│  │   ├── authSlice (authentication)                             │
-│  │   ├── generationSlice (generations)                          │
-│  │   ├── questionsSlice (questions)                             │
-│  │   └── uiSlice (UI state)                                     │
-│  └── React Query / Local State (server cache)                   │
+│  State Layer (src/store)                                         │
+│  ├── authSlice                                                   │
+│  ├── generationSlice / questionsSlice        (educational flow) │
+│  ├── codingGenerationSlice / codingQuestionsSlice (coding flow) │
+│  ├── uiSlice                                                     │
+│  └── local useState in pages (forms, tabs, pagination)          │
 └─────────────────┬───────────────────────────────────────────────┘
                   ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  API Layer                                                       │
-│  ├── Axios Client (interceptors, base config)                   │
-│  ├── API Modules (auth, generations, questions, etc.)           │
-│  └── Custom Hooks (useRequestPolling, etc.)                     │
+│  API Layer (src/lib/api.ts)                                      │
+│  ├── Axios instance (base URL, JWT header, 401 handling)        │
+│  └── API modules (authAPI, generationsAPI, questionsAPI, ...)   │
+│  Polling is done with setInterval inside the pages (section 7)  │
 └─────────────────┬───────────────────────────────────────────────┘
                   ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  Backend API (Express)                                           │
+│  Backend API (Express), default http://localhost:5001/api        │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -67,100 +72,90 @@ Questionify Frontend is built with **Next.js 14** using the **App Router** parad
 
 | Technology | Purpose |
 |------------|---------|
-| Next.js 14 | React framework with App Router |
-| TypeScript | Type safety |
-| Redux Toolkit | Global state management |
-| Tailwind CSS | Utility-first styling |
+| Next.js 14.2 | React framework with App Router |
+| React 18 | UI library |
+| TypeScript 5 | Type safety (`strict: true`) |
+| Redux Toolkit + React Redux | Global state and async thunks |
+| Tailwind CSS 3 | Utility-first styling |
 | Framer Motion | Animations |
 | Axios | HTTP client |
-| React Hook Form | Form handling |
+| next-themes | Dark/light theme (`class` attribute) |
+| react-hot-toast | Toast notifications |
 | Lucide React | Icons |
+| clsx + tailwind-merge | Class name merging (`cn`) |
+
+Forms are plain controlled inputs with `useState`; there is no form library.
+
+`react-markdown` and `react-syntax-highlighter` are listed in `package.json` but are not imported anywhere in `src/`.
 
 ---
 
 ## 2. Project Structure
 
+This is the tracked tree (`git ls-files frontend`):
+
 ```
-frontend/src/
-├── app/                          # Next.js App Router
-│   ├── layout.tsx               # Root layout (providers)
-│   ├── page.tsx                 # Landing page (/)
-│   ├── providers.tsx            # Redux + Theme providers
-│   ├── globals.css              # Global styles
-│   │
-│   ├── generate/                # Generation flow
-│   │   ├── page.tsx            # Source input (/generate)
-│   │   └── [id]/               # Dynamic routes
-│   │       ├── layout.tsx      # Generation layout
-│   │       ├── review/
-│   │       │   └── page.tsx    # Clarification (/generate/[id]/review)
-│   │       ├── progress/
-│   │       │   └── page.tsx    # Progress tracking (/generate/[id]/progress)
-│   │       └── results/
-│   │           └── page.tsx    # Results (/generate/[id]/results)
-│   │
-│   ├── dashboard/               # User dashboard
-│   │   └── page.tsx            # History (/dashboard)
-│   │
-│   ├── auth/                    # Authentication
-│   │   ├── login/
-│   │   │   └── page.tsx        # Login (/auth/login)
-│   │   └── register/
-│   │       └── page.tsx        # Register (/auth/register)
-│   │
-│   └── api/                     # API routes (if needed)
-│
-├── components/                   # Reusable components
-│   ├── ui/                      # Base UI components
-│   │   ├── Badge.tsx
-│   │   ├── Button.tsx
-│   │   ├── Card.tsx
-│   │   ├── Input.tsx
-│   │   ├── Modal.tsx
-│   │   ├── Select.tsx
-│   │   └── ...
-│   │
-│   ├── v2/                      # V2 Multi-agent components
-│   │   ├── PipelineStatus.tsx
-│   │   ├── QuestionCard.tsx
-│   │   ├── RegenerationModal.tsx
-│   │   └── AgentHealthDashboard.tsx
-│   │
-│   ├── landing/                 # Landing page sections
-│   │   ├── Hero.tsx
-│   │   ├── Features.tsx
-│   │   └── CallToAction.tsx
-│   │
-│   └── common/                  # Shared components
-│       ├── Navbar.tsx
-│       ├── Footer.tsx
-│       ├── LoadingSpinner.tsx
-│       └── ...
-│
-├── hooks/                        # Custom React hooks
-│   ├── useRequestPolling.ts    # V2 status polling
-│   ├── useAuth.ts              # Auth helpers
-│   └── ...
-│
-├── lib/                          # Utilities & API client
-│   ├── api.ts                  # Axios client & API modules
-│   ├── utils.ts                # Helper functions
-│   └── constants.ts            # App constants
-│
-├── store/                        # Redux store
-│   ├── index.ts                # Store configuration
-│   └── slices/                 # Redux slices
-│       ├── authSlice.ts
-│       ├── generationSlice.ts
-│       ├── questionsSlice.ts
-│       └── uiSlice.ts
-│
-├── types/                        # TypeScript definitions
-│   └── index.ts                # All frontend types
-│
-└── styles/                       # Additional styles
-    └── ...
+frontend/
+├── next.config.js
+├── package.json / package-lock.json
+├── postcss.config.js
+├── tailwind.config.ts
+├── tsconfig.json
+├── README.md
+└── src/
+    ├── app/                                  # Next.js App Router
+    │   ├── layout.tsx                       # Root layout (metadata, <Providers>)
+    │   ├── providers.tsx                    # Redux + ThemeProvider + Toaster
+    │   ├── page.tsx                         # Landing page (/)
+    │   ├── login/page.tsx                   # /login
+    │   ├── register/page.tsx                # /register
+    │   ├── dashboard/page.tsx               # /dashboard
+    │   ├── generations/page.tsx             # /generations (history, both flows)
+    │   │
+    │   ├── generate/                        # Educational flow
+    │   │   ├── page.tsx                     # /generate (source + requirements)
+    │   │   └── [id]/
+    │   │       ├── page.tsx                 # /generate/[id] (redirects by status)
+    │   │       ├── review/page.tsx          # Clarification chat + configuration
+    │   │       ├── progress/page.tsx        # Progress tracking
+    │   │       └── results/page.tsx         # Questions, edit, regenerate, download
+    │   │
+    │   └── generate-coding/                 # Coding flow
+    │       ├── page.tsx                     # /generate-coding (job requirements)
+    │       └── [id]/
+    │           ├── page.tsx                 # /generate-coding/[id] (redirects by status)
+    │           ├── progress/page.tsx        # Stage tracking
+    │           ├── results/page.tsx         # Question list + JSON export
+    │           └── question/[questionId]/page.tsx  # Problem, solutions, tests, history
+    │
+    ├── components/
+    │   └── ui/                              # Badge, Button, Card, Input, Pagination, index.ts
+    │
+    ├── lib/
+    │   ├── api.ts                           # Axios instance + API modules
+    │   ├── logger.ts                        # Dev-only console logger
+    │   ├── questionCountInput.ts            # Question count limits + parsing
+    │   └── utils.ts                         # cn() and small helpers
+    │
+    ├── store/
+    │   ├── index.ts                         # configureStore, RootState, AppDispatch
+    │   ├── hooks.ts                         # useAppDispatch, useAppSelector
+    │   └── slices/
+    │       ├── authSlice.ts
+    │       ├── generationSlice.ts
+    │       ├── questionsSlice.ts
+    │       ├── uiSlice.ts
+    │       ├── codingGenerationSlice.ts
+    │       └── codingQuestionsSlice.ts
+    │
+    ├── styles/
+    │   └── globals.css                      # Tailwind layers, CSS variables, component classes
+    │
+    └── types/
+        └── index.ts                         # All shared frontend types
 ```
+
+There is no `src/hooks/`, no `public/` directory, no route groups, no `layout.tsx` below the root, and no `src/app/api/`.
 
 ---
 
@@ -172,22 +167,11 @@ frontend/src/
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  
-  // Environment variables exposed to client
-  env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001',
-  },
-  
-  // Image optimization
   images: {
     domains: ['localhost'],
   },
-  
-  // Redirects
-  async redirects() {
-    return [
-      // Add any redirects here
-    ];
+  env: {
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api',
   },
 };
 
@@ -196,626 +180,250 @@ module.exports = nextConfig;
 
 ### 3.2 TypeScript Configuration (`tsconfig.json`)
 
+Key settings: `target: "ES2017"`, `strict: true`, `moduleResolution: "bundler"`, `jsx: "preserve"`, the `next` plugin, and these path aliases:
+
 ```json
-{
-  "compilerOptions": {
-    "target": "es5",
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noEmit": true,
-    "esModuleInterop": true,
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "jsx": "preserve",
-    "incremental": true,
-    "paths": {
-      "@/*": ["./src/*"]
-    }
-  }
+"paths": {
+  "@/*": ["./src/*"],
+  "@/components/*": ["./src/components/*"],
+  "@/lib/*": ["./src/lib/*"],
+  "@/store/*": ["./src/store/*"],
+  "@/types/*": ["./src/types/*"],
+  "@/styles/*": ["./src/styles/*"]
 }
 ```
 
+All aliases resolve to the same place as `@/*`; the code only needs `@/...`.
+
 ### 3.3 Tailwind Configuration (`tailwind.config.ts`)
 
-```typescript
-const config: Config = {
-  content: [
-    './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/components/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/app/**/*.{js,ts,jsx,tsx,mdx}',
-  ],
-  theme: {
-    extend: {
-      colors: {
-        primary: { /* custom primary colors */ },
-        secondary: { /* custom secondary colors */ },
-      },
-      animation: {
-        'fade-in': 'fadeIn 0.5s ease-out',
-        'slide-up': 'slideUp 0.5s ease-out',
-      },
-    },
-  },
-  plugins: [
-    require('@tailwindcss/typography'),
-    require('@tailwindcss/forms'),
-  ],
-};
-```
+- `content`: `./src/pages/**`, `./src/components/**`, `./src/app/**` (`.js,.ts,.jsx,.tsx,.mdx`).
+- `darkMode: 'class'` (matches next-themes `attribute="class"`).
+- Custom colour scales `primary` (sky), `secondary` (fuchsia), `accent` (emerald) and `dark` (slate), each 50 to 950.
+- Fonts: `sans` = Inter, `display` = Cal Sans / Inter.
+- Animations: `fade-in`, `slide-up`, `slide-in-right`, `pulse-slow`, `bounce-gentle`, `gradient` with matching keyframes.
+- Background images: `gradient-radial`, `gradient-conic`, `mesh-gradient`.
+- Shadows: `glow`, `glow-lg`, `inner-glow`.
+- `plugins: []` (no Tailwind plugins).
+
+PostCSS (`postcss.config.js`) runs `tailwindcss` and `autoprefixer`.
 
 ### 3.4 Environment Variables
 
-```bash
-# .env.local
-NEXT_PUBLIC_API_URL=http://localhost:5001/api
-NEXT_PUBLIC_APP_NAME=Questionify
-NEXT_PUBLIC_ENABLE_V2=true
-```
+The only variable the frontend reads is `NEXT_PUBLIC_API_URL` (see [Environment Variables Reference](#environment-variables-reference)).
 
 ---
 
 ## 4. App Router & Pages
 
+All pages are client components. Route protection is done per page (see 4.15); there is no `middleware.ts`.
+
 ### 4.1 Root Layout (`src/app/layout.tsx`)
 
-**Purpose**: Wraps entire application with providers and global layout.
+Exports `metadata` (title "Questionify - AI-Powered Question Generation", description, keywords, Open Graph) and renders:
 
 ```tsx
-// src/app/layout.tsx
-import { Providers } from './providers';
-import { Inter } from 'next/font/google';
-import './globals.css';
-
-const inter = Inter({ subsets: ['latin'] });
-
-export const metadata: Metadata = {
-  title: 'Questionify - AI Question Generator',
-  description: 'Generate unique assessment questions with AI',
-};
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={inter.className}>
-        <Providers>
-          {children}
-        </Providers>
-      </body>
-    </html>
-  );
-}
+<html lang="en" suppressHydrationWarning>
+  <head>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+  </head>
+  <body className="min-h-screen bg-white dark:bg-dark-900 antialiased">
+    <Providers>
+      {children}
+    </Providers>
+  </body>
+</html>
 ```
+
+It imports `@/styles/globals.css`. The Inter font is loaded by an `@import` in `globals.css`, not by `next/font`.
 
 ### 4.2 Providers (`src/app/providers.tsx`)
 
-**Purpose**: Sets up Redux, Theme, and Toast providers.
-
 ```tsx
-// src/app/providers.tsx
-'use client';
-
-import { Provider } from 'react-redux';
-import { ThemeProvider } from 'next-themes';
-import { Toaster } from 'react-hot-toast';
-import { store } from '@/store';
-
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ children }: ProvidersProps) {
   return (
     <Provider store={store}>
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
         {children}
-        <Toaster position="top-right" />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 4000,
+            style: {
+              background: 'var(--toast-bg)',
+              color: 'var(--toast-text)',
+              borderRadius: '0.75rem',
+            },
+            success: {
+              iconTheme: {
+                primary: '#10b981',
+                secondary: '#fff',
+              },
+            },
+            error: {
+              iconTheme: {
+                primary: '#ef4444',
+                secondary: '#fff',
+              },
+            },
+          }}
+        />
       </ThemeProvider>
     </Provider>
   );
 }
 ```
 
-### 4.3 Landing Page (`src/app/page.tsx`)
+The default theme is **dark**. `--toast-bg` and `--toast-text` are not defined in `globals.css`.
 
-**Purpose**: Marketing landing page with hero, features, and CTA.
+### 4.3 Landing Page (`/`, `src/app/page.tsx`)
 
-```tsx
-// src/app/page.tsx
-import { Hero } from '@/components/landing/Hero';
-import { Features } from '@/components/landing/Features';
-import { CallToAction } from '@/components/landing/CallToAction';
-import { Navbar } from '@/components/common/Navbar';
-import { Footer } from '@/components/common/Footer';
+A single file with local section components: hero (CTAs to `/generate` and `/generate-coding`), features, "how it works" steps, a call to action (link to `/register`) and a footer. It does not use Redux or the API.
 
-export default function LandingPage() {
-  return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar />
-      <main className="flex-grow">
-        <Hero />
-        <Features />
-        <CallToAction />
-      </main>
-      <Footer />
-    </div>
-  );
-}
-```
+### 4.4 Login (`/login`) and Register (`/register`)
 
-### 4.4 Generate Page (`src/app/generate/page.tsx`)
+- **Login** (`src/app/login/page.tsx`): email + password, dispatches `login`, redirects to `/dashboard` on success or if already authenticated. Errors from the slice are shown as toasts and then cleared with `clearError`. It links to `/forgot-password`, which has no page.
+- **Register** (`src/app/register/page.tsx`): name, email, password, confirm password. Shows a checklist (8+ characters, one uppercase letter, one number), but only "all fields filled", "passwords match" and "at least 8 characters" block submission. Dispatches `register`, then redirects to `/dashboard`.
 
-**Purpose**: Initial source content input and requirements form.
+There is no `(auth)` route group and no `/auth/...` prefix.
 
-**User Flow**:
-1. User enters source content (text, URL, or file upload)
-2. User configures requirements (topic, difficulty, question types)
-3. System creates generation and redirects to review page
+### 4.5 Dashboard (`/dashboard`, `src/app/dashboard/page.tsx`)
 
-```tsx
-// src/app/generate/page.tsx
-'use client';
+- Dispatches `checkAuth()` on mount; redirects to `/login` when not authenticated.
+- Dispatches `fetchGenerations({ page: 1, limit: 10 })` and shows stats (total, completed, in progress) computed from that first page, plus the 5 most recent educational generations linking to `/generate/[id]`.
+- Links to `/generate` and `/generations`. Has a logout button (`logout()` then `router.push('/')`).
+- Shows educational generations only; coding generations appear on `/generations`.
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAppDispatch } from '@/store';
-import { createGeneration } from '@/store/slices/generationSlice';
+### 4.6 Generations History (`/generations`, `src/app/generations/page.tsx`)
 
-export default function GeneratePage() {
-  const dispatch = useAppDispatch();
-  const router = useRouter();
-  
-  const [sourceContent, setSourceContent] = useState('');
-  const [requirements, setRequirements] = useState<Requirements>({
-    topic: '',
-    useCase: 'academic',
-    difficultyLevel: 'auto',
-    outputFormats: ['pdf'],
-    questionsPerFile: 10,
-    questionTypes: ['mcq'],
-  });
-  
-  const handleSubmit = async () => {
-    // 1. Create generation via Redux thunk
-    const result = await dispatch(createGeneration({
-      sourceContent,
-      requirements,
-    })).unwrap();
-    
-    // 2. Redirect to review page
-    router.push(`/generate/${result.id}/review`);
-  };
-  
-  return (
-    <div className="container mx-auto py-8">
-      {/* Source Content Section */}
-      <section className="mb-8">
-        <h2>Source Content</h2>
-        <textarea
-          value={sourceContent}
-          onChange={(e) => setSourceContent(e.target.value)}
-          className="w-full h-64 border rounded-lg p-4"
-          placeholder="Paste your content here..."
-        />
-      </section>
-      
-      {/* Requirements Section */}
-      <section className="mb-8">
-        <h2>Requirements</h2>
-        {/* Topic, UseCase, Difficulty, QuestionTypes selectors */}
-      </section>
-      
-      <button onClick={handleSubmit}>Continue to Review</button>
-    </div>
-  );
-}
-```
+- Guards like the dashboard (`checkAuth()`, redirect to `/login`).
+- Fetches both lists for the current page: `fetchGenerations({ page, limit: 10 })` and `fetchCodingGenerations({ page, limit: 10 })`.
+- Merges them, sorts by `createdAt` descending, and filters with tabs **All / Educational / Coding**.
+- Each row links to `/generate/[id]` or `/generate-coding/[id]` (the status-redirect pages). The title is `requirements.topic` (educational) or `jdRequirements.targetRole` (coding).
+- Page controls render only when `state.generation.pagination` is set (see Known Issues).
 
-### 4.5 Review Page (`src/app/generate/[id]/review/page.tsx`)
+### 4.7 Generate Page (`/generate`, `src/app/generate/page.tsx`)
 
-**Purpose**: Clarification chat with AI + final requirements confirmation.
+Source content and initial requirements for the educational flow.
 
-**User Flow**:
-1. AI asks clarification questions
-2. User responds in chat
-3. After 2+ rounds OR AI has full context, start generation button enables
-4. User clicks start → redirects to progress page
+- Tab selector: "Educational Questions" (this page) and "Coding Questions" (navigates to `/generate-coding`).
+- Fields: source content (textarea, at least 50 characters to enable submit), topic, use case, difficulty (`auto`/`easy`/`medium`/`hard`), question types (`mcq`, `short_answer`, `long_answer`, `true_false`, `fill_blank`; default `mcq` + `short_answer`), number of questions (default 10, clamped 1 to 100 via `questionCountInput.ts`), additional instructions.
+- On submit: requires sign-in (otherwise toast + redirect to `/login`), then:
 
 ```tsx
-// src/app/generate/[id]/review/page.tsx
-'use client';
+const result = await dispatch(createGeneration({
+  sourceContent,
+  requirements: {
+    topic: topic || 'Auto-detect',
+    useCase: useCase || 'General Assessment',
+    difficultyLevel: difficulty,
+    questionTypes: selectedTypes,
+    questionsPerFile: normalizedCount,
+    additionalInstructions,
+  },
+})).unwrap();
 
-import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { useAppDispatch, useAppSelector } from '@/store';
-import { 
-  fetchGeneration, 
-  sendClarificationMessage, 
-  startGeneration 
-} from '@/store/slices/generationSlice';
-
-export default function ReviewPage() {
-  const { id } = useParams();
-  const router = useRouter();
-  const dispatch = useAppDispatch();
-  
-  const { currentGeneration, clarificationStatus, loading } = useAppSelector(
-    (state) => state.generation
-  );
-  
-  const [message, setMessage] = useState('');
-  const [conversation, setConversation] = useState<Message[]>([]);
-  
-  // Load generation data on mount
-  useEffect(() => {
-    dispatch(fetchGeneration(id as string));
-    loadConversation();
-  }, [id]);
-  
-  const handleSendMessage = async () => {
-    if (!message.trim()) return;
-    
-    // Optimistic update
-    setConversation(prev => [...prev, { role: 'user', content: message }]);
-    
-    // Send to API
-    const result = await dispatch(sendClarificationMessage({ 
-      generationId: id, 
-      message 
-    })).unwrap();
-    
-    // Add AI response
-    setConversation(prev => [...prev, { role: 'assistant', content: result.response }]);
-    setMessage('');
-  };
-  
-  const handleStartGeneration = async () => {
-    const result = await dispatch(startGeneration(id as string)).unwrap();
-    
-    // V2 flow returns requestId
-    if (result.mode === 'v2-multi-agent') {
-      router.push(`/generate/${id}/progress?requestId=${result.requestId}`);
-    } else {
-      router.push(`/generate/${id}/progress`);
-    }
-  };
-  
-  const canStart = clarificationStatus?.aiHasFullContext || 
-                   (clarificationStatus?.roundsCompleted ?? 0) >= 2;
-  
-  return (
-    <div className="container mx-auto py-8 grid grid-cols-3 gap-8">
-      {/* Clarification Chat */}
-      <div className="col-span-2">
-        <h2>Clarification Chat</h2>
-        
-        {/* Messages */}
-        <div className="h-96 overflow-y-auto border rounded-lg p-4 mb-4">
-          {conversation.map((msg, i) => (
-            <div key={i} className={`mb-4 ${msg.role === 'user' ? 'text-right' : ''}`}>
-              <div className={`inline-block p-3 rounded-lg ${
-                msg.role === 'user' ? 'bg-blue-500 text-white' : 'bg-gray-100'
-              }`}>
-                {msg.content}
-              </div>
-            </div>
-          ))}
-        </div>
-        
-        {/* Input */}
-        <div className="flex gap-2">
-          <input
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            className="flex-1 border rounded-lg p-2"
-            placeholder="Type your response..."
-          />
-          <button onClick={handleSendMessage}>Send</button>
-        </div>
-      </div>
-      
-      {/* Requirements Summary */}
-      <div className="col-span-1">
-        <h2>Requirements</h2>
-        {/* Display current requirements */}
-        
-        <button 
-          onClick={handleStartGeneration}
-          disabled={!canStart}
-          className={`mt-4 w-full py-3 rounded-lg ${
-            canStart ? 'bg-green-500' : 'bg-gray-300'
-          }`}
-        >
-          {canStart ? 'Start Generation' : 'Complete Clarification First'}
-        </button>
-      </div>
-    </div>
-  );
-}
+toast.success('Generation created! Proceeding to requirements review...');
+router.push(`/generate/${result.id}/review`);
 ```
 
-### 4.6 Progress Page (`src/app/generate/[id]/progress/page.tsx`)
+### 4.8 Generation Redirect (`/generate/[id]`, `src/app/generate/[id]/page.tsx`)
 
-**Purpose**: Real-time progress tracking with V2 multi-agent support.
+Not a content page. It calls `generationsAPI.getById(id)` and `router.replace`s by status:
 
-**Key Features**:
-- Polls request status via `useRequestPolling` hook
-- Shows stage progress (clarification → research → generation → review)
-- Live updates on approved/rejected/stuck questions
-- Auto-redirects to results on completion
+| Status | Destination |
+|--------|-------------|
+| `pending`, `clarifying` | `/generate/[id]/review` |
+| `researching`, `generating` | `/generate/[id]/progress` |
+| `completed`, `failed` | `/generate/[id]/results` |
+| anything else | `/generate/[id]/progress` |
+
+On error it shows "Generation Not Found" with a button to `/dashboard`. See Known Issues: the status is read from the wrong field, so in practice it always goes to the progress page.
+
+### 4.9 Review Page (`/generate/[id]/review`, `src/app/generate/[id]/review/page.tsx`)
+
+Clarification chat with the AI plus final configuration, in two tabs (`clarify` / `configure`).
+
+- On mount: `fetchGeneration(id)` and `fetchConversation(id)`; if fetching the conversation fails it dispatches `startClarification(id)`.
+- The form is pre-filled from `currentGeneration.requirements` (topic, use case, difficulty, types, count, output formats, instructions) and `extractedTopics`.
+- Sending a message dispatches `sendMessage({ generationId, message })`; the response replaces `conversation`, `clarificationStatus` and `readyToGenerate` in the slice.
+- `requiredRounds = 2` is used for the progress display and the error text. The button is gated on the backend's `readyToGenerate` flag; when it becomes true a toast says clarification is complete.
+- Output formats: `pdf` (default), `docx`, `json`, `csv`, `txt`. At least one type and one format are required.
+- Start generation:
 
 ```tsx
-// src/app/generate/[id]/progress/page.tsx
-'use client';
+await dispatch(updateRequirements({
+  id,
+  requirements: {
+    topic,
+    useCase,
+    difficultyLevel: difficulty,
+    questionTypes: selectedTypes,
+    questionsPerFile: normalizedCount,
+    outputFormats: selectedFormats,
+    additionalInstructions,
+  },
+})).unwrap();
 
-import { useEffect } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useRequestPolling } from '@/hooks/useRequestPolling';
-import { PipelineStatus } from '@/components/v2/PipelineStatus';
+await dispatch(startGeneration(id)).unwrap();
 
-export default function ProgressPage() {
-  const { id } = useParams();
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  
-  const requestId = searchParams.get('requestId');
-  
-  // V2 Multi-Agent Polling
-  const { 
-    data: requestStatus, 
-    isLoading, 
-    error 
-  } = useRequestPolling(requestId, {
-    enabled: !!requestId,
-    pollingInterval: 3000,
-    onComplete: () => router.push(`/generate/${id}/results`),
-  });
-  
-  // V1 Fallback (simple progress polling)
-  useEffect(() => {
-    if (!requestId) {
-      // Poll V1 endpoint
-      const interval = setInterval(async () => {
-        const response = await fetch(`/api/generations/${id}/progress`);
-        const data = await response.json();
-        if (data.status === 'completed') {
-          router.push(`/generate/${id}/results`);
-        }
-      }, 3000);
-      return () => clearInterval(interval);
-    }
-  }, [requestId, id]);
-  
-  if (isLoading) return <LoadingSpinner />;
-  if (error) return <ErrorDisplay error={error} />;
-  
-  return (
-    <div className="container mx-auto py-8">
-      <h1>Generation Progress</h1>
-      
-      {/* V2 Pipeline Status Component */}
-      {requestId && requestStatus && (
-        <PipelineStatus 
-          requestId={requestId}
-          status={requestStatus}
-        />
-      )}
-      
-      {/* Question Stats */}
-      <div className="grid grid-cols-4 gap-4 mt-8">
-        <StatCard 
-          title="Total Expected" 
-          value={requestStatus?.totalQuestions ?? 0} 
-        />
-        <StatCard 
-          title="Approved" 
-          value={requestStatus?.approvedQuestions ?? 0}
-          color="green"
-        />
-        <StatCard 
-          title="In Review" 
-          value={requestStatus?.stages?.review?.totalReceived ?? 0}
-          color="yellow"
-        />
-        <StatCard 
-          title="Rejected (Retrying)" 
-          value={requestStatus?.rejectedQuestions ?? 0}
-          color="red"
-        />
-      </div>
-    </div>
-  );
-}
+toast.success('Generation started! Tracking progress...');
+router.push(`/generate/${id}/progress`);
 ```
 
-### 4.7 Results Page (`src/app/generate/[id]/results/page.tsx`)
+Topics can be added/removed in the UI, but `extractedTopics` is not part of the `updateRequirements` payload, so those edits are not saved.
 
-**Purpose**: Display generated questions and file download options.
+### 4.10 Progress Page (`/generate/[id]/progress`, `src/app/generate/[id]/progress/page.tsx`)
 
-```tsx
-// src/app/generate/[id]/results/page.tsx
-'use client';
+- `fetchGeneration(id)` on mount, then polls `pollProgress(id)` every **8 s** while the status is not `completed` or `failed`.
+- Steps shown: Clarifying Requirements, Researching Content, Generating Questions, Complete; plus a progress bar and `questionStats` counts.
+- Redirects:
+  - **Early**: as soon as `questionStats.approved >= 1` while status is `generating` or `researching`.
+  - **On completion**: 1 s after status becomes `completed`.
+  - Target is `/generate/[id]/results`, or `/generate-coding/[id]/results` if `questionCategory === 'coding'`.
+- On failure it shows the error with links back to review and to `/generate`.
 
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
-import { useAppDispatch, useAppSelector } from '@/store';
-import { fetchQuestions } from '@/store/slices/questionsSlice';
-import { QuestionCard } from '@/components/v2/QuestionCard';
-import { filesAPI } from '@/lib/api';
+### 4.11 Results Page (`/generate/[id]/results`, `src/app/generate/[id]/results/page.tsx`)
 
-export default function ResultsPage() {
-  const { id } = useParams();
-  const dispatch = useAppDispatch();
-  
-  const { questions, loading } = useAppSelector((state) => state.questions);
-  const [files, setFiles] = useState<GeneratedFile[]>([]);
-  
-  useEffect(() => {
-    dispatch(fetchQuestions(id as string));
-    loadFiles();
-  }, [id]);
-  
-  const loadFiles = async () => {
-    const response = await filesAPI.getByGeneration(id as string);
-    setFiles(response.data);
-  };
-  
-  const handleGenerateFiles = async (formats: OutputFormat[]) => {
-    const response = await filesAPI.generate(id as string, { formats });
-    setFiles(response.data.files);
-  };
-  
-  const handleDownload = async (fileId: string) => {
-    const response = await filesAPI.getDownloadUrl(fileId);
-    window.open(response.data.downloadUrl, '_blank');
-  };
-  
-  return (
-    <div className="container mx-auto py-8">
-      <h1>Generated Questions</h1>
-      
-      {/* File Generation & Download */}
-      <section className="mb-8 p-4 bg-gray-50 rounded-lg">
-        <h2>Export Options</h2>
-        <div className="flex gap-2 mb-4">
-          {['pdf', 'docx', 'json', 'csv', 'txt'].map(format => (
-            <button 
-              key={format}
-              onClick={() => handleGenerateFiles([format])}
-            >
-              Generate {format.toUpperCase()}
-            </button>
-          ))}
-        </div>
-        
-        {files.length > 0 && (
-          <div className="space-y-2">
-            {files.map(file => (
-              <div key={file.id} className="flex justify-between items-center">
-                <span>{file.fileName}</span>
-                <button onClick={() => handleDownload(file.id)}>Download</button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-      
-      {/* Questions List */}
-      <section>
-        <h2>Questions ({questions.length})</h2>
-        <div className="space-y-4">
-          {questions.map((question, index) => (
-            <QuestionCard 
-              key={question.id}
-              question={question}
-              index={index + 1}
-              onRegenerate={() => handleRegenerate(question.id)}
-              onEdit={(updates) => handleEdit(question.id, updates)}
-            />
-          ))}
-        </div>
-      </section>
-    </div>
-  );
-}
-```
+- On mount: `fetchGeneration(id)` and `fetchQuestionsByGeneration(id)`.
+- While the generation is not `completed`/`failed`, every **5 s** it dispatches `pollProgress(id)` and `fetchQuestionsIncremental(id)`, so questions appear as they are approved without resetting the list.
+- New or changed questions (by content, status, difficulty) are highlighted for 2 s.
+- Filter by question type, client-side pagination with the `Pagination` component (default 10 per page).
+- Per question: expand, copy to clipboard, inline edit (`updateQuestion` with `{ content }`), regenerate (`regenerateQuestion`).
+- Download buttons for **PDF, DOCX and JSON**: `filesAPI.generate({ generationId, formats: [format] })`, then `filesAPI.getDownloadUrl(fileId)`. If the URL is a backend stream URL (`/api/files/.../stream`) it is fetched with the bearer token and saved as a blob; otherwise (S3 signed URL) it is opened in a new tab.
 
-### 4.8 Dashboard Page (`src/app/dashboard/page.tsx`)
+### 4.12 Generate Coding Page (`/generate-coding`, `src/app/generate-coding/page.tsx`)
 
-**Purpose**: User's generation history with filtering and actions.
+Job requirements for the coding flow.
 
-```tsx
-// src/app/dashboard/page.tsx
-'use client';
+- Fields: optional job description text (`jdText`), target companies (Enter to add), target role (required), experience level (`junior`/`mid`/`senior`/`lead`, default `mid`), required skills (at least one; free text or quick-pick chips), preferred languages (`python`, `javascript`, `java`, `cpp`, `c`; default python + javascript, at least one kept), problem domains, difficulty (`auto`/`Easy`/`Medium`/`Hard`), number of questions (default 5, input `min=1 max=15`).
+- Requires sign-in, then dispatches `createCodingGeneration({ jdText, jdRequirements })` and pushes `/generate-coding/[id]/progress`.
 
-import { useEffect } from 'react';
-import { useAppDispatch, useAppSelector } from '@/store';
-import { fetchGenerations, deleteGeneration } from '@/store/slices/generationSlice';
-import Link from 'next/link';
+### 4.13 Coding Redirect and Progress (`/generate-coding/[id]`, `/generate-coding/[id]/progress`)
 
-export default function DashboardPage() {
-  const dispatch = useAppDispatch();
-  const { generations, loading, pagination } = useAppSelector(
-    (state) => state.generation
-  );
-  
-  useEffect(() => {
-    dispatch(fetchGenerations({ page: 1, limit: 10 }));
-  }, []);
-  
-  const handleDelete = async (id: string) => {
-    if (confirm('Are you sure?')) {
-      await dispatch(deleteGeneration(id));
-    }
-  };
-  
-  return (
-    <div className="container mx-auto py-8">
-      <div className="flex justify-between items-center mb-8">
-        <h1>My Generations</h1>
-        <Link href="/generate" className="btn btn-primary">
-          New Generation
-        </Link>
-      </div>
-      
-      <div className="space-y-4">
-        {generations.map(gen => (
-          <div key={gen.id} className="p-4 border rounded-lg flex justify-between">
-            <div>
-              <h3>{gen.requirements?.topic || 'Untitled'}</h3>
-              <p className="text-sm text-gray-500">
-                Status: {gen.status} | Progress: {gen.progress}%
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Link href={`/generate/${gen.id}/results`}>View</Link>
-              <button onClick={() => handleDelete(gen.id)}>Delete</button>
-            </div>
-          </div>
-        ))}
-      </div>
-      
-      {/* Pagination */}
-      <div className="mt-8 flex justify-center gap-2">
-        {/* Pagination controls */}
-      </div>
-    </div>
-  );
-}
-```
+- **Redirect page** (`[id]/page.tsx`): calls `codingQuestionsAPI.getStatus(id)`. If `hasGeneratedQuestions`, `questionStats.approved > 0` or `questionStats.total > 0`, or the status is `completed`/`failed`, it goes to `results`; otherwise to `progress`. Errors show "Generation Not Found" with a button to `/generations`.
+- **Progress page** (`[id]/progress/page.tsx`): dispatches `fetchCodingGenerationStatus(id)` on mount and every **8 s** (interval kept in a `useRef`). Shows four stages from `tracking.stages` (JD Analysis, Research, Generation, Review) and the `questionStats` counts. Polling stops when the status is `failed`. It navigates to results when the run is `completed` (after 1.5 s) or as soon as any question exists (`hasGeneratedQuestions` or `questionStats.total > 0`, after 0.5 s).
 
-### 4.9 Auth Pages
+### 4.14 Coding Results and Question Detail
 
-**Login (`src/app/auth/login/page.tsx`)**:
-```tsx
-'use client';
+- **Results** (`/generate-coding/[id]/results`): on mount `fetchCodingGenerationStatus` + `fetchCodingQuestions`; while the status is not `completed`/`failed` it polls both (status + `fetchCodingQuestionsIncremental`) every **8 s**. Lists all questions except `rejected`, sorted by `order`, with client-side pagination. "Export" calls `codingQuestionsAPI.exportQuestions(id, 'approved')` (blob) and saves `coding-questions-<id>.json`. Each question links to `/generate-coding/[id]/question/[questionId]` using the question's `questionId` field.
+- **Question detail** (`/generate-coding/[id]/question/[questionId]`): `fetchCodingQuestion(questionId)` on mount, result in `codingQuestions.selectedQuestion`. Tabs: **Problem** (topic tags, statement, constraints, input/output format, starter code for the selected language), **Solutions** (solution code per language: Python, JavaScript, Java, C++, C, each with copy and run buttons), **Test Cases**, **Evaluation History** (`evaluationHistory` with judge scores and feedback). "Run all" dispatches `executeAllTests(questionId)`; running one language dispatches `executeCode({ questionId, language })`. Results are kept in local state, not in Redux.
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAppDispatch } from '@/store';
-import { login } from '@/store/slices/authSlice';
+### 4.15 Route Protection
 
-export default function LoginPage() {
-  const dispatch = useAppDispatch();
-  const router = useRouter();
-  const [formData, setFormData] = useState({ email: '', password: '' });
-  
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await dispatch(login(formData)).unwrap();
-    router.push('/dashboard');
-  };
-  
-  return (
-    <div className="min-h-screen flex items-center justify-center">
-      <form onSubmit={handleSubmit} className="w-96 p-8 bg-white rounded-lg shadow">
-        <h1 className="text-2xl font-bold mb-6">Login</h1>
-        {/* Email & Password inputs */}
-        <button type="submit" className="w-full">Login</button>
-      </form>
-    </div>
-  );
-}
-```
+There is no shared guard. Pages handle auth themselves:
+
+| Page | Behaviour |
+|------|-----------|
+| `/dashboard`, `/generations` | `checkAuth()` on mount; redirect to `/login` when not authenticated |
+| `/generate`, `/generate-coding` | `checkAuth()` on mount; blocks submit and redirects to `/login` if not authenticated |
+| `/generate/[id]/review`, `/progress`, `/results` | `checkAuth()` on mount (used for header links); no redirect |
+| `/login`, `/register` | Redirect to `/dashboard` if already authenticated |
+| Coding `[id]` pages | No auth check of their own |
+
+Any API call that returns **401** clears the stored token and user and does `window.location.href = '/login'` (see 6.1), which covers the pages without a guard.
 
 ---
 
@@ -824,201 +432,113 @@ export default function LoginPage() {
 ### 5.1 Store Configuration (`src/store/index.ts`)
 
 ```typescript
-// src/store/index.ts
-import { configureStore } from '@reduxjs/toolkit';
-import authReducer from './slices/authSlice';
-import generationReducer from './slices/generationSlice';
-import questionsReducer from './slices/questionsSlice';
-import uiReducer from './slices/uiSlice';
-
 export const store = configureStore({
   reducer: {
     auth: authReducer,
     generation: generationReducer,
     questions: questionsReducer,
     ui: uiReducer,
+    codingGeneration: codingGenerationReducer,
+    codingQuestions: codingQuestionsReducer,
   },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({
-      serializableCheck: false,  // Allow non-serializable values
-    }),
+  devTools: process.env.NODE_ENV !== 'production',
 });
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
+```
 
-// Typed hooks
+Typed hooks live in `src/store/hooks.ts`:
+
+```typescript
 export const useAppDispatch = () => useDispatch<AppDispatch>();
 export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;
 ```
 
+All thunks follow the same pattern: call an API module, return `response.data.data...`, and on failure `rejectWithValue(err.response?.data?.message || '<fallback>')`.
+
 ### 5.2 Auth Slice (`src/store/slices/authSlice.ts`)
 
-**State Structure**:
-```typescript
-interface AuthState {
-  user: User | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  loading: boolean;
-  error: string | null;
-}
-```
+State (`AuthState`): `user`, `token`, `isAuthenticated`, `isLoading`, `error`.
 
-**Thunks**:
+| Thunk | What it does |
+|-------|--------------|
+| `login(credentials)` | `authAPI.login`; stores `token` and `user` in `localStorage` |
+| `register(credentials)` | `authAPI.register`; stores `token` and `user` in `localStorage` |
+| `logout()` | Removes `token` and `user` from `localStorage` (does not call `authAPI.logout`) |
+| `checkAuth()` | Rejects if nothing is stored; otherwise calls `authAPI.getMe()` to verify, and clears storage if that fails |
 
-| Thunk | Description |
-|-------|-------------|
-| `login(credentials)` | Authenticate user, store token |
-| `register(userData)` | Create account, auto-login |
-| `logout()` | Clear auth state |
-| `checkAuth()` | Verify token, fetch user |
-| `updatePassword(data)` | Change password |
+Reducers: `clearError`, `setUser`.
 
-```typescript
-// Login thunk
-export const login = createAsyncThunk(
-  'auth/login',
-  async (credentials: LoginCredentials, { rejectWithValue }) => {
-    try {
-      const response = await authAPI.login(credentials);
-      
-      // Store token in localStorage
-      localStorage.setItem('token', response.data.token);
-      
-      return response.data;  // { user, token }
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.error || 'Login failed');
-    }
-  }
-);
-
-// Slice
-const authSlice = createSlice({
-  name: 'auth',
-  initialState,
-  reducers: {
-    clearError: (state) => { state.error = null; },
-  },
-  extraReducers: (builder) => {
-    builder
-      .addCase(login.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(login.fulfilled, (state, action) => {
-        state.loading = false;
-        state.isAuthenticated = true;
-        state.user = action.payload.user;
-        state.token = action.payload.token;
-      })
-      .addCase(login.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload as string;
-      });
-  },
-});
-```
+The token lives in `localStorage` (not cookies). The initial Redux state is empty, so pages that need the user dispatch `checkAuth()` on mount.
 
 ### 5.3 Generation Slice (`src/store/slices/generationSlice.ts`)
 
-**State Structure**:
-```typescript
-interface GenerationState {
-  generations: Generation[];
-  currentGeneration: Generation | null;
-  clarificationStatus: ClarificationStatus | null;
-  loading: boolean;
-  error: string | null;
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-}
-```
+State: `currentGeneration`, `generations`, `conversation`, `clarificationStatus`, `readyToGenerate`, `isLoading`, `error`, `pagination`.
 
-**Thunks**:
+| Thunk | API call |
+|-------|----------|
+| `createGeneration({ sourceContent, requirements })` | `generationsAPI.create`; also resets clarification state |
+| `fetchGenerations({ page, limit })` | `generationsAPI.getAll`; sets `generations` |
+| `fetchGeneration(id)` | `generationsAPI.getById`; sets `currentGeneration` |
+| `updateRequirements({ id, requirements })` | `generationsAPI.updateRequirements` |
+| `startGeneration(id)` | `generationsAPI.start` |
+| `pollProgress(id)` | `generationsAPI.getProgress`; updates `status`, `progress`, `questionStats` on `currentGeneration` |
+| `fetchConversation(id)` | `conversationsAPI.get` |
+| `startClarification(id)` | `conversationsAPI.start` |
+| `sendMessage({ generationId, message })` | `conversationsAPI.sendMessage` |
 
-| Thunk | Description |
-|-------|-------------|
-| `fetchGenerations(params)` | Paginated list |
-| `fetchGeneration(id)` | Get single generation |
-| `createGeneration(data)` | Create new generation |
-| `updateRequirements(id, data)` | Update requirements |
-| `startGeneration(id)` | Start question generation |
-| `deleteGeneration(id)` | Delete generation |
-| `sendClarificationMessage(data)` | Send chat message |
-| `startClarification(id)` | Start clarification |
+The three conversation thunks each set `conversation`, `clarificationStatus` and `readyToGenerate` from the response.
 
-```typescript
-// Start generation thunk
-export const startGeneration = createAsyncThunk(
-  'generation/start',
-  async (id: string, { rejectWithValue }) => {
-    try {
-      const response = await generationsAPI.start(id);
-      return response.data;  // { generationId, requestId?, mode }
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.error || 'Failed to start');
-    }
-  }
-);
-```
+Reducers: `clearError`, `setCurrentGeneration`, `updateProgress`, `resetClarification`.
 
 ### 5.4 Questions Slice (`src/store/slices/questionsSlice.ts`)
 
-**State Structure**:
-```typescript
-interface QuestionsState {
-  questions: Question[];
-  currentQuestion: Question | null;
-  loading: boolean;
-  error: string | null;
-}
-```
+State (`QuestionsState`): `questions`, `selectedQuestion`, `isLoading`, `error`.
 
-**Thunks**:
+| Thunk | Notes |
+|-------|-------|
+| `fetchQuestions(generationId)` (also exported as `fetchQuestionsByGeneration`) | Replaces the list; `isLoading` only on the first load |
+| `fetchQuestionsIncremental(generationId)` | For polling. Merges with the current list, keeping unchanged objects (same `id` and `updatedAt`) so React does not re-render them; sorts by `order`; errors are swallowed |
+| `updateQuestion({ id, data })` | Replaces the question in the list and in `selectedQuestion` |
+| `regenerateQuestion({ id, feedback? })` | Replaces the question in the list |
+| `deleteQuestion(id)` | Removes it from the list (no page uses this yet) |
 
-| Thunk | Description |
-|-------|-------------|
-| `fetchQuestions(generationId)` | Get all questions for generation |
-| `updateQuestion(id, data)` | Update question content |
-| `regenerateQuestion(id)` | AI regenerate single question |
-| `bulkRegenerate(generationId, ids)` | Regenerate multiple |
-| `deleteQuestion(id)` | Delete question |
-
-```typescript
-// Regenerate question thunk
-export const regenerateQuestion = createAsyncThunk(
-  'questions/regenerate',
-  async (id: string, { rejectWithValue }) => {
-    try {
-      const response = await questionsAPI.regenerate(id);
-      return response.data.question;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.error || 'Regeneration failed');
-    }
-  }
-);
-```
+Reducers: `clearError`, `setSelectedQuestion`, `clearQuestions`.
 
 ### 5.5 UI Slice (`src/store/slices/uiSlice.ts`)
 
-**State Structure**:
-```typescript
-interface UIState {
-  sidebarOpen: boolean;
-  theme: 'light' | 'dark' | 'system';
-  notifications: Notification[];
-  modals: {
-    regeneration: boolean;
-    confirmation: boolean;
-    // ...
-  };
-}
-```
+State (`UIState`): `sidebarOpen`, `chatPanelOpen`, `theme` (`'light' | 'dark' | 'system'`). Actions: `toggleSidebar`, `setSidebarOpen`, `toggleChatPanel`, `setChatPanelOpen`, `setTheme`.
+
+No page reads or dispatches these. The actual theme is handled by `next-themes`.
+
+### 5.6 Coding Generation Slice (`src/store/slices/codingGenerationSlice.ts`)
+
+Defines and exports the `CodingGeneration` interface (status, progress, `jdRequirements`, `hasGeneratedQuestions`, `questionStats`, `tracking.stages`, ...).
+
+State: `currentGeneration`, `generations`, `isLoading`, `error`, `pagination`.
+
+| Thunk | API call |
+|-------|----------|
+| `createCodingGeneration({ jdText?, jdRequirements })` | `codingGenerationsAPI.create`; returns `data.generation` |
+| `fetchCodingGenerations({ page, limit })` | `codingGenerationsAPI.getList`; sets `generations` and `pagination` |
+| `fetchCodingGenerationStatus(generationId)` | `codingGenerationsAPI.getStatus`; merges the response into `currentGeneration` (works on a fresh page load too) |
+
+Reducers: `clearError`, `setCurrentCodingGeneration`, `updateCodingProgress`.
+
+### 5.7 Coding Questions Slice (`src/store/slices/codingQuestionsSlice.ts`)
+
+State: `questions`, `selectedQuestion`, `isLoading`, `error`.
+
+| Thunk | Notes |
+|-------|-------|
+| `fetchCodingQuestions(generationId)` | Replaces the list (always stores an array) |
+| `fetchCodingQuestionsIncremental(generationId)` | Same merge strategy as the educational slice, but a question also counts as changed when its `status` differs |
+| `fetchCodingQuestion(questionId)` | Sets `selectedQuestion` |
+| `executeCode({ questionId, language, customCode? })` | Returns the execution result; does not change state |
+| `executeAllTests(questionId)` | Returns `{ results }`; does not change state |
+
+Reducers: `clearError`, `setSelectedQuestion`, `clearQuestions`.
 
 ---
 
@@ -1027,276 +547,136 @@ interface UIState {
 ### 6.1 Axios Configuration (`src/lib/api.ts`)
 
 ```typescript
-// src/lib/api.ts
-import axios, { AxiosInstance, AxiosResponse, AxiosError } from 'axios';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
-
-// Create Axios instance
 const api: AxiosInstance = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 60000,  // 60 seconds
+  baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 30000,
 });
-
-// Request interceptor - Add auth token
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-// Response interceptor - Handle errors
-api.interceptors.response.use(
-  (response) => response,
-  (error: AxiosError) => {
-    if (error.response?.status === 401) {
-      // Token expired - clear and redirect
-      localStorage.removeItem('token');
-      window.location.href = '/auth/login';
-    }
-    return Promise.reject(error);
-  }
-);
-
-export default api;
 ```
+
+- **Request interceptor**: in the browser, reads `localStorage.token` and sets `Authorization: Bearer <token>`; logs the request with `apiLogger.debug`.
+- **Response interceptor**: logs errors; on **401** removes `token` and `user` from `localStorage` and sets `window.location.href = '/login'`. The error is still rejected to the caller.
+- The instance is the default export.
 
 ### 6.2 API Modules
 
-**Auth API**:
-```typescript
-export const authAPI = {
-  register: (data: RegisterData) => api.post('/auth/register', data),
-  login: (data: LoginData) => api.post('/auth/login', data),
-  logout: () => api.post('/auth/logout'),
-  getMe: () => api.get('/auth/me'),
-  updatePassword: (data: PasswordData) => api.put('/auth/password', data),
-};
-```
+All paths are relative to the base URL.
 
-**Generations API**:
-```typescript
-export const generationsAPI = {
-  create: (data: CreateGenerationData) => api.post('/generations', data),
-  list: (params?: PaginationParams) => api.get('/generations', { params }),
-  get: (id: string) => api.get(`/generations/${id}`),
-  update: (id: string, data: UpdateData) => api.put(`/generations/${id}`, data),
-  delete: (id: string) => api.delete(`/generations/${id}`),
-  getProgress: (id: string) => api.get(`/generations/${id}/progress`),
-  start: (id: string) => api.post(`/generations/${id}/start`),
-  updateRequirements: (id: string, data: Requirements) => 
-    api.put(`/generations/${id}/requirements`, data),
-};
-```
+**`authAPI`**
 
-**Questions API**:
-```typescript
-export const questionsAPI = {
-  getByGeneration: (generationId: string) => 
-    api.get(`/questions/generation/${generationId}`),
-  get: (id: string) => api.get(`/questions/${id}`),
-  update: (id: string, data: UpdateQuestionData) => api.put(`/questions/${id}`, data),
-  regenerate: (id: string, feedback?: string) => 
-    api.post(`/questions/${id}/regenerate`, { feedback }),
-  bulkRegenerate: (generationId: string, questionIds: string[]) =>
-    api.post(`/questions/generation/${generationId}/regenerate`, { questionIds }),
-  delete: (id: string) => api.delete(`/questions/${id}`),
-};
-```
+| Method | Request |
+|--------|---------|
+| `register({ email, name, password })` | `POST /auth/register` |
+| `login({ email, password })` | `POST /auth/login` |
+| `getMe()` | `GET /auth/me` |
+| `logout()` | `POST /auth/logout` (not called by the UI) |
 
-**Conversations API**:
-```typescript
-export const conversationsAPI = {
-  get: (generationId: string) => api.get(`/conversations/${generationId}`),
-  getStatus: (generationId: string) => 
-    api.get(`/conversations/${generationId}/status`),
-  start: (generationId: string) => 
-    api.post(`/conversations/${generationId}/start`),
-  sendMessage: (generationId: string, message: string) =>
-    api.post(`/conversations/${generationId}/message`, { message }),
-  clear: (generationId: string) => 
-    api.delete(`/conversations/${generationId}`),
-};
-```
+**`generationsAPI`** (educational)
 
-**Files API**:
-```typescript
-export const filesAPI = {
-  generate: (generationId: string, options: FileOptions) =>
-    api.post('/files/generate', { generationId, ...options }),
-  getByGeneration: (generationId: string) =>
-    api.get(`/files/generation/${generationId}`),
-  getDownloadUrl: (fileId: string) =>
-    api.get(`/files/${fileId}/download`),
-  stream: (fileId: string) =>
-    api.get(`/files/${fileId}/stream`, { responseType: 'blob' }),
-  delete: (fileId: string) => api.delete(`/files/${fileId}`),
-};
-```
+| Method | Request |
+|--------|---------|
+| `create({ sourceContent, requirements })` | `POST /generations` |
+| `getAll(page = 1, limit = 10)` | `GET /generations?page=&limit=` |
+| `getById(id)` | `GET /generations/:id` |
+| `getProgress(id)` | `GET /generations/:id/progress` |
+| `updateRequirements(id, requirements)` | `PUT /generations/:id/requirements` |
+| `start(id)` | `POST /generations/:id/start` |
+| `delete(id)` | `DELETE /generations/:id` |
 
-**V2 Requests API** (Multi-Agent):
-```typescript
-export const requestsAPI = {
-  start: (generationId: string) => 
-    api.post(`/requests/${generationId}/start`),
-  getStatus: (requestId: string) => 
-    api.get(`/requests/${requestId}/status`),
-  getQuestions: (requestId: string, approved?: boolean) =>
-    api.get(`/requests/${requestId}/questions`, { 
-      params: { approved } 
-    }),
-  editQuestion: (questionId: string, data: EditData) =>
-    api.put(`/requests/questions/${questionId}/edit`, data),
-  regenerateQuestion: (questionId: string, feedback?: string) =>
-    api.post(`/requests/questions/${questionId}/regenerate`, { feedback }),
-  bulkRegenerate: (questionIds: string[], feedback?: string) =>
-    api.post('/requests/questions/bulk-regenerate', { questionIds, feedback }),
-  getAgentHealth: () => api.get('/requests/agents/health'),
-};
-```
+**`questionsAPI`**
+
+| Method | Request |
+|--------|---------|
+| `getByGeneration(generationId)` | `GET /questions/generation/:generationId` |
+| `getById(id)` | `GET /questions/:id` |
+| `update(id, data)` | `PUT /questions/:id` |
+| `regenerate(id, feedback?)` | `POST /questions/:id/regenerate` |
+| `bulkRegenerate(generationId, questionIds)` | `POST /questions/generation/:generationId/regenerate` |
+| `delete(id)` | `DELETE /questions/:id` |
+
+**`conversationsAPI`**
+
+| Method | Request |
+|--------|---------|
+| `get(generationId)` | `GET /conversations/:generationId` |
+| `getStatus(generationId)` | `GET /conversations/:generationId/status` |
+| `start(generationId)` | `POST /conversations/:generationId/start` |
+| `sendMessage(generationId, message)` | `POST /conversations/:generationId/message` |
+| `clear(generationId)` | `DELETE /conversations/:generationId` |
+
+**`filesAPI`**
+
+| Method | Request |
+|--------|---------|
+| `generate({ generationId, formats?, options? })` | `POST /files/generate` |
+| `getByGeneration(generationId)` | `GET /files/generation/:generationId` |
+| `getDownloadUrl(id)` | `GET /files/:id/download` |
+| `delete(id)` | `DELETE /files/:id` |
+
+**`codingGenerationsAPI`**
+
+| Method | Request |
+|--------|---------|
+| `create({ jdText?, jdRequirements })` | `POST /generations/coding` |
+| `getList(page = 1, limit = 10)` | `GET /generations/coding/list?page=&limit=` |
+| `getStatus(generationId)` | `GET /coding-questions/:generationId/status` |
+
+**`codingQuestionsAPI`**
+
+| Method | Request |
+|--------|---------|
+| `getByGeneration(generationId)` | `GET /coding-questions/:generationId` |
+| `getStatus(generationId)` | `GET /coding-questions/:generationId/status` |
+| `getQuestion(questionId)` | `GET /coding-questions/question/:questionId` |
+| `execute(questionId, language, customCode?)` | `POST /coding-questions/question/:questionId/execute` |
+| `executeAll(questionId)` | `POST /coding-questions/question/:questionId/execute-all` |
+| `exportQuestions(generationId, status = 'approved')` | `GET /coding-questions/:generationId/export?status=` (`responseType: 'blob'`) |
+
+Some methods exist without a caller in the UI: `authAPI.logout`, `generationsAPI.delete`, `questionsAPI.getById` / `bulkRegenerate` / `delete`, `conversationsAPI.getStatus` / `clear`, `filesAPI.getByGeneration` / `delete`.
+
+### 6.3 Logger (`src/lib/logger.ts`)
+
+A small `Logger` class that prefixes messages with a timestamp, scope and level and writes to `console`. It is enabled only when `NODE_ENV !== 'production'`. Exports: `logger` (prefix `Questionify`), `apiLogger`, `authLogger`, `generationLogger`, `storeLogger`, and `child(prefix)` for sub-scopes (used by `questionsSlice`).
 
 ---
 
-## 7. Custom Hooks
+## 7. Polling & Data Flow
 
-### 7.1 useRequestPolling (`src/hooks/useRequestPolling.ts`)
+There are no custom hooks. Polling is written inline in the pages with `setInterval` and cleared in the effect cleanup.
 
-**Purpose**: Polls V2 request status with configurable interval and callbacks.
+| Page | Interval | Dispatches | Stops when |
+|------|----------|------------|------------|
+| `/generate/[id]/progress` | 8 s | `pollProgress(id)` | status is `completed` or `failed` (and on redirect) |
+| `/generate/[id]/results` | 5 s | `pollProgress(id)` + `fetchQuestionsIncremental(id)` | status is `completed` or `failed` |
+| `/generate-coding/[id]/progress` | 8 s | `fetchCodingGenerationStatus(id)` | status is `failed`, or on navigation to results |
+| `/generate-coding/[id]/results` | 8 s | `fetchCodingGenerationStatus(id)` + `fetchCodingQuestionsIncremental(id)` | status is `completed` or `failed` |
 
-```typescript
-// src/hooks/useRequestPolling.ts
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { requestsAPI } from '@/lib/api';
+Both flows move the user from progress to results early, as soon as there is something to show, and keep polling on the results page so new questions appear in place. The incremental thunks (5.4, 5.7) keep unchanged question objects so already rendered questions do not flicker or lose their expanded/edit state.
 
-interface UseRequestPollingOptions {
-  enabled?: boolean;
-  pollingInterval?: number;
-  onComplete?: (data: RequestStatus) => void;
-  onError?: (error: Error) => void;
-}
+### Educational flow
 
-interface UseRequestPollingReturn {
-  data: RequestStatus | null;
-  isLoading: boolean;
-  error: Error | null;
-  refetch: () => Promise<void>;
-  stop: () => void;
-}
-
-export function useRequestPolling(
-  requestId: string | null,
-  options: UseRequestPollingOptions = {}
-): UseRequestPollingReturn {
-  const {
-    enabled = true,
-    pollingInterval = 3000,
-    onComplete,
-    onError,
-  } = options;
-  
-  const [data, setData] = useState<RequestStatus | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const isPollingRef = useRef(false);
-  
-  const fetchStatus = useCallback(async () => {
-    if (!requestId || isPollingRef.current) return;
-    
-    isPollingRef.current = true;
-    setIsLoading(true);
-    
-    try {
-      const response = await requestsAPI.getStatus(requestId);
-      const status = response.data.data;
-      
-      setData(status);
-      setError(null);
-      
-      // Check if complete
-      if (status.status === 'complete' || status.status === 'failed') {
-        stop();
-        onComplete?.(status);
-      }
-    } catch (err) {
-      setError(err as Error);
-      onError?.(err as Error);
-    } finally {
-      setIsLoading(false);
-      isPollingRef.current = false;
-    }
-  }, [requestId, onComplete, onError]);
-  
-  const stop = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  }, []);
-  
-  // Start polling
-  useEffect(() => {
-    if (!enabled || !requestId) return;
-    
-    // Initial fetch
-    fetchStatus();
-    
-    // Set up interval
-    intervalRef.current = setInterval(fetchStatus, pollingInterval);
-    
-    return () => stop();
-  }, [enabled, requestId, pollingInterval, fetchStatus, stop]);
-  
-  return {
-    data,
-    isLoading,
-    error,
-    refetch: fetchStatus,
-    stop,
-  };
-}
+```
+/generate ──createGeneration──> /generate/[id]/review
+   chat: fetchConversation / startClarification / sendMessage
+   until readyToGenerate
+   ──updateRequirements + startGeneration──> /generate/[id]/progress
+   poll pollProgress (8 s) ──approved >= 1 or completed──> /generate/[id]/results
+   poll pollProgress + fetchQuestionsIncremental (5 s)
+   edit / regenerate / download (filesAPI)
 ```
 
-**Usage**:
-```tsx
-const { data, isLoading, stop } = useRequestPolling(requestId, {
-  pollingInterval: 3000,
-  onComplete: () => router.push(`/generate/${id}/results`),
-});
+### Coding flow
+
 ```
-
-### 7.2 useAuth Hook
-
-```typescript
-// src/hooks/useAuth.ts
-import { useAppSelector, useAppDispatch } from '@/store';
-import { login, logout, checkAuth } from '@/store/slices/authSlice';
-
-export function useAuth() {
-  const dispatch = useAppDispatch();
-  const { user, isAuthenticated, loading, error } = useAppSelector(
-    (state) => state.auth
-  );
-  
-  return {
-    user,
-    isAuthenticated,
-    loading,
-    error,
-    login: (credentials: LoginCredentials) => dispatch(login(credentials)),
-    logout: () => dispatch(logout()),
-    checkAuth: () => dispatch(checkAuth()),
-  };
-}
+/generate-coding ──createCodingGeneration──> /generate-coding/[id]/progress
+   poll fetchCodingGenerationStatus (8 s) ──any question or completed──> /generate-coding/[id]/results
+   poll status + fetchCodingQuestionsIncremental (8 s), export JSON
+   ──click a question──> /generate-coding/[id]/question/[questionId]
+   executeAllTests / executeCode
 ```
 
 ---
@@ -1305,343 +685,45 @@ export function useAuth() {
 
 ### 8.1 UI Components (`src/components/ui/`)
 
-**Button Component**:
-```tsx
-// src/components/ui/Button.tsx
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
-  size?: 'sm' | 'md' | 'lg';
-  loading?: boolean;
-  icon?: React.ReactNode;
-}
+These are the only shared components. The barrel file `index.ts` exports:
 
-export function Button({
-  variant = 'primary',
-  size = 'md',
-  loading,
-  icon,
-  children,
-  disabled,
-  className,
-  ...props
-}: ButtonProps) {
-  const variantClasses = {
-    primary: 'bg-blue-600 text-white hover:bg-blue-700',
-    secondary: 'bg-gray-200 text-gray-800 hover:bg-gray-300',
-    outline: 'border-2 border-blue-600 text-blue-600 hover:bg-blue-50',
-    ghost: 'text-gray-600 hover:bg-gray-100',
-    danger: 'bg-red-600 text-white hover:bg-red-700',
-  };
-  
-  const sizeClasses = {
-    sm: 'px-3 py-1.5 text-sm',
-    md: 'px-4 py-2',
-    lg: 'px-6 py-3 text-lg',
-  };
-  
-  return (
-    <button
-      className={cn(
-        'rounded-lg font-medium transition-colors',
-        variantClasses[variant],
-        sizeClasses[size],
-        loading && 'opacity-70 cursor-not-allowed',
-        className
-      )}
-      disabled={disabled || loading}
-      {...props}
-    >
-      {loading && <Spinner className="mr-2" />}
-      {icon && <span className="mr-2">{icon}</span>}
-      {children}
-    </button>
-  );
-}
+```typescript
+export { default as Button } from './Button';
+export { default as Input } from './Input';
+export { Card, CardHeader, CardContent, CardFooter } from './Card';
+export { default as Badge } from './Badge';
+export { Pagination } from './Pagination';
 ```
 
-**Card Component**:
-```tsx
-// src/components/ui/Card.tsx
-interface CardProps {
-  title?: string;
-  description?: string;
-  footer?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}
+Only `Pagination` is imported by pages (both results pages). The pages build the rest of their UI inline with Tailwind and the component classes from `globals.css` (`btn-primary`, `card`, `input`, ...).
 
-export function Card({ title, description, footer, children, className }: CardProps) {
-  return (
-    <div className={cn('bg-white rounded-xl shadow-sm border', className)}>
-      {(title || description) && (
-        <div className="p-4 border-b">
-          {title && <h3 className="font-semibold">{title}</h3>}
-          {description && <p className="text-sm text-gray-500">{description}</p>}
-        </div>
-      )}
-      <div className="p-4">{children}</div>
-      {footer && <div className="p-4 border-t bg-gray-50">{footer}</div>}
-    </div>
-  );
-}
-```
+**Button** (`forwardRef`, extends `ButtonHTMLAttributes`)
 
-**Badge Component**:
-```tsx
-// src/components/ui/Badge.tsx
-interface BadgeProps {
-  variant?: 'default' | 'success' | 'warning' | 'error' | 'info';
-  children: React.ReactNode;
-}
+| Prop | Type | Default |
+|------|------|---------|
+| `variant` | `'primary' \| 'secondary' \| 'outline' \| 'ghost' \| 'danger'` | `'primary'` |
+| `size` | `'sm' \| 'md' \| 'lg'` | `'md'` |
+| `isLoading` | `boolean` | `false` (shows a spinner and disables the button) |
+| `leftIcon`, `rightIcon` | `ReactNode` | none |
 
-export function Badge({ variant = 'default', children }: BadgeProps) {
-  const variants = {
-    default: 'bg-gray-100 text-gray-800',
-    success: 'bg-green-100 text-green-800',
-    warning: 'bg-yellow-100 text-yellow-800',
-    error: 'bg-red-100 text-red-800',
-    info: 'bg-blue-100 text-blue-800',
-  };
-  
-  return (
-    <span className={cn('px-2 py-1 text-xs font-medium rounded-full', variants[variant])}>
-      {children}
-    </span>
-  );
-}
-```
+**Input** (`forwardRef`, extends `InputHTMLAttributes`): `label?`, `error?` (red border and message), `leftIcon?`, `rightIcon?`.
 
-### 8.2 V2 Components (`src/components/v2/`)
+**Card** (`forwardRef`): `variant?: 'default' | 'hover' | 'glass'`. Also `CardHeader`, `CardContent`, `CardFooter`.
 
-**PipelineStatus Component**:
-```tsx
-// src/components/v2/PipelineStatus.tsx
-interface PipelineStatusProps {
-  requestId: string;
-  status: RequestStatus;
-}
+**Badge**: `variant?: 'default' | 'primary' | 'success' | 'warning' | 'error'`, `size?: 'sm' | 'md'`, `className?`.
 
-export function PipelineStatus({ requestId, status }: PipelineStatusProps) {
-  const stages = [
-    { key: 'clarification', label: 'Clarification', icon: MessageCircle },
-    { key: 'research', label: 'Research', icon: Search },
-    { key: 'generation', label: 'Generation', icon: Sparkles },
-    { key: 'review', label: 'Review', icon: CheckCircle },
-  ];
-  
-  const getStageStatus = (stageKey: string) => {
-    const stageData = status.stages?.[stageKey];
-    if (!stageData) return 'pending';
-    return stageData.status;  // 'pending' | 'in-progress' | 'complete' | 'failed'
-  };
-  
-  return (
-    <div className="flex justify-between items-center">
-      {stages.map((stage, index) => {
-        const stageStatus = getStageStatus(stage.key);
-        const Icon = stage.icon;
-        
-        return (
-          <div key={stage.key} className="flex items-center">
-            {/* Stage circle */}
-            <div className={cn(
-              'w-12 h-12 rounded-full flex items-center justify-center',
-              stageStatus === 'complete' && 'bg-green-500 text-white',
-              stageStatus === 'in-progress' && 'bg-blue-500 text-white animate-pulse',
-              stageStatus === 'pending' && 'bg-gray-200 text-gray-400',
-              stageStatus === 'failed' && 'bg-red-500 text-white',
-            )}>
-              <Icon size={24} />
-            </div>
-            
-            {/* Connector line */}
-            {index < stages.length - 1 && (
-              <div className={cn(
-                'h-1 w-16 mx-2',
-                getStageStatus(stages[index + 1].key) !== 'pending'
-                  ? 'bg-green-500'
-                  : 'bg-gray-200'
-              )} />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-```
+**Pagination** (`'use client'`)
 
-**QuestionCard Component**:
-```tsx
-// src/components/v2/QuestionCard.tsx
-interface QuestionCardProps {
-  question: Question;
-  index: number;
-  onRegenerate?: () => void;
-  onEdit?: (updates: Partial<Question>) => void;
-  onDelete?: () => void;
-}
+| Prop | Type | Default |
+|------|------|---------|
+| `currentPage`, `totalPages`, `totalItems`, `itemsPerPage` | `number` | required |
+| `onPageChange` | `(page: number) => void` | required |
+| `onItemsPerPageChange` | `(n: number) => void` | none |
+| `showItemsPerPage` | `boolean` | `true` |
+| `itemsPerPageOptions` | `number[]` | `[5, 10, 20, 50]` |
+| `className` | `string` | `''` |
 
-export function QuestionCard({
-  question,
-  index,
-  onRegenerate,
-  onEdit,
-  onDelete,
-}: QuestionCardProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editedContent, setEditedContent] = useState(question.content);
-  
-  const statusBadgeVariant = {
-    approved: 'success',
-    rejected: 'error',
-    reviewing: 'warning',
-    generating: 'info',
-    pending: 'default',
-  }[question.status] as 'success' | 'error' | 'warning' | 'info' | 'default';
-  
-  return (
-    <Card className="relative">
-      {/* Header */}
-      <div className="flex justify-between items-start mb-4">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-lg">Q{index}</span>
-          <Badge variant={statusBadgeVariant}>
-            {question.status}
-          </Badge>
-          <Badge>{question.type}</Badge>
-          <Badge>{question.difficulty}</Badge>
-        </div>
-        
-        {/* Actions */}
-        <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setIsEditing(true)}>
-            <Edit size={16} />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onRegenerate}>
-            <RefreshCw size={16} />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onDelete}>
-            <Trash2 size={16} />
-          </Button>
-        </div>
-      </div>
-      
-      {/* Content */}
-      {isEditing ? (
-        <div>
-          <textarea
-            value={editedContent}
-            onChange={(e) => setEditedContent(e.target.value)}
-            className="w-full p-2 border rounded"
-            rows={4}
-          />
-          <div className="flex gap-2 mt-2">
-            <Button onClick={() => {
-              onEdit?.({ content: editedContent });
-              setIsEditing(false);
-            }}>
-              Save
-            </Button>
-            <Button variant="ghost" onClick={() => setIsEditing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <p className="text-gray-800">{question.content}</p>
-      )}
-      
-      {/* MCQ Options */}
-      {question.type === 'mcq' && question.options && (
-        <div className="mt-4 space-y-2">
-          {question.options.map((opt, i) => (
-            <div 
-              key={i}
-              className={cn(
-                'p-2 rounded border',
-                opt.isCorrect && 'border-green-500 bg-green-50'
-              )}
-            >
-              <span className="font-medium mr-2">{String.fromCharCode(65 + i)}.</span>
-              {opt.text}
-            </div>
-          ))}
-        </div>
-      )}
-      
-      {/* Explanation */}
-      {question.explanation && (
-        <div className="mt-4 p-3 bg-blue-50 rounded">
-          <p className="text-sm font-medium text-blue-800">Explanation:</p>
-          <p className="text-sm text-blue-700">{question.explanation}</p>
-        </div>
-      )}
-      
-      {/* Version info */}
-      <div className="mt-4 text-xs text-gray-400">
-        Version {question.currentVersion || 1}
-        {question.evaluationHistory?.length > 0 && (
-          <span> | {question.evaluationHistory.length} evaluations</span>
-        )}
-      </div>
-    </Card>
-  );
-}
-```
-
-**RegenerationModal Component**:
-```tsx
-// src/components/v2/RegenerationModal.tsx
-interface RegenerationModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onConfirm: (feedback: string) => void;
-  question: Question;
-}
-
-export function RegenerationModal({
-  isOpen,
-  onClose,
-  onConfirm,
-  question,
-}: RegenerationModalProps) {
-  const [feedback, setFeedback] = useState('');
-  
-  if (!isOpen) return null;
-  
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl p-6 max-w-lg w-full mx-4">
-        <h2 className="text-xl font-semibold mb-4">Regenerate Question</h2>
-        
-        <div className="mb-4 p-3 bg-gray-50 rounded">
-          <p className="text-sm text-gray-500">Current question:</p>
-          <p>{question.content}</p>
-        </div>
-        
-        <div className="mb-4">
-          <label className="block text-sm font-medium mb-2">
-            Feedback (optional)
-          </label>
-          <textarea
-            value={feedback}
-            onChange={(e) => setFeedback(e.target.value)}
-            className="w-full p-3 border rounded-lg"
-            rows={3}
-            placeholder="Provide specific guidance for regeneration..."
-          />
-        </div>
-        
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => onConfirm(feedback)}>Regenerate</Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-```
+Shows "x-y of n", first/previous/next/last buttons and up to 5 page numbers with ellipses.
 
 ---
 
@@ -1649,210 +731,74 @@ export function RegenerationModal({
 
 ### 9.1 Core Types (`src/types/index.ts`)
 
+All shared types live in this one file. Main groups:
+
+**Auth**: `User` (`id`, `email`, `name`, `createdAt`), `AuthState`, `LoginCredentials`, `RegisterCredentials`.
+
+**Educational generation**
+
 ```typescript
-// src/types/index.ts
-
-// ==================== User & Auth ====================
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface LoginCredentials {
-  email: string;
-  password: string;
-}
-
-export interface RegisterData {
-  email: string;
-  name: string;
-  password: string;
-}
-
-// ==================== Generation ====================
-export type GenerationStatus = 
-  | 'pending' 
-  | 'clarifying' 
-  | 'researching' 
-  | 'generating' 
-  | 'completed' 
+export type GenerationStatus =
+  | 'pending'
+  | 'clarifying'
+  | 'researching'
+  | 'generating'
+  | 'completed'
   | 'failed';
+
+export type QuestionType =
+  | 'mcq'
+  | 'short_answer'
+  | 'long_answer'
+  | 'true_false'
+  | 'fill_blank';
 
 export type DifficultyLevel = 'easy' | 'medium' | 'hard' | 'auto';
-export type QuestionType = 'mcq' | 'short_answer' | 'long_answer' | 'true_false' | 'fill_blank';
+
 export type OutputFormat = 'pdf' | 'docx' | 'json' | 'csv' | 'txt';
-
-export interface Requirements {
-  topic: string;
-  useCase: string;
-  difficultyLevel: DifficultyLevel;
-  outputFormats: OutputFormat[];
-  questionsPerFile: number;
-  questionTypes: QuestionType[];
-  additionalInstructions?: string;
-}
-
-export interface Generation {
-  id: string;
-  userId: string;
-  status: GenerationStatus;
-  sourceContent: string;
-  requirements: Requirements;
-  extractedTopics: string[];
-  progress: number;
-  errorMessage?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// ==================== Question ====================
-export type V2QuestionStatus = 
-  | 'pending' 
-  | 'generating' 
-  | 'reviewing' 
-  | 'approved' 
-  | 'rejected';
-
-export interface QuestionOption {
-  text: string;
-  isCorrect: boolean;
-}
-
-export interface EvaluationEntry {
-  timestamp: string;
-  scores: Record<string, number>;
-  overallScore: number;
-  passed: boolean;
-  feedback: string;
-  attemptNumber: number;
-}
-
-export interface UserEdit {
-  timestamp: string;
-  field: string;
-  oldValue: string;
-  newValue: string;
-  userId: string;
-}
-
-export interface Question {
-  id: string;
-  generationId: string;
-  requestId?: string;
-  questionId?: string;
-  status: V2QuestionStatus;
-  currentVersion: number;
-  content: string;
-  type: QuestionType;
-  difficulty: DifficultyLevel;
-  concept: string;
-  explanation?: string;
-  options?: QuestionOption[];
-  correctAnswer?: string;
-  isEdited: boolean;
-  order: number;
-  evaluationHistory?: EvaluationEntry[];
-  userEdits?: UserEdit[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-// ==================== Conversation ====================
-export interface Message {
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-  timestamp: string;
-}
-
-export interface ClarificationStatus {
-  roundsCompleted: number;
-  aiHasFullContext: boolean;
-  lastCheckedAt?: string;
-}
-
-export interface Conversation {
-  id: string;
-  generationId: string;
-  messages: Message[];
-  clarificationStatus: ClarificationStatus;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// ==================== V2 Request Tracking ====================
-export type V2RequestStatus = 
-  | 'pending' 
-  | 'researching' 
-  | 'generating' 
-  | 'reviewing' 
-  | 'complete' 
-  | 'failed';
-
-export type StageStatus = 'pending' | 'in-progress' | 'complete' | 'failed';
-
-export interface StageInfo {
-  status: StageStatus;
-  startedAt?: string;
-  completedAt?: string;
-  [key: string]: any;  // Additional stage-specific fields
-}
-
-export interface RequestTracking {
-  requestId: string;
-  userId: string;
-  generationId: string;
-  status: V2RequestStatus;
-  totalQuestions: number;
-  approvedQuestions: number;
-  rejectedQuestions: number;
-  stuckQuestions: number;
-  stages: {
-    clarification: StageInfo;
-    research: StageInfo;
-    generation: StageInfo;
-    review: StageInfo;
-  };
-  createdAt: string;
-  updatedAt: string;
-}
-
-// ==================== Files ====================
-export interface GeneratedFile {
-  id: string;
-  generationId: string;
-  format: OutputFormat;
-  fileName: string;
-  fileSize: number;
-  s3Key: string;
-  downloadUrl?: string;
-  expiresAt?: string;
-  createdAt: string;
-}
-
-// ==================== API Response ====================
-export interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  pagination?: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-}
-
-// ==================== Pagination ====================
-export interface PaginationParams {
-  page?: number;
-  limit?: number;
-  sort?: string;
-  order?: 'asc' | 'desc';
-}
 ```
+
+- `Requirements`: `topic`, `useCase`, `difficultyLevel`, `outputFormats`, `questionsPerFile`, `questionTypes`, `additionalInstructions?`.
+- `QuestionStats`: `total`, `approved`, `generating`, `reviewing`, `rejected`, `pending`.
+- `Generation`: `id`, `userId`, `status`, `sourceContent`, `requirements`, `extractedTopics`, `progress`, `errorMessage?`, `questionStats?`, `questionCategory?: 'educational' | 'coding'`, `createdAt`, `updatedAt`.
+- `GenerationState`, `Pagination` (`page`, `limit`, `total`, `totalPages`).
+
+**Questions**: `QuestionOption` (`text`, `isCorrect`), `Question` (`id`, `generationId`, `content`, `type`, `difficulty`, `concept`, `explanation?`, `options?`, `correctAnswer?`, `isEdited`, `order`, `status?`, timestamps), `QuestionsState`.
+
+**Conversation**: `ConversationMessage` (`role: 'user' | 'assistant'`, `content`, `timestamp`), `ClarificationStatus` (`roundsCompleted`, `aiHasFullContext`, `lastCheckedAt?`), `Conversation`.
+
+**Files and API**: `GeneratedFile`, `ApiResponse<T>`, `PaginatedResponse<T>`.
+
+**UI**: `UIState`.
+
+**Coding (V3)**
+
+```typescript
+export type CodingDifficulty = 'Easy' | 'Medium' | 'Hard';
+export type ExperienceLevel = 'junior' | 'mid' | 'senior' | 'lead';
+export type CodingLanguage = 'python' | 'javascript' | 'java' | 'cpp' | 'c';
+
+export type CodingQuestionStatus =
+  | 'pending'
+  | 'jd_analyzing'
+  | 'researching'
+  | 'generating'
+  | 'reviewing'
+  | 'executing'
+  | 'approved'
+  | 'rejected'
+  | 'regenerating';
+```
+
+- `JDRequirements`: `companies`, `targetRole`, `experienceLevel`, `requiredSkills`, `preferredLanguages`, `problemDomains`, `difficultyLevel: CodingDifficulty | 'auto'`, `questionsCount`.
+- `TestCase`: `id`, `input`, `expectedOutput`, `description?`, `original_input?`, `original_output?`.
+- `LanguageCode`: one string per language (`c`, `cpp`, `java`, `javascript`, `python`).
+- `CodingJudgeScore`: `jdAlignment`, `uniqueness`, `problemClarity`, `testCaseQuality`, `solutionCorrectness`, `difficultyMatch`, `overallScore`.
+- `CodingQuestion`: `id`, `generationId`, `questionId`, `status`, `currentVersion`, `question_id`, `title`, `difficulty`, `slug`, `topic_tags`, `content`, `constraints`, `testCases`, `starterCode`, `solutionCode`, `inputFormat`, `outputFormat`, `order`, `evaluationHistory[]` (attempt, judge decision and score, feedback, optional `executionResults`), timestamps.
+- `CodeExecutionResult`: `language`, `status` (`accepted`, `wrong_answer`, `runtime_error`, `compilation_error`, `time_limit_exceeded`, `skipped`, `pending`), `actualOutput?`, `expectedOutput?`, `error?`, `executionTimeMs?`.
+- `V3QuestionStats`, `V3GenerationStatus` (shape of the coding status endpoint).
+
+The `CodingGeneration` interface used by the coding slice is defined in `codingGenerationSlice.ts`, not in `types/index.ts`.
 
 ---
 
@@ -1860,70 +806,41 @@ export interface PaginationParams {
 
 ### 10.1 Tailwind CSS Setup
 
-**Global Styles** (`src/app/globals.css`):
-```css
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+Global styles are in `src/styles/globals.css` (imported by `layout.tsx`). It contains:
 
-@layer base {
-  html {
-    scroll-behavior: smooth;
-  }
-  
-  body {
-    @apply bg-gray-50 text-gray-900;
-  }
-}
+- `@tailwind base; @tailwind components; @tailwind utilities;` and an `@import` of the Inter font from Google Fonts.
+- CSS variables on `:root` and `.dark` (`--background`, `--foreground`, `--primary`, `--secondary`, `--accent`, `--muted`, `--card`, `--card-foreground`, `--border`, `--ring`, `--radius`) as space-separated RGB values.
+- Base styles for `*` (border colour), `html` (smooth scroll), `body` (background, text colour, Inter), `::selection` and the WebKit scrollbar.
+- Component classes in `@layer components`: `btn`, `btn-primary`, `btn-secondary`, `btn-outline`, `btn-ghost`, `btn-lg`, `btn-sm`, `card`, `card-hover`, `input`, `input-error`, `textarea`, `label`, `badge`, `badge-primary`, `badge-success`, `badge-warning`, `badge-error`, `glass`, `gradient-text`, `gradient-bg`, `glow`.
+- Utilities in `@layer utilities`: `animate-in` and `stagger-1` to `stagger-5` (animation delays).
 
-@layer components {
-  .btn {
-    @apply px-4 py-2 rounded-lg font-medium transition-colors;
-  }
-  
-  .btn-primary {
-    @apply bg-blue-600 text-white hover:bg-blue-700;
-  }
-  
-  .input {
-    @apply w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent;
-  }
-  
-  .card {
-    @apply bg-white rounded-xl shadow-sm border p-6;
-  }
-}
+Dark mode uses the `dark:` variant; `next-themes` toggles the `dark` class on `<html>` (default theme: dark).
 
-@layer utilities {
-  .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600;
-  }
-}
-```
+### 10.2 Utility Functions (`src/lib/utils.ts`)
 
-### 10.2 Utility Function (`src/lib/utils.ts`)
+| Function | Purpose |
+|----------|---------|
+| `cn(...inputs)` | `twMerge(clsx(inputs))`, used by the UI components |
+| `formatDate(dateString)` | `toLocaleDateString('en-US', { year, month: 'short', day, hour, minute })` |
+| `truncate(text, maxLength)` | Cut with `...` |
+| `getStatusColor(status)` | Tailwind background class per generation status |
+| `getDifficultyColor(difficulty)` | Tailwind text class per difficulty |
+| `formatBytes(bytes)` | Human-readable size |
+| `sleep(ms)`, `debounce(fn, wait)` | Async helpers |
+
+Pages use `formatDate`, `getStatusColor` and `truncate`. The others are currently unused.
+
+### 10.3 Question Count Input (`src/lib/questionCountInput.ts`)
+
+Shared by `/generate` and the review page:
 
 ```typescript
-// src/lib/utils.ts
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
-
-export function formatDate(date: string | Date): string {
-  return new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(date));
-}
-
-export function truncate(str: string, length: number): string {
-  if (str.length <= length) return str;
-  return str.slice(0, length) + '...';
-}
+export const DEFAULT_QUESTION_COUNT = 10;
+export const MIN_QUESTION_COUNT = 1;
+export const MAX_QUESTION_COUNT = 100;
 ```
+
+`clampQuestionCount(value)` clamps to that range. `parseQuestionCountInput(raw, fallback)` parses the text field and returns `fallback` for empty or invalid input, so the field does not snap to 1 while the user is typing.
 
 ---
 
@@ -1931,94 +848,99 @@ export function truncate(str: string, length: number): string {
 
 ### Adding a New Page
 
-1. **Create page file** in `src/app/[route]/page.tsx`
-2. **Add layout** if needed in `src/app/[route]/layout.tsx`
-3. **Add route guards** if authentication required
-4. **Update navigation** in Navbar component
+1. Create `src/app/<route>/page.tsx` with `'use client'` (all pages are client components).
+2. If it needs a signed-in user, dispatch `checkAuth()` on mount and redirect to `/login` when `!isAuthenticated` (copy the pattern from `dashboard/page.tsx`).
+3. Add links from the pages that should reach it; there is no shared navbar, each page renders its own header.
 
 ### Adding a New Component
 
-1. **UI Component**: Create in `src/components/ui/`
-2. **Feature Component**: Create in appropriate feature folder
-3. **V2 Component**: Create in `src/components/v2/`
-4. **Export** in barrel file if exists
+1. Shared, generic UI: add it to `src/components/ui/` and export it from `src/components/ui/index.ts`.
+2. Page-specific pieces are currently written inline in the page file.
 
 ### Adding a New Redux Slice
 
-1. **Create slice** in `src/store/slices/newSlice.ts`
-2. **Define state interface**
-3. **Create thunks** for async operations
-4. **Add reducers** for sync state changes
-5. **Register** in `src/store/index.ts`
-6. **Add types** to RootState
+1. Create `src/store/slices/<name>Slice.ts` with state, thunks and reducers.
+2. Register the reducer in `src/store/index.ts`; `RootState` picks it up automatically.
+3. Use `useAppDispatch` / `useAppSelector` from `@/store/hooks`.
 
 ### Adding a New API Endpoint
 
-1. **Add function** in `src/lib/api.ts` under appropriate module
-2. **Add types** for request/response in `src/types/index.ts`
-3. **Create thunk** if using Redux
-4. **Add hook** if needed for specialized logic
-
-### Adding a New Hook
-
-1. **Create hook** in `src/hooks/useNewHook.ts`
-2. **Define types** for parameters and return
-3. **Export** in `src/hooks/index.ts` if exists
+1. Add a method to the right module in `src/lib/api.ts`.
+2. Add request/response types to `src/types/index.ts`.
+3. Add a thunk in the matching slice if the result belongs in global state; otherwise call the API from the page.
 
 ### Modifying Authentication Flow
 
-1. **Auth slice**: `src/store/slices/authSlice.ts`
-2. **API calls**: `src/lib/api.ts` → `authAPI`
-3. **Auth pages**: `src/app/auth/`
-4. **Protected routes**: Add auth check in page components
+1. Thunks and token storage: `src/store/slices/authSlice.ts`.
+2. API calls and the 401 redirect: `src/lib/api.ts` (`authAPI` and the interceptors).
+3. Pages: `src/app/login/page.tsx`, `src/app/register/page.tsx`.
+4. Guards: per page (section 4.15).
 
-### Modifying Generation Flow
+### Modifying the Educational Generation Flow
 
-1. **Generation slice**: `src/store/slices/generationSlice.ts`
-2. **API calls**: `src/lib/api.ts` → `generationsAPI`
-3. **Pages**: `src/app/generate/`
-4. **V2 polling**: `src/hooks/useRequestPolling.ts`
+1. Slice: `src/store/slices/generationSlice.ts` (generation + clarification chat).
+2. API: `generationsAPI`, `conversationsAPI`, `filesAPI` in `src/lib/api.ts`.
+3. Pages: `src/app/generate/` (polling lives in `progress/page.tsx` and `results/page.tsx`).
+
+### Modifying the Coding Generation Flow
+
+1. Slices: `codingGenerationSlice.ts`, `codingQuestionsSlice.ts`.
+2. API: `codingGenerationsAPI`, `codingQuestionsAPI`.
+3. Pages: `src/app/generate-coding/`.
 
 ### Modifying Question Management
 
-1. **Questions slice**: `src/store/slices/questionsSlice.ts`
-2. **API calls**: `src/lib/api.ts` → `questionsAPI` / `requestsAPI`
-3. **Components**: `src/components/v2/QuestionCard.tsx`
+1. Slice: `src/store/slices/questionsSlice.ts` (or `codingQuestionsSlice.ts`).
+2. API: `questionsAPI` (or `codingQuestionsAPI`).
+3. UI: `src/app/generate/[id]/results/page.tsx` (or the coding results / question pages).
+
+---
+
+## 12. Known Issues
+
+Facts about the current code, listed so they are not mistaken for intended behaviour:
+
+- **`/generate/[id]` always redirects to progress.** It reads `response.data.data.status`, but `GET /generations/:id` returns `{ data: { generation } }`, so the status is `undefined` and the `default` branch (`/progress`) is taken. A finished generation still reaches results via the progress page's redirect.
+- **Pagination on `/generations` never shows.** `generationSlice` has a `pagination` field, but `fetchGenerations` never sets it.
+- **Review page topic edits are not saved.** `extractedTopics` changes are local only.
+- **`/forgot-password` is linked from the login page but has no page.**
+- **`/favicon.ico` is linked in the layout, but there is no `public/` directory.**
+- **`--toast-bg` / `--toast-text`** used by the Toaster are not defined in CSS.
+- **Unused code**: `uiSlice`, `deleteQuestion`, several API methods (6.2), and the `react-markdown` / `react-syntax-highlighter` dependencies.
 
 ---
 
 ## Environment Variables Reference
 
 ```bash
-# .env.local
-
-# API Configuration
+# frontend/.env.local
 NEXT_PUBLIC_API_URL=http://localhost:5001/api
-
-# App Settings
-NEXT_PUBLIC_APP_NAME=Questionify
-NEXT_PUBLIC_APP_VERSION=1.0.0
-
-# Feature Flags
-NEXT_PUBLIC_ENABLE_V2=true
-NEXT_PUBLIC_ENABLE_ANALYTICS=false
-
-# External Services (if any client-side integrations)
-NEXT_PUBLIC_SENTRY_DSN=
-NEXT_PUBLIC_GA_ID=
 ```
+
+| Variable | Read in | Default |
+|----------|---------|---------|
+| `NEXT_PUBLIC_API_URL` | `src/lib/api.ts`, `next.config.js` | `http://localhost:5001/api` |
+
+`NODE_ENV` (set by Next.js) controls the logger and Redux DevTools. No other variables are read.
 
 ---
 
 ## Scripts Reference
 
-| Script | Description |
-|--------|-------------|
-| `npm run dev` | Start development server (port 3000) |
-| `npm run build` | Build for production |
-| `npm start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Type-check without building |
+| Script | Command | Description |
+|--------|---------|-------------|
+| `npm run dev` | `next dev` | Development server (port 3000 by default) |
+| `npm run build` | `next build` | Production build |
+| `npm start` | `next start` | Serve the production build |
+| `npm run lint` | `next lint` | See note below |
+| `npm run typecheck` | `tsc --noEmit` | Type check; currently passes |
+| `npm test` | `jest` | See note below |
+
+Current state:
+
+- **Lint**: there is no ESLint config in `frontend/` (no `.eslintrc*`), so `npm run lint` starts Next.js's interactive ESLint setup prompt instead of linting.
+- **Tests**: there are no frontend test files and no Jest config. CI runs `npm test -- --passWithNoTests`.
+- **CI**: the frontend workflow (`.github/workflows/frontend.yml`) runs lint, typecheck and tests, then a build. It currently fails on `main`.
 
 ---
 
@@ -2027,13 +949,10 @@ NEXT_PUBLIC_GA_ID=
 | Type | Convention | Example |
 |------|------------|---------|
 | Pages | `page.tsx` (App Router) | `src/app/generate/page.tsx` |
-| Layouts | `layout.tsx` | `src/app/layout.tsx` |
-| Components | PascalCase | `QuestionCard.tsx` |
-| Hooks | camelCase with `use` prefix | `useRequestPolling.ts` |
-| Slices | camelCase with `Slice` suffix | `generationSlice.ts` |
-| Types | PascalCase | `Generation`, `Question` |
+| Dynamic segments | `[param]` folders | `src/app/generate-coding/[id]/question/[questionId]/page.tsx` |
+| Layouts | `layout.tsx` (root only) | `src/app/layout.tsx` |
+| Components | PascalCase | `Pagination.tsx` |
+| Slices | camelCase with `Slice` suffix | `codingQuestionsSlice.ts` |
+| Lib modules | camelCase | `questionCountInput.ts` |
+| Types | PascalCase | `Generation`, `CodingQuestion` |
 | Utilities | camelCase | `formatDate`, `cn` |
-
----
-
-*This documentation is maintained by the Questionify technical team. For questions, refer to the codebase or contact the frontend architecture team.*

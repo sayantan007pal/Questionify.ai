@@ -36,9 +36,10 @@ In development the backend accepts requests from `localhost:3000`, `3001` and `5
 | `/dashboard` | Overview and entry points |
 | `/generations` | History of past generations |
 | `/generate` | New text-question generation from source material |
-| `/generate/[id]` | Clarification chat |
+| `/generate/[id]` | Redirects to review, progress or results, depending on the generation's status |
+| `/generate/[id]/review` | Clarification chat and requirements, then start generation |
 | `/generate/[id]/progress` | Live pipeline progress |
-| `/generate/[id]/review`, `/generate/[id]/results` | Review, edit, regenerate and export questions |
+| `/generate/[id]/results` | Edit, regenerate and export questions |
 | `/generate-coding` | New coding-question generation from a job description |
 | `/generate-coding/[id]` | Redirects to progress or results, depending on the generation's status |
 | `/generate-coding/[id]/progress`, `/generate-coding/[id]/results` | Coding pipeline progress and results |
