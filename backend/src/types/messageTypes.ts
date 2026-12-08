@@ -137,9 +137,9 @@ export const JudgeFeedbackSchema = z.object({
       'uniqueness_issue',
       'format_issue',
       'industry_standard_deviation',
-    ]),
+    ]).catch('format_issue'), // the model sometimes invents a label; keep the issue, not the label
     description: z.string(),
-    severity: z.enum(['low', 'medium', 'high']),
+    severity: z.enum(['low', 'medium', 'high']).catch('medium'),
   })),
   requiredChanges: z.array(z.string()),
   qualityGaps: z.array(z.string()),
