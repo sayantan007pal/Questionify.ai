@@ -25,6 +25,7 @@ module.exports = {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
+  setupFiles: ['<rootDir>/__tests__/setupEnv.ts'],
   clearMocks: true,
   verbose: true,
 };
