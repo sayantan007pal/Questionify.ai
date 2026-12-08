@@ -1,96 +1,71 @@
 # Questionify Frontend
 
-Modern, responsive Next.js frontend for the Questionify AI-powered question generation platform.
+Next.js web app for Questionify. Users chat with the AI to set the requirements, follow generation progress live, review and edit questions, and export them. For the full local setup, including the backend and its workers, see [Getting started](../README.md#getting-started) in the root README.
 
-## Tech Stack
+## Tech stack
 
-- **Framework**: Next.js 14 (App Router)
-- **Styling**: Tailwind CSS
-- **State Management**: Redux Toolkit
-- **UI Components**: Custom component library
-- **Animations**: Framer Motion
-- **Icons**: Lucide React
-- **HTTP Client**: Axios
+- Next.js 14 (App Router), React 18, TypeScript
+- Redux Toolkit for state
+- Tailwind CSS, Framer Motion and Lucide icons
+- next-themes for dark and light mode (dark by default, follows the system setting)
+- Axios for API calls, and react-markdown and react-syntax-highlighter to render questions and code
 
-## Getting Started
+## Getting started
 
-### Prerequisites
-
-- Node.js 20+
-- npm
-
-### Installation
+Requires Node.js 20 or later and a running backend.
 
 ```bash
 npm install
+npm run dev   # http://localhost:3000
 ```
 
-### Environment Variables
-
-Create a `.env.local` file:
+The app calls the API at `NEXT_PUBLIC_API_URL`, which defaults to `http://localhost:5001/api`. To use a different API, create `.env.local`:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:5001/api
 ```
 
-### Development
+In development the backend accepts requests from `localhost:3000`, `3001` and `5173`. Elsewhere, set `FRONTEND_URL` on the backend to this app's origin.
 
-```bash
-npm run dev
-```
+## Pages
 
-The app will be available at `http://localhost:3000`.
+| Route | Purpose |
+| --- | --- |
+| `/` | Landing page |
+| `/login`, `/register` | Authentication |
+| `/dashboard` | Overview and entry points |
+| `/generations` | History of past generations |
+| `/generate` | New text-question generation from source material |
+| `/generate/[id]` | Clarification chat |
+| `/generate/[id]/progress` | Live pipeline progress |
+| `/generate/[id]/review`, `/generate/[id]/results` | Review, edit, regenerate and export questions |
+| `/generate-coding` | New coding-question generation from a job description |
+| `/generate-coding/[id]` | Redirects to progress or results, depending on the generation's status |
+| `/generate-coding/[id]/progress`, `/generate-coding/[id]/results` | Coding pipeline progress and results |
+| `/generate-coding/[id]/question/[questionId]` | One coding question with test cases and solutions in 5 languages |
 
-### Production Build
+## Project structure
 
-```bash
-npm run build
-npm start
-```
-
-## Project Structure
-
-```
+```text
 src/
-├── app/                  # Next.js App Router pages
-│   ├── (auth)/          # Auth routes (login, register)
-│   ├── dashboard/       # Dashboard page
-│   ├── generate/        # Generation flow pages
-│   ├── layout.tsx       # Root layout
-│   ├── page.tsx         # Landing page
-│   └── providers.tsx    # Global providers
-├── components/          # React components
-│   └── ui/             # Reusable UI components
-├── lib/                # Utilities and API client
-│   ├── api.ts          # Axios API client
-│   └── utils.ts        # Helper functions
-├── store/              # Redux store
-│   ├── slices/         # Redux slices
-│   ├── hooks.ts        # Typed hooks
-│   └── index.ts        # Store configuration
-├── styles/             # Global styles
-│   └── globals.css     # Tailwind + custom styles
-└── types/              # TypeScript types
-    └── index.ts        # Shared type definitions
+├── app/            # App Router pages (see the table above), layout.tsx, providers.tsx
+├── components/ui/  # Badge, Button, Card, Input, Pagination
+├── lib/            # api.ts (Axios client and API modules), logger, utils
+├── store/          # Redux store, typed hooks, and slices: auth, generation,
+│                   # questions, codingGeneration, codingQuestions, ui
+├── styles/         # globals.css (Tailwind)
+└── types/          # Shared TypeScript types
 ```
 
-## Features
-
-- 🌓 Dark/Light mode with system preference detection
-- 🎨 Premium UI with animations and glassmorphism
-- 📱 Fully responsive design
-- 🔐 JWT-based authentication
-- 📊 Real-time generation progress tracking
-- 💬 AI chat for clarification
-- 📥 Multi-format file downloads
-
-## Available Scripts
+## Scripts
 
 | Script | Description |
-|--------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Build for production |
-| `npm start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Run TypeScript type checking |
-| `npm test` | Run tests |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm run typecheck` | TypeScript check |
+| `npm run lint` | `next lint`. There is no ESLint config yet, so the first run asks you to choose one. |
+| `npm test` | Jest. There are no frontend tests yet, and CI runs it with `--passWithNoTests`. |
+
+More detail is in [docs/frontend.md](../docs/frontend.md).
