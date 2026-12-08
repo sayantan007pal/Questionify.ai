@@ -17,7 +17,7 @@ Modern, responsive Next.js frontend for the Questionify AI-powered question gene
 ### Prerequisites
 
 - Node.js 20+
-- npm or yarn
+- npm
 
 ### Installation
 
