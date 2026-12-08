@@ -3,6 +3,7 @@ import { getLLMProvider } from '../../providers/llm';
 import { ISearchResponse, ISearchResult } from '../../types';
 import { RESEARCH_ANALYSIS_PROMPT, fillPromptTemplate, SYSTEM_PROMPT } from '../ai/prompts';
 import logger from '../../config/logger';
+import { parseJson } from '../../utils/jsonRepair';
 
 /**
  * Research analysis result
@@ -156,14 +157,7 @@ export class WebResearchService {
       const provider = getLLMProvider();
       const response = await provider.generateCompletion(prompt, SYSTEM_PROMPT);
 
-      // Parse JSON response
-      let jsonStr = response.content;
-      const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[1];
-      }
-
-      return JSON.parse(jsonStr.trim()) as ResearchAnalysis;
+      return parseJson<ResearchAnalysis>(response.content, 'Research analysis');
     } catch (error) {
       logger.error('Failed to analyze research results:', error);
       

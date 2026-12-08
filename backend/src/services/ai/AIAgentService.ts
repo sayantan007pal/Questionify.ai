@@ -11,6 +11,7 @@ import {
   fillPromptTemplate,
 } from './prompts';
 import logger from '../../config/logger';
+import { parseJson } from '../../utils/jsonRepair';
 
 /**
  * Topic extraction result
@@ -119,92 +120,8 @@ export class AIAgentService {
     );
 
     try {
-      // Extract JSON from response with multiple fallback strategies
-      let jsonStr = response.content.trim();
-      
-      // Strategy 1: Remove markdown code blocks if present
-      const jsonCodeBlockMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (jsonCodeBlockMatch) {
-        jsonStr = jsonCodeBlockMatch[1].trim();
-      }
-      
-      // Strategy 2: Find JSON object or array boundaries
-      if (!jsonStr.startsWith('{') && !jsonStr.startsWith('[')) {
-        // Try to find the first { or [ and extract from there
-        const objectStart = jsonStr.indexOf('{');
-        const arrayStart = jsonStr.indexOf('[');
-        
-        let startIndex = -1;
-        let isObject = true;
-        
-        if (objectStart !== -1 && (arrayStart === -1 || objectStart < arrayStart)) {
-          startIndex = objectStart;
-          isObject = true;
-        } else if (arrayStart !== -1) {
-          startIndex = arrayStart;
-          isObject = false;
-        }
-        
-        if (startIndex !== -1) {
-          // Find the matching closing bracket
-          const brackets = isObject ? ['{', '}'] : ['[', ']'];
-          let depth = 0;
-          let endIndex = -1;
-          let inString = false;
-          let escapeNext = false;
-          
-          for (let i = startIndex; i < jsonStr.length; i++) {
-            const char = jsonStr[i];
-            
-            if (escapeNext) {
-              escapeNext = false;
-              continue;
-            }
-            
-            if (char === '\\') {
-              escapeNext = true;
-              continue;
-            }
-            
-            if (char === '"') {
-              inString = !inString;
-              continue;
-            }
-            
-            if (!inString) {
-              if (char === brackets[0]) depth++;
-              else if (char === brackets[1]) {
-                depth--;
-                if (depth === 0) {
-                  endIndex = i;
-                  break;
-                }
-              }
-            }
-          }
-          
-          if (endIndex !== -1) {
-            jsonStr = jsonStr.substring(startIndex, endIndex + 1);
-          }
-        }
-      }
-      
-      // Strategy 3: Remove any trailing text after the JSON
-      if (jsonStr.endsWith('}') || jsonStr.endsWith(']')) {
-        // Good, already clean
-      } else {
-        // Find the last } or ] and trim there
-        const lastBrace = jsonStr.lastIndexOf('}');
-        const lastBracket = jsonStr.lastIndexOf(']');
-        const lastIndex = Math.max(lastBrace, lastBracket);
-        if (lastIndex !== -1) {
-          jsonStr = jsonStr.substring(0, lastIndex + 1);
-        }
-      }
-
-      return JSON.parse(jsonStr) as T;
+      return parseJson<T>(response.content, 'AIAgentService');
     } catch (error) {
-      logger.error('Failed to parse AI response as JSON:');
       logger.error(`Failed to parse AI response as JSON. Content Length: ${response.content.length}`);
       logger.error(`Raw response content: ${JSON.stringify(response.content.substring(0, 1000))}`);
       throw new Error('Failed to parse AI response');

@@ -4,6 +4,7 @@ import { getSearchProvider } from '../../providers/search';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
+import { parseJson } from '../../utils/jsonRepair';
 import { Generation } from '../../models';
 import {
   JDAnalysisCompleteMessageSchema,
@@ -176,14 +177,7 @@ export class CodingResearchAgent extends BaseAgent {
         temperature: 0.3,
       });
 
-      let jsonStr = response.content.trim();
-      const match = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (match) jsonStr = match[1];
-      const start = jsonStr.indexOf('{');
-      const end = jsonStr.lastIndexOf('}');
-      if (start !== -1 && end !== -1) jsonStr = jsonStr.slice(start, end + 1);
-
-      return JSON.parse(jsonStr);
+      return parseJson(response.content, this.name);
     } catch (error) {
       logger.warn(`${this.name}: LLM analysis failed, using defaults`, error);
       return {};

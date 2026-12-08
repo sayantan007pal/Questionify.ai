@@ -3,6 +3,7 @@ import { getQueueProvider } from '../../providers/cloud';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
+import { parseJson } from '../../utils/jsonRepair';
 import { Generation } from '../../models';
 import {
   JDAnalysisRequestMessageSchema,
@@ -96,14 +97,7 @@ export class JDAnalysisAgent extends BaseAgent {
     });
 
     try {
-      let jsonStr = response.content.trim();
-      const match = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (match) jsonStr = match[1];
-      const start = jsonStr.indexOf('{');
-      const end = jsonStr.lastIndexOf('}');
-      if (start !== -1 && end !== -1) jsonStr = jsonStr.slice(start, end + 1);
-
-      const parsed = JSON.parse(jsonStr);
+      const parsed = parseJson(response.content, this.name);
       const result = JDAnalysisResultSchema.safeParse(parsed);
 
       if (result.success) {
