@@ -100,6 +100,9 @@ export class JudgeAgent extends BaseAgent {
 
   private qualityThreshold: number;
 
+  // Search results depend only on topic, difficulty and type, which most questions of a request share
+  private researchCache = new Map<string, ResearchData>();
+
   constructor() {
     super();
     this.qualityThreshold = config.agents.judgeQualityThreshold;
@@ -139,7 +142,7 @@ export class JudgeAgent extends BaseAgent {
       );
 
       // Perform independent research for industry standards
-      const judgeResearchData = await this.performIndustryResearch(
+      const judgeResearchData = await this.cachedIndustryResearch(
         userRequirements.topic,
         userRequirements.difficultyLevel,
         question.type
@@ -204,6 +207,25 @@ export class JudgeAgent extends BaseAgent {
   /**
    * Perform independent research for industry standards
    */
+  private async cachedIndustryResearch(
+    topic: string,
+    difficulty: string,
+    questionType: string
+  ): Promise<ResearchData | undefined> {
+    const key = `${topic}|${difficulty}|${questionType}`;
+    const cached = this.researchCache.get(key);
+    if (cached) return cached;
+
+    const research = await this.performIndustryResearch(topic, difficulty, questionType);
+    // Keep only real results, so a search outage is retried next time
+    if (research?.sources.length) {
+      // shortcut: oldest-first eviction at 200 entries, enough for one worker process
+      if (this.researchCache.size >= 200) this.researchCache.delete(this.researchCache.keys().next().value!);
+      this.researchCache.set(key, research);
+    }
+    return research;
+  }
+
   private async performIndustryResearch(
     topic: string,
     difficulty: string,
