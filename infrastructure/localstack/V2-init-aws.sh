@@ -29,7 +29,6 @@ awslocal sqs create-queue --queue-name research-requests-queue-dlq
 awslocal sqs create-queue --queue-name question-generation-queue-dlq
 awslocal sqs create-queue --queue-name judge-evaluation-queue-dlq
 awslocal sqs create-queue --queue-name feedback-queue-dlq
-awslocal sqs create-queue --queue-name approval-queue-dlq
 awslocal sqs create-queue --queue-name user-update-queue-dlq
 
 echo "✅ Created V2 Dead Letter Queues"
@@ -72,12 +71,6 @@ create_queue --queue-name feedback-queue --attributes '{
   "VisibilityTimeout": "300"
 }'
 
-# Approval Queue - approved questions ready for final processing
-create_queue --queue-name approval-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
-  "VisibilityTimeout": "60"
-}'
-
 # User Update Queue - notifications to frontend
 create_queue --queue-name user-update-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:user-update-queue-dlq\",\"maxReceiveCount\":\"5\"}",
@@ -108,7 +101,6 @@ echo "  - research-requests-queue (Research Agent input)"
 echo "  - question-generation-queue (Question Gen Agent input)"
 echo "  - judge-evaluation-queue (Judge Agent input)"
 echo "  - feedback-queue (Rejected questions for regeneration)"
-echo "  - approval-queue (Approved questions)"
 echo "  - user-update-queue (Frontend notifications)"
 echo ""
 echo "Environment variables needed in .env:"
@@ -116,4 +108,3 @@ echo "  SQS_RESEARCH_QUEUE_URL=http://localhost:4566/000000000000/research-reque
 echo "  SQS_QUESTION_GEN_QUEUE_URL=http://localhost:4566/000000000000/question-generation-queue"
 echo "  SQS_JUDGE_QUEUE_URL=http://localhost:4566/000000000000/judge-evaluation-queue"
 echo "  SQS_FEEDBACK_QUEUE_URL=http://localhost:4566/000000000000/feedback-queue"
-echo "  SQS_APPROVAL_QUEUE_URL=http://localhost:4566/000000000000/approval-queue"

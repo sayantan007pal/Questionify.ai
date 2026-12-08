@@ -11,7 +11,6 @@ import { recordJudgement } from './requestCompletion';
 import {
   QuestionGeneratedMessageSchema,
   QuestionGeneratedMessage,
-  createQuestionApproved,
   createQuestionRejected,
   QualityScore,
   JudgeFeedback,
@@ -126,7 +125,6 @@ export class JudgeAgent extends BaseAgent {
       const { 
         generationId, 
         question, 
-        metadata, 
         clarificationData, 
         userRequirements, 
         researchData,
@@ -166,12 +164,7 @@ export class JudgeAgent extends BaseAgent {
 
       // Make decision
       if (overallScore >= this.qualityThreshold) {
-        await this.approveQuestion(
-          questionMsg,
-          question,
-          qualityScore,
-          metadata
-        );
+        await this.approveQuestion(questionMsg, qualityScore);
       } else {
         await this.rejectQuestion(
           questionMsg,
@@ -353,15 +346,12 @@ export class JudgeAgent extends BaseAgent {
   }
 
   /**
-   * Approve question and publish to approval queue
+   * Approve question
    */
   private async approveQuestion(
     msg: QuestionGeneratedMessage,
-    question: GeneratedQuestion,
-    qualityScore: QualityScore,
-    metadata: QuestionGeneratedMessage['payload']['metadata']
+    qualityScore: QualityScore
   ): Promise<void> {
-    // Update question in database
     await Question.findOneAndUpdate(
       { questionId: msg.questionId },
       {
@@ -376,23 +366,6 @@ export class JudgeAgent extends BaseAgent {
         }
       }
     );
-
-    // Publish to approval queue
-    const queueUrl = config.queue.approvalQueueUrl;
-    if (queueUrl) {
-      const message = createQuestionApproved(
-        msg.requestId,
-        msg.questionId,
-        msg.payload.generationId,
-        question,
-        qualityScore,
-        metadata,
-        msg.attemptNumber
-      );
-
-      const queue = getQueueProvider();
-      await queue.sendMessage(queueUrl, message as unknown as Record<string, unknown>);
-    }
   }
 
   /**

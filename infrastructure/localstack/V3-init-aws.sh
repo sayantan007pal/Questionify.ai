@@ -30,7 +30,6 @@ awslocal sqs create-queue --queue-name coding-research-queue-dlq
 awslocal sqs create-queue --queue-name coding-question-gen-queue-dlq
 awslocal sqs create-queue --queue-name coding-judge-queue-dlq
 awslocal sqs create-queue --queue-name coding-feedback-queue-dlq
-awslocal sqs create-queue --queue-name coding-approval-queue-dlq
 
 echo "✅ Created V3 Dead Letter Queues"
 
@@ -78,12 +77,6 @@ create_queue --queue-name coding-feedback-queue --attributes '{
   "VisibilityTimeout": "300"
 }'
 
-# Coding Approval Queue - approved questions (final sink)
-create_queue --queue-name coding-approval-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:coding-approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
-  "VisibilityTimeout": "60"
-}'
-
 echo "✅ Created V3 main SQS queues"
 
 # ===========================================
@@ -100,7 +93,6 @@ echo "  - coding-research-queue (Coding Research Agent input)"
 echo "  - coding-question-gen-queue (Coding Question Gen Agent input)"
 echo "  - coding-judge-queue (Coding Judge Agent input)"
 echo "  - coding-feedback-queue (Rejected questions for regeneration)"
-echo "  - coding-approval-queue (Approved coding questions)"
 echo ""
 echo "Add to .env:"
 echo "  SQS_JD_ANALYSIS_QUEUE_URL=http://localhost:4566/000000000000/jd-analysis-queue"
@@ -108,4 +100,3 @@ echo "  SQS_CODING_RESEARCH_QUEUE_URL=http://localhost:4566/000000000000/coding-
 echo "  SQS_CODING_QUESTION_GEN_QUEUE_URL=http://localhost:4566/000000000000/coding-question-gen-queue"
 echo "  SQS_CODING_JUDGE_QUEUE_URL=http://localhost:4566/000000000000/coding-judge-queue"
 echo "  SQS_CODING_FEEDBACK_QUEUE_URL=http://localhost:4566/000000000000/coding-feedback-queue"
-echo "  SQS_CODING_APPROVAL_QUEUE_URL=http://localhost:4566/000000000000/coding-approval-queue"

@@ -36,7 +36,6 @@ const envSchema = z.object({
   SQS_QUESTION_GEN_QUEUE_URL: z.string().optional(),
   SQS_JUDGE_QUEUE_URL: z.string().optional(),
   SQS_FEEDBACK_QUEUE_URL: z.string().optional(),
-  SQS_APPROVAL_QUEUE_URL: z.string().optional(),
   SQS_USER_UPDATE_QUEUE_URL: z.string().optional(),
 
   // SNS
@@ -89,7 +88,6 @@ const envSchema = z.object({
   SQS_CODING_QUESTION_GEN_QUEUE_URL: z.string().optional(),
   SQS_CODING_JUDGE_QUEUE_URL: z.string().optional(),
   SQS_CODING_FEEDBACK_QUEUE_URL: z.string().optional(),
-  SQS_CODING_APPROVAL_QUEUE_URL: z.string().optional(),
 
   // V3 Code Execution (Judge0)
   ENABLE_CODE_EXECUTION: z.string().default('false').transform(v => v === 'true'),
@@ -165,7 +163,6 @@ export const config = {
     questionGenQueueUrl: env.SQS_QUESTION_GEN_QUEUE_URL,
     judgeQueueUrl: env.SQS_JUDGE_QUEUE_URL,
     feedbackQueueUrl: env.SQS_FEEDBACK_QUEUE_URL,
-    approvalQueueUrl: env.SQS_APPROVAL_QUEUE_URL,
     userUpdateQueueUrl: env.SQS_USER_UPDATE_QUEUE_URL,
   },
 
@@ -236,7 +233,6 @@ export const config = {
     codingQuestionGenQueueUrl: env.SQS_CODING_QUESTION_GEN_QUEUE_URL,
     codingJudgeQueueUrl: env.SQS_CODING_JUDGE_QUEUE_URL,
     codingFeedbackQueueUrl: env.SQS_CODING_FEEDBACK_QUEUE_URL,
-    codingApprovalQueueUrl: env.SQS_CODING_APPROVAL_QUEUE_URL,
   },
 
   // V3 Code Execution (Judge0)
