@@ -14,6 +14,7 @@ import {
   Scale,
   Play,
   ArrowRight,
+  AlertCircle,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchCodingGenerationStatus, updateCodingProgress } from '@/store/slices/codingGenerationSlice';
@@ -61,9 +62,20 @@ export default function CodingGenerationProgressPage() {
     };
   }, [generationId, dispatch]);
 
+  const isComplete = currentGeneration?.status === 'completed';
+  const isFailed = currentGeneration?.status === 'failed';
+
+  // Stop polling once the run has failed: nothing will change any more
+  useEffect(() => {
+    if (isFailed && pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+      pollingIntervalRef.current = null;
+    }
+  }, [isFailed]);
+
   // Redirect when completed OR when first question is generated (early nav)
   useEffect(() => {
-    const isComplete = currentGeneration?.status === 'complete' || currentGeneration?.progress === 100;
+    if (isFailed) return;
     const hasGeneratedQuestions = currentGeneration?.hasGeneratedQuestions;
     const hasAnyQuestions = (currentGeneration?.questionStats?.total || 0) > 0;
     
@@ -77,7 +89,7 @@ export default function CodingGenerationProgressPage() {
         router.push(`/generate-coding/${generationId}/results`);
       }, isComplete ? 1500 : 500);  // Shorter delay for early nav
     }
-  }, [currentGeneration, generationId, router]);
+  }, [currentGeneration, isComplete, isFailed, generationId, router]);
 
   const getStageStatus = (stageName: string): 'pending' | 'in_progress' | 'completed' => {
     if (!currentGeneration?.tracking?.stages) return 'pending';
@@ -250,8 +262,22 @@ export default function CodingGenerationProgressPage() {
             </div>
           </div>
 
+          {/* Failure Message */}
+          {isFailed && (
+            <div className="card p-6 text-center bg-red-500/10">
+              <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+              <h3 className="text-xl font-bold mb-2">Generation Failed</h3>
+              <p className="text-dark-500 dark:text-dark-400 mb-4">
+                {currentGeneration?.errorMessage || 'An error occurred during generation'}
+              </p>
+              <Link href="/generate-coding">
+                <button className="btn-primary">Try Again</button>
+              </Link>
+            </div>
+          )}
+
           {/* Loading Indicator */}
-          {currentGeneration?.status !== 'complete' && currentGeneration?.progress !== 100 && (
+          {!isComplete && !isFailed && (
             <div className="flex items-center justify-center gap-3 text-dark-500">
               <Loader2 className="w-5 h-5 animate-spin" />
               <span>Processing... This may take a few minutes</span>
@@ -259,7 +285,7 @@ export default function CodingGenerationProgressPage() {
           )}
 
           {/* Completion Message */}
-          {(currentGeneration?.status === 'complete' || currentGeneration?.progress === 100) && (
+          {isComplete && (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}

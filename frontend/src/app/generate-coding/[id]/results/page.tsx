@@ -64,7 +64,8 @@ export default function CodingResultsPage() {
   useEffect(() => {
     if (!generationId) return;
     
-    const isComplete = currentGeneration?.status === 'complete' || currentGeneration?.progress === 100;
+    // A finished or failed run will not change any more
+    const isComplete = currentGeneration?.status === 'completed' || currentGeneration?.status === 'failed';
     
     // Clear any existing interval first to prevent duplicates
     if (pollingIntervalRef.current) {
@@ -232,7 +233,9 @@ export default function CodingResultsPage() {
               <Code2 className="w-12 h-12 text-dark-300 mx-auto mb-4" />
               <h3 className="text-lg font-medium mb-2">No approved questions yet</h3>
               <p className="text-dark-500 dark:text-dark-400 mb-4">
-                Questions are still being generated and reviewed.
+                {currentGeneration?.status === 'failed'
+                  ? `Generation stopped: ${currentGeneration.errorMessage || 'an error occurred'}`
+                  : 'Questions are still being generated and reviewed.'}
               </p>
               <Link href={`/generate-coding/${generationId}/progress`}>
                 <button className="btn-primary">
@@ -336,8 +339,14 @@ export default function CodingResultsPage() {
                 );
               })}
               
+              {currentGeneration?.status === 'failed' && (
+                <div className="card p-4 bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400">
+                  Generation stopped: {currentGeneration.errorMessage || 'an error occurred'}
+                </div>
+              )}
+
               {/* Still generating indicator */}
-              {currentGeneration?.status !== 'complete' && currentGeneration?.progress !== 100 && pendingCount === 0 && (
+              {currentGeneration?.status !== 'completed' && currentGeneration?.status !== 'failed' && pendingCount === 0 && (
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
