@@ -5,7 +5,7 @@ import config from '../../config';
 import logger from '../../config/logger';
 import { RequestTracking, Question } from '../../models';
 import { v4 as uuidv4 } from 'uuid';
-import { checkRequestComplete, markRequestFailed } from './requestCompletion';
+import { checkRequestComplete, markRequestFailed, recordQuestionStuck } from './requestCompletion';
 import {
   ResearchCompleteMessageSchema,
   ResearchCompleteMessage,
@@ -639,39 +639,7 @@ export class QuestionGenerationAgent extends BaseAgent {
       { $set: { status: 'rejected' } }
     );
 
-    await RequestTracking.findOneAndUpdate(
-      { requestId },
-      { $inc: { stuckQuestions: 1 } }
-    );
-
-    // Check if we should mark generation as complete
-    try {
-      const tracking = await RequestTracking.findOne({ requestId });
-      if (tracking && tracking.approvedQuestions + tracking.stuckQuestions >= tracking.totalQuestions) {
-        // Mark as complete
-        await RequestTracking.findOneAndUpdate(
-          { requestId },
-          {
-            $set: {
-              status: tracking.approvedQuestions === tracking.totalQuestions ? 'complete' : 'partial',
-              'stages.review.status': 'completed',
-              'stages.review.completedAt': new Date(),
-            }
-          }
-        );
-
-        if (tracking.generationId) {
-          logger.info(`${this.name}: Marking generation ${tracking.generationId} as completed (Stuck question triggered completion)`);
-          const Generation = require('../../models/Generation').default;
-          await Generation.findByIdAndUpdate(tracking.generationId, {
-             status: 'completed',
-             progress: 100
-          });
-        }
-      }
-    } catch (error) {
-      logger.error(`${this.name}: Failed to check completion status in markQuestionStuck`, error);
-    }
+    await recordQuestionStuck(requestId);
   }
 }
 

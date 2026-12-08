@@ -128,3 +128,28 @@ describe('a request never hangs', () => {
     expect((await tracking(requestId))?.status).toBe('failed');
   });
 });
+
+describe('judges use the shared completion check', () => {
+  const { JudgeAgent } = require('../../src/services/agents/JudgeAgent');
+  const { CodingJudgeAgent } = require('../../src/services/agents/CodingJudgeAgent');
+  const judges = [
+    ['JudgeAgent', (id: string, ok: boolean) => new JudgeAgent()['updateRequestTracking'](id, ok, 1)],
+    ['CodingJudgeAgent', (id: string, ok: boolean) => new CodingJudgeAgent()['updateRequestTracking'](id, ok)],
+  ] as const;
+
+  beforeAll(connectTestDb);
+  afterAll(dropTestDb);
+
+  it.each(judges)('%s completes the request on the last approval', async (_, judge) => {
+    const { requestId, generationId } = await createRequest(2, { approvedQuestions: 1 });
+    await judge(requestId, true);
+    expect((await tracking(requestId))?.status).toBe('complete');
+    expect((await generation(generationId))?.status).toBe('completed');
+  });
+
+  it.each(judges)('%s leaves a failed request failed when a late result arrives', async (_, judge) => {
+    const { requestId } = await createRequest(1, { status: 'failed' });
+    await judge(requestId, true);
+    expect((await tracking(requestId))?.status).toBe('failed');
+  });
+});

@@ -3,7 +3,7 @@ import { getQueueProvider } from '../../providers/cloud';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
-import { CodingQuestion as CodingQuestionModel, RequestTracking, Generation } from '../../models';
+import { CodingQuestion as CodingQuestionModel, RequestTracking } from '../../models';
 import {
   CodingQuestionGeneratedMessageSchema,
   CodingQuestionGeneratedMessage,
@@ -23,7 +23,7 @@ import {
   fillCodingPromptTemplate,
   CODING_SYSTEM_PROMPT,
 } from '../ai/codingPrompts';
-import { recordQuestionStuck } from './requestCompletion';
+import { checkRequestComplete, recordQuestionStuck } from './requestCompletion';
 import { requireScores } from './judgeScores';
 
 const CODING_SCORE_KEYS = [
@@ -339,39 +339,11 @@ export class CodingJudgeAgent extends BaseAgent {
         { requestId },
         {
           $inc: approved
-            ? { approvedQuestions: 1, 'stages.review.approved': 1 }
-            : { rejectedQuestions: 1, 'stages.review.rejected': 1 },
+            ? { approvedQuestions: 1, 'stages.review.approved': 1, 'stages.review.totalReceived': 1 }
+            : { rejectedQuestions: 1, 'stages.review.rejected': 1, 'stages.review.totalReceived': 1 },
         }
       );
-
-      await RequestTracking.findOneAndUpdate(
-        { requestId },
-        { $inc: { 'stages.review.totalReceived': 1 } }
-      );
-
-      // Check if all done
-      const tracking = await RequestTracking.findOne({ requestId });
-      if (tracking && tracking.approvedQuestions + tracking.stuckQuestions >= tracking.totalQuestions && tracking.totalQuestions > 0) {
-        const status = tracking.approvedQuestions === tracking.totalQuestions ? 'complete' : 'partial';
-        await RequestTracking.findOneAndUpdate(
-          { requestId },
-          {
-            $set: {
-              status,
-              'stages.review.status': 'completed',
-              'stages.review.completedAt': new Date(),
-            },
-          }
-        );
-
-        if (tracking.generationId) {
-          logger.info(`${this.name}: Marking generation ${tracking.generationId} as completed`);
-          await Generation.findByIdAndUpdate(tracking.generationId, {
-            status: 'completed',
-            progress: 100,
-          });
-        }
-      }
+      await checkRequestComplete(requestId);
     } catch (error) {
       logger.warn(`${this.name}: Failed to update request tracking`, error);
     }
