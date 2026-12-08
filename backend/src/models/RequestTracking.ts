@@ -99,6 +99,7 @@ export interface IRequestTrackingDocument extends Document {
   approvedQuestions: number;
   rejectedQuestions: number;
   stuckQuestions: number;          // Questions at max attempts
+  countedEvents: string[];         // Judge/stuck events already counted, so a redelivered message is not counted twice
   
   // Stage tracking
   stages: {
@@ -278,6 +279,10 @@ const requestTrackingSchema = new Schema<IRequestTrackingDocument>(
       type: Number,
       default: 0,
       min: 0,
+    },
+    countedEvents: {
+      type: [String],
+      default: [],
     },
     stages: {
       type: stagesSchema,

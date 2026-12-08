@@ -4,7 +4,7 @@ import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
 import { parseJson } from '../../utils/jsonRepair';
-import { CodingQuestion as CodingQuestionModel, RequestTracking } from '../../models';
+import { CodingQuestion as CodingQuestionModel } from '../../models';
 import {
   CodingQuestionGeneratedMessageSchema,
   CodingQuestionGeneratedMessage,
@@ -24,7 +24,7 @@ import {
   fillCodingPromptTemplate,
   CODING_SYSTEM_PROMPT,
 } from '../ai/codingPrompts';
-import { checkRequestComplete, recordQuestionStuck } from './requestCompletion';
+import { recordJudgement, recordQuestionStuck } from './requestCompletion';
 import { requireScores } from './judgeScores';
 
 const CODING_SCORE_KEYS = [
@@ -76,7 +76,7 @@ export class CodingJudgeAgent extends BaseAgent {
           );
           // This question will never be judged: count it as stuck so the request can finish
           if (requestId) {
-            await recordQuestionStuck(requestId);
+            await recordQuestionStuck(requestId, questionId);
           }
         }
         return;
@@ -142,7 +142,7 @@ export class CodingJudgeAgent extends BaseAgent {
       }
 
       // 5. Update tracking
-      await this.updateRequestTracking(msg.requestId, approved);
+      await recordJudgement(msg.requestId, msg.questionId, msg.attemptNumber, approved);
 
       const processingTime = Date.now() - startTime;
       this.recordProcessingSuccess(processingTime);
@@ -327,24 +327,6 @@ export class CodingJudgeAgent extends BaseAgent {
     logger.info(`${this.name}: Rejected question ${msg.questionId} (score: ${judgeScore.overallScore})`);
   }
 
-  /**
-   * Update request tracking after evaluation
-   */
-  private async updateRequestTracking(requestId: string, approved: boolean): Promise<void> {
-    try {
-      await RequestTracking.findOneAndUpdate(
-        { requestId },
-        {
-          $inc: approved
-            ? { approvedQuestions: 1, 'stages.review.approved': 1, 'stages.review.totalReceived': 1 }
-            : { rejectedQuestions: 1, 'stages.review.rejected': 1, 'stages.review.totalReceived': 1 },
-        }
-      );
-      await checkRequestComplete(requestId);
-    } catch (error) {
-      logger.warn(`${this.name}: Failed to update request tracking`, error);
-    }
-  }
 }
 
 /** One high-severity issue per language whose reference solution did not pass every test case. */
