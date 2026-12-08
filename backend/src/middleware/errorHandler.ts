@@ -21,8 +21,7 @@ export const errorHandler = (
   err: Error | AppError,
   req: Request,
   res: Response,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  next: NextFunction
+  next: NextFunction // Express only treats 4-argument middleware as an error handler
 ): void => {
   // Default values
   let statusCode = 500;

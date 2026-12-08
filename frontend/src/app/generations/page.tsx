@@ -150,7 +150,7 @@ export default function GenerationsPage() {
               <FileText className="w-12 h-12 text-dark-300 mx-auto mb-4" />
               <h3 className="text-lg font-medium mb-2">No generations found</h3>
               <p className="text-dark-500 dark:text-dark-400 mb-4">
-                You haven't generated any questions yet.
+                You haven&apos;t generated any questions yet.
               </p>
               <div className="flex gap-3 justify-center">
               <Link href="/generate" className="btn-primary">

@@ -1,6 +1,5 @@
 import { BaseAgent, QueueMessage } from './IAgent';
 import { getQueueProvider } from '../../providers/cloud';
-import { webResearchService } from '../research';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import { requireScores } from './judgeScores';
@@ -123,7 +122,6 @@ export class JudgeAgent extends BaseAgent {
 
       const questionMsg: QuestionGeneratedMessage = validation.data;
       const { 
-        generationId, 
         question, 
         clarificationData, 
         userRequirements, 
@@ -307,7 +305,10 @@ export class JudgeAgent extends BaseAgent {
     // No fallback: if the model call or its JSON fails, the error goes back to the queue for a retry
     const response = await llm.generateCompletion(prompt, 'You are a QA expert.');
 
-    const result = parseJson<any>(response.content, this.name);
+    const result = parseJson<{ scores?: unknown; decision?: 'approved' | 'rejected'; feedback?: JudgeFeedback }>(
+      response.content,
+      this.name
+    );
 
     return {
       scores: requireScores(result.scores, JUDGE_SCORE_KEYS),

@@ -174,7 +174,7 @@ export const regenerateQuestion = asyncHandler(async (req: Request, res: Respons
  * POST /api/questions/generation/:generationId/regenerate
  */
 export const bulkRegenerate = asyncHandler(async (req: Request, res: Response) => {
-  const { generationId } = req.params;
+  const generationId = req.params.generationId as string;
   const { questionIds } = req.body;
 
   const generation = await Generation.findOne({
