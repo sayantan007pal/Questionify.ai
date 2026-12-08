@@ -11,7 +11,6 @@ export const MessageTypeEnum = z.enum([
   'RESEARCH_COMPLETE',
   'QUESTION_GENERATED',
   'QUESTION_REJECTED',
-  'QUESTION_APPROVED',
   'USER_REGENERATION_REQUEST',
   // V3 Coding Question Types
   'JD_ANALYSIS_REQUEST',
@@ -19,7 +18,6 @@ export const MessageTypeEnum = z.enum([
   'CODING_RESEARCH_COMPLETE',
   'CODING_QUESTION_GENERATED',
   'CODING_QUESTION_REJECTED',
-  'CODING_QUESTION_APPROVED',
 ]);
 
 export type MessageType = z.infer<typeof MessageTypeEnum>;
@@ -251,24 +249,6 @@ export const QuestionRejectedMessageSchema = BaseMessageSchema.extend({
 export type QuestionRejectedMessage = z.infer<typeof QuestionRejectedMessageSchema>;
 
 /**
- * Question Approved Message
- * Sent from Judge Agent to Approval Queue
- */
-export const QuestionApprovedMessageSchema = BaseMessageSchema.extend({
-  messageType: z.literal('QUESTION_APPROVED'),
-  questionId: z.string().uuid(),
-  payload: z.object({
-    generationId: z.string(),
-    approvedQuestion: GeneratedQuestionSchema,
-    qualityScore: QualityScoreSchema,
-    metadata: QuestionMetadataSchema,
-    attemptCount: z.number().min(1),
-  }),
-});
-
-export type QuestionApprovedMessage = z.infer<typeof QuestionApprovedMessageSchema>;
-
-/**
  * User Regeneration Request Message
  * Sent when user triggers regeneration from Review page
  */
@@ -391,30 +371,6 @@ export function createQuestionRejected(
       userRequirements,
       researchData,
       judgeResearchData,
-    },
-  };
-}
-
-export function createQuestionApproved(
-  requestId: string,
-  questionId: string,
-  generationId: string,
-  approvedQuestion: GeneratedQuestion,
-  qualityScore: QualityScore,
-  metadata: QuestionMetadata,
-  attemptCount: number
-): QuestionApprovedMessage {
-  return {
-    messageType: 'QUESTION_APPROVED',
-    requestId,
-    questionId,
-    timestamp: new Date().toISOString(),
-    payload: {
-      generationId,
-      approvedQuestion,
-      qualityScore,
-      metadata,
-      attemptCount,
     },
   };
 }
@@ -571,28 +527,6 @@ export const CodingQuestionRejectedMessageSchema = BaseMessageSchema.extend({
 export type CodingQuestionRejectedMessage = z.infer<typeof CodingQuestionRejectedMessageSchema>;
 
 // ===========================================
-// V3 Coding Question Approved
-// ===========================================
-export const CodingQuestionApprovedMessageSchema = BaseMessageSchema.extend({
-  messageType: z.literal('CODING_QUESTION_APPROVED'),
-  questionId: z.string(),
-  payload: z.object({
-    generationId: z.string(),
-    approvedQuestion: CodingQuestionSchema,
-    judgeScore: CodingJudgeScoreSchema,
-    attemptCount: z.number(),
-    executionResults: z.array(z.object({
-      language: z.string(),
-      status: z.string(),
-      actualOutput: z.string().optional(),
-      error: z.string().optional(),
-      executionTimeMs: z.number().optional(),
-    })).optional(),
-  }),
-});
-export type CodingQuestionApprovedMessage = z.infer<typeof CodingQuestionApprovedMessageSchema>;
-
-// ===========================================
 // V3 Factory Functions
 // ===========================================
 export function createJDAnalysisRequest(
@@ -677,23 +611,5 @@ export function createCodingQuestionRejected(
     attemptNumber: attemptNumber + 1,
     timestamp: new Date().toISOString(),
     payload: { generationId, originalQuestion, feedback, judgeScore, jdRequirements, researchData },
-  };
-}
-
-export function createCodingQuestionApproved(
-  requestId: string,
-  questionId: string,
-  generationId: string,
-  approvedQuestion: CodingQuestion,
-  judgeScore: CodingJudgeScore,
-  attemptCount: number,
-  executionResults?: CodeExecutionResult[]
-): CodingQuestionApprovedMessage {
-  return {
-    messageType: 'CODING_QUESTION_APPROVED',
-    requestId,
-    questionId,
-    timestamp: new Date().toISOString(),
-    payload: { generationId, approvedQuestion, judgeScore, attemptCount, executionResults },
   };
 }

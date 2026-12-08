@@ -34,7 +34,6 @@ awslocal sqs create-queue --queue-name research-requests-queue-dlq
 awslocal sqs create-queue --queue-name question-generation-queue-dlq
 awslocal sqs create-queue --queue-name judge-evaluation-queue-dlq
 awslocal sqs create-queue --queue-name feedback-queue-dlq
-awslocal sqs create-queue --queue-name approval-queue-dlq
 awslocal sqs create-queue --queue-name user-update-queue-dlq
 
 echo "✅ Created Dead Letter Queues"
@@ -77,11 +76,6 @@ create_queue --queue-name judge-evaluation-queue --attributes '{
 create_queue --queue-name feedback-queue --attributes '{
   "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:feedback-queue-dlq\",\"maxReceiveCount\":\"5\"}",
   "VisibilityTimeout": "300"
-}'
-
-create_queue --queue-name approval-queue --attributes '{
-  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-south-1:000000000000:approval-queue-dlq\",\"maxReceiveCount\":\"5\"}",
-  "VisibilityTimeout": "60"
 }'
 
 create_queue --queue-name user-update-queue --attributes '{

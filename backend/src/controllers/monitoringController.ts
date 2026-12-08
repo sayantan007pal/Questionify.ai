@@ -153,7 +153,6 @@ export const getConfig = async (req: Request, res: Response): Promise<void> => {
       questionGenConfigured: !!config.queue.questionGenQueueUrl,
       judgeConfigured: !!config.queue.judgeQueueUrl,
       feedbackConfigured: !!config.queue.feedbackQueueUrl,
-      approvalConfigured: !!config.queue.approvalQueueUrl,
     },
   };
 
