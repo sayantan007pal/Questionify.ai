@@ -6,6 +6,7 @@ import logger from '../../config/logger';
 import { CodingQuestion as CodingQuestionModel, RequestTracking } from '../../models';
 import { v4 as uuidv4 } from 'uuid';
 import { extractJson } from '../../utils/jsonRepair';
+import { checkRequestComplete, markRequestFailed, recordQuestionStuck } from './requestCompletion';
 import {
   CodingResearchCompleteMessageSchema,
   CodingResearchCompleteMessage,
@@ -135,9 +136,16 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
 
     logger.info(`${this.name}: Completed generation: ${successCount}/${totalQuestions} questions generated`);
 
+    if (successCount === 0) {
+      await markRequestFailed(msg.requestId, 'No coding questions could be generated. Please try again.');
+      return;
+    }
+
     // Update tracking with actual count if different
     if (successCount !== totalQuestions) {
       await this.updateTrackingCount(msg.requestId, successCount);
+      // The judge may already have reviewed every question before the total was lowered.
+      await checkRequestComplete(msg.requestId);
     }
   }
 
@@ -164,7 +172,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
         { questionId: msg.questionId },
         { $set: { status: 'rejected' } }
       );
-      await this.checkAndMarkComplete(msg.requestId);
+      await recordQuestionStuck(msg.requestId);
       return;
     }
 
@@ -190,7 +198,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
         { questionId: msg.questionId },
         { $set: { status: 'stuck', currentVersion: attemptNumber } }
       );
-      await this.checkAndMarkComplete(msg.requestId);
+      await recordQuestionStuck(msg.requestId);
       return;
     }
 
@@ -615,27 +623,6 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       );
     } catch (error) {
       logger.warn(`${this.name}: Failed to update tracking count`, error);
-    }
-  }
-
-  /**
-   * Check if all questions are done and mark generation complete
-   */
-  private async checkAndMarkComplete(requestId: string): Promise<void> {
-    try {
-      const tracking = await RequestTracking.findOne({ requestId });
-      if (tracking && tracking.approvedQuestions + tracking.stuckQuestions >= tracking.totalQuestions && tracking.totalQuestions > 0) {
-        await RequestTracking.findOneAndUpdate(
-          { requestId },
-          { $set: { status: 'partial', 'stages.review.status': 'completed', 'stages.review.completedAt': new Date() } }
-        );
-        if (tracking.generationId) {
-          const { Generation } = await import('../../models');
-          await Generation.findByIdAndUpdate(tracking.generationId, { status: 'completed', progress: 100 });
-        }
-      }
-    } catch (error) {
-      logger.warn(`${this.name}: Failed to check completion`, error);
     }
   }
 }

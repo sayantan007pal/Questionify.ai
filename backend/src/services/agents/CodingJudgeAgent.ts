@@ -23,6 +23,7 @@ import {
   fillCodingPromptTemplate,
   CODING_SYSTEM_PROMPT,
 } from '../ai/codingPrompts';
+import { recordQuestionStuck } from './requestCompletion';
 
 /**
  * Coding Judge Agent (V3)
@@ -62,9 +63,9 @@ export class CodingJudgeAgent extends BaseAgent {
             { questionId },
             { $set: { status: 'validation_failed' } }
           );
-          // Check completion if we have requestId
+          // This question will never be judged: count it as stuck so the request can finish
           if (requestId) {
-            await this.checkAndMarkComplete(requestId);
+            await recordQuestionStuck(requestId);
           }
         }
         return;
