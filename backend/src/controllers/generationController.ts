@@ -98,7 +98,7 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
   // Newest run: a retried generation also has the tracking records of its earlier, failed runs
   const tracking = await RequestTracking.findOne(
     { generationId: new mongoose.Types.ObjectId(id) },
-    { status: 1, totalQuestions: 1, approvedQuestions: 1, rejectedQuestions: 1, stages: 1 }
+    { status: 1, totalQuestions: 1, approvedQuestions: 1, stuckQuestions: 1, stages: 1 }
   ).sort({ createdAt: -1 });
 
   // Determine the correct question model based on questionCategory
@@ -156,9 +156,9 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
       if (tracking.status === 'complete' || tracking.status === 'partial') {
         progress = 100;
       } else if (review?.status === 'in_progress' || review?.status === 'completed') {
-        // Reviewing: 70-99%
-        const reviewProgress = tracking.totalQuestions > 0 
-          ? (tracking.approvedQuestions + tracking.rejectedQuestions) / tracking.totalQuestions
+        // Reviewing: 70-99%. Rejections are retried, so only finished questions count
+        const reviewProgress = tracking.totalQuestions > 0
+          ? Math.min(1, (tracking.approvedQuestions + tracking.stuckQuestions) / tracking.totalQuestions)
           : 0;
         progress = Math.round(70 + reviewProgress * 29);
       } else if (gen?.status === 'in_progress' || gen?.status === 'completed') {
