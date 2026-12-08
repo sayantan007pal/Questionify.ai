@@ -1,217 +1,329 @@
 # Questionify
 
-<div align="center">
-  <img src="docs/logo.png" alt="Questionify Logo" width="200" />
-  <h3>AI-Powered Question Generation Platform</h3>
-  <p>Generate unique, research-backed assessment questions through AI, eliminating plagiarism while ensuring comprehensive concept coverage.</p>
-</div>
+[![Backend CI](https://github.com/sayantan007pal/Questionify.ai/actions/workflows/backend.yml/badge.svg)](https://github.com/sayantan007pal/Questionify.ai/actions/workflows/backend.yml)
+[![Frontend CI](https://github.com/sayantan007pal/Questionify.ai/actions/workflows/frontend.yml/badge.svg)](https://github.com/sayantan007pal/Questionify.ai/actions/workflows/frontend.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)
 
----
+Questionify generates original assessment questions with a team of AI agents. You give it source material or a job description. A research agent studies the topic on the web, a generator writes the questions, and a judge agent scores each one and sends weak ones back for rewriting. Only questions that pass the judge reach you.
 
-## 🌟 Features
+It has two pipelines:
 
-- **🤖 AI-Powered Generation** - Leverages multiple LLM providers (Claude, GPT, Gemini, Llama) for intelligent question synthesis.
-- **🔬 V2 Multi-Agent Flow** - Advanced orchestrator with specialized agents (Research, Question Generation, Judge) for higher quality and reliability.
-- **🔄 Incremental Saving & Real-time Progress** - Questions are saved and displayed as they are generated.
-- **🛡️ Robust Error Handling** - Enhanced AI JSON parsing limits and prompt strengthening to prevent generation failures.
-- **💬 Smart Clarification** - AI-driven conversation to understand your exact requirements.
-- **📊 Multiple Difficulty Levels** - Easy, Medium, Hard, or Auto-detect based on content.
-- **📝 Diverse Question Types** - MCQ, Short Answer, Long Answer, True/False, Fill-in-the-blank.
-- **📜 Full History View** - Access and manage all your past generations from the dashboard.
-- **📥 Multiple Export Formats** - PDF, DOCX, JSON, CSV, TXT.
-- **☁️ Cloud Agnostic** - Works with AWS, GCP, Azure, or LocalStack for local development.
+- **Text questions**: MCQ, short answer, long answer, true/false and fill-in-the-blank questions written from your study material, at the difficulty you choose.
+- **Coding questions**: algorithm problems matched to a job description, each with test cases, starter code and reference solutions in Python, JavaScript, Java, C++ and C. If you turn on code execution, the solutions run against the test cases on [Judge0](https://judge0.com), and a question is approved only when every run passes.
 
-## 🏗️ Architecture
+## Contents
 
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [API reference](#api-reference)
+- [Development](#development)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Features
+
+- **Multi-agent generation.** Research, generation and judge agents run as separate workers and talk through message queues, so you can scale each one on its own and a crash loses no work.
+- **Quality gate.** The judge scores every question. A question below the threshold goes back to the generator with feedback, up to a set number of attempts.
+- **Clarification before generation.** A short chat with the AI pins down topic, audience and question mix before any questions are written.
+- **Live progress.** Questions are saved as soon as they are approved and show up in the UI while the run is still going.
+- **Edit and regenerate.** Edit any question by hand, or ask the AI to regenerate one or several with your feedback.
+- **Export.** Download questions as PDF, DOCX, JSON, CSV or TXT. Coding questions export as JSON.
+- **Swappable providers.** Choose the LLM (Claude, OpenAI, Gemini, Ollama), the web search (Serper, Brave) and the cloud (AWS or LocalStack) in configuration.
+- **Optional similarity check.** OpenAI embeddings can flag coding questions that are too close to existing ones.
+
+## How it works
+
+```text
+                     ┌──────────────┐
+  Next.js UI  ──────▶│  Express API │──── MongoDB
+                     └──────┬───────┘
+                            │ SQS
+       ┌────────────────────┴─────────────────────┐
+       ▼ text questions                            ▼ coding questions
+  Research ─▶ Question Gen ─▶ Judge        JD Analysis ─▶ Coding Research
+                   ▲            │                 ─▶ Coding Question Gen ─▶ Coding Judge
+                   └─ feedback ─┘                          ▲                    │
+                                                           └──── feedback ──────┘
 ```
-questionify/
-├── frontend/           # Next.js 14 web application
-├── backend/            # Node.js Express API server
-└── infrastructure/     # Docker, LocalStack, deployment configs
-```
 
-### Tech Stack
+1. The API saves the request in MongoDB and puts a message on the first queue of the pipeline.
+2. Each agent worker reads its queue, does its job and passes the result to the next queue.
+3. The judge approves or rejects each question. A rejected question goes to the feedback queue and is regenerated, up to `MAX_REGENERATION_ATTEMPTS` times (`MAX_CODING_REGENERATION_ATTEMPTS` for coding questions).
+4. The frontend polls the API for progress and shows approved questions as they arrive.
+
+The design is covered in more depth in [docs/V2_MULTI_AGENT.md](docs/V2_MULTI_AGENT.md) and [docs/V3_coding_questions.md](docs/V3_coding_questions.md).
+
+## Tech stack
 
 | Layer | Technologies |
-|-------|-------------|
-| **Frontend** | Next.js 14, Tailwind CSS, Redux Toolkit, Framer Motion |
-| **Backend** | Node.js, Express, TypeScript, Mongoose |
-| **Database** | MongoDB Atlas |
-| **AI/LLM** | Claude, OpenAI, Gemini, Ollama |
-| **Search** | Serper API, Brave Search |
-| **Cloud** | AWS S3/SQS/SNS (LocalStack for dev) |
+| --- | --- |
+| Frontend | Next.js 14 (App Router), React 18, Redux Toolkit, Tailwind CSS, Framer Motion |
+| Backend | Node.js 20, Express, TypeScript, Mongoose, Zod |
+| Database | MongoDB |
+| Messaging and storage | AWS SQS, SNS and S3 (LocalStack in development) |
+| LLM | Anthropic Claude, OpenAI, Google Gemini, Ollama |
+| Web search | Serper, Brave Search |
+| Code execution | Judge0 (optional) |
 
-## 🚀 Quick Start
+## Getting started
 
 ### Prerequisites
 
-- Node.js 20+
-- Docker & Docker Compose
-- MongoDB (local or Atlas)
+- Node.js 20 or later
+- Docker and Docker Compose
+- An API key for at least one LLM provider and one search provider
 
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/sayantan007pal/Questionify.ai.git
 cd Questionify.ai
 ```
 
-### 2. Start Infrastructure
+### 2. Start MongoDB and LocalStack
 
 ```bash
-cd infrastructure
-docker-compose up -d
+docker compose -f infrastructure/docker-compose.yml up -d
 ```
 
-This starts MongoDB and LocalStack (S3, SQS, SNS).
+Starting the containers does not create the AWS resources. When LocalStack is healthy, create the S3 bucket, SQS queues and SNS topics:
 
-### 3. Setup Backend
+```bash
+LOCALSTACK_CONTAINER=questionify-localstack bash infrastructure/localstack/init-all.sh
+```
+
+The scripts run `awslocal` inside the container through `docker exec`. `LOCALSTACK_CONTAINER` names the container. Without it, the scripts look for a container called `selectprism-localstack`. If you use Podman, make sure a real `docker` command is on your `PATH`, because the scripts run in bash and can't see a shell alias. LocalStack also logs errors from these scripts when it starts, because it runs them inside the container where `docker` doesn't exist. You can ignore those errors.
+
+### 3. Configure the backend
 
 ```bash
 cd backend
 npm install
 cp .env.example .env
-# Edit .env with your API keys
-npm run dev
 ```
 
-### 4. Setup Frontend
+Open `.env` and set your LLM and search API keys. The defaults already point at the local MongoDB and LocalStack. See [Configuration](#configuration).
+
+### 4. Run the backend
+
+The API and the agent workers are separate processes. Run each in its own terminal from `backend/`:
+
+```bash
+npm run dev          # API on http://localhost:5001
+npm run worker:all   # text and coding agent workers
+```
+
+Without the workers, requests are queued but no questions are generated.
+
+### 5. Run the frontend
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev          # http://localhost:3000
 ```
 
-### 5. Open the Application
+Open http://localhost:3000, register an account, and start a generation from the dashboard.
 
-Navigate to `http://localhost:3000`
+## Configuration
 
-## 📁 Project Structure
+The backend reads its settings from `backend/.env` and checks them with Zod when it starts. It exits with an error if a setting is invalid. [backend/.env.example](backend/.env.example) lists every setting with comments. The main ones:
 
-### Backend
+| Variable | Description | Default |
+| --- | --- | --- |
+| `PORT` | API port | `5000` (`5001` in `.env.example`) |
+| `MONGODB_URI` | MongoDB connection string | required |
+| `JWT_SECRET` | Secret for signing auth tokens, at least 32 characters | required |
+| `CLOUD_PROVIDER` | `localstack` or `aws` | `localstack` |
+| `LLM_PROVIDER` | `claude`, `openai`, `gemini` or `ollama` | `claude` |
+| `CLAUDE_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | Credentials for the chosen LLM provider | none |
+| `SEARCH_PROVIDER` | `serper` or `brave` | `serper` |
+| `SERPER_API_KEY`, `BRAVE_API_KEY` | Credentials for the chosen search provider | none |
+| `SQS_*_QUEUE_URL` | One URL per agent queue. The LocalStack values in `.env.example` work as they are. | none |
+| `JUDGE_QUALITY_THRESHOLD` | Lowest judge score (0–100) at which a text question is approved | `85` |
+| `CODING_JUDGE_QUALITY_THRESHOLD` | The same threshold for coding questions | `80` |
+| `ENABLE_CODE_EXECUTION` | Run coding solutions against their test cases on Judge0 | `false` |
+| `JUDGE0_API_URL`, `JUDGE0_API_KEY` | Judge0 endpoint. The key is needed only for RapidAPI. | `https://ce.judge0.com` |
+| `ENABLE_SIMILARITY_CHECK` | Flag near-duplicate coding questions with OpenAI embeddings | `false` |
+| `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_REQUESTS` | API rate limit | `900000`, `100` |
+| `FRONTEND_URL` | Origin allowed by CORS outside development. In development the API allows `localhost:3000`, `3001` and `5173`. | none |
 
-```
-backend/src/
-├── config/           # Configuration and database
-├── controllers/      # Route handlers
-├── middleware/       # Auth, validation, error handling
-├── models/           # Mongoose schemas
-├── providers/        # LLM, Search, Cloud abstractions
-├── routes/           # Express routes
-├── services/         # Business logic
-├── services/         # Business logic
-│   ├── ai/          # AI agent services (AIAgentService)
-│   ├── agents/      # Specialized Agents (QuestionGeneration, Judge, Research)
-│   ├── research/    # Web research service
-│   ├── generation/  # Orchestration
-│   └── file/        # File generation
-├── types/           # TypeScript definitions
-└── utils/           # Helper functions
-```
+The frontend calls the API at `NEXT_PUBLIC_API_URL`, which defaults to `http://localhost:5001/api`.
 
-### Frontend
+## API reference
 
-```
-frontend/src/
-├── app/             # Next.js App Router (dashboard, generate, generations)
-├── components/      # React components
-├── lib/             # API client and utilities
-├── store/           # Redux state management
-├── styles/          # Global CSS
-└── types/           # TypeScript types
-```
+All endpoints are under `/api`. Every endpoint except register, login and health needs an `Authorization: Bearer <token>` header. A user can only access their own generations.
 
-## 🔧 Configuration
-
-### Environment Variables
-
-See `.env.example` for all available options:
-
-| Variable | Description |
-|----------|-------------|
-| `NODE_ENV` | development, production, test |
-| `MONGODB_URI` | MongoDB connection string |
-| `JWT_SECRET` | Secret for JWT tokens |
-| `LLM_PROVIDER` | claude, openai, gemini, ollama |
-| `CLAUDE_API_KEY` | Anthropic Claude API key |
-| `OPENAI_API_KEY` | OpenAI API key |
-| `GEMINI_API_KEY` | Google AI API key |
-| `SEARCH_PROVIDER` | serper, brave |
-| `SERPER_API_KEY` | Serper search API key |
-| `CLOUD_PROVIDER` | aws, gcp, azure |
-
-## 📖 API Documentation
-
-### Auth Endpoints
+<details>
+<summary><strong>Auth</strong></summary>
 
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/register` | Register new user |
-| POST | `/api/auth/login` | Login user |
-| GET | `/api/auth/me` | Get current user |
-| POST | `/api/auth/logout` | Logout user |
+| --- | --- | --- |
+| POST | `/auth/register` | Create an account |
+| POST | `/auth/login` | Log in and receive a token |
+| GET | `/auth/me` | Get the current user |
+| POST | `/auth/logout` | Log out |
+| PUT | `/auth/password` | Change password |
 
-### Generation Endpoints
+</details>
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/generations` | Create new generation |
-| GET | `/api/generations` | List all generations |
-| GET | `/api/generations/:id` | Get generation details |
-| POST | `/api/generations/:id/start` | Start generation process |
-
-### Question Endpoints
+<details>
+<summary><strong>Generations</strong></summary>
 
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/questions/generation/:id` | Get questions for generation |
-| PUT | `/api/questions/:id` | Update question |
-| POST | `/api/questions/:id/regenerate` | Regenerate question with AI |
+| --- | --- | --- |
+| POST | `/generations` | Create a text-question generation from source content |
+| GET | `/generations` | List your generations |
+| GET | `/generations/:id` | Get a generation |
+| GET | `/generations/:id/progress` | Get pipeline progress |
+| PUT | `/generations/:id/requirements` | Update requirements |
+| POST | `/generations/:id/start` | Start generation, or retry a failed one. Needs at least 2 clarification rounds, or the AI's confirmation that it has enough context. |
+| DELETE | `/generations/:id` | Delete a generation |
+| POST | `/generations/coding` | Create a coding-question generation from a job description (1–15 questions) |
+| GET | `/generations/coding/list` | List your coding generations |
 
-### File Endpoints
+</details>
+
+<details>
+<summary><strong>Clarification</strong></summary>
 
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/files/generate` | Generate output files |
-| GET | `/api/files/:id/download` | Get download URL |
+| --- | --- | --- |
+| POST | `/conversations/:generationId/start` | Start the clarification chat |
+| POST | `/conversations/:generationId/message` | Send a message |
+| GET | `/conversations/:generationId` | Get the conversation |
+| GET | `/conversations/:generationId/status` | Get clarification status |
+| DELETE | `/conversations/:generationId` | Clear the conversation |
 
-## 🧪 Testing
+</details>
 
-```bash
-# Backend tests
-cd backend
-npm test
+<details>
+<summary><strong>Questions</strong></summary>
 
-# Frontend tests
-cd frontend
-npm test
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/questions/generation/:generationId` | List the questions of a generation |
+| GET | `/questions/:id` | Get a question |
+| PUT | `/questions/:id` | Edit a question |
+| POST | `/questions/:id/regenerate` | Regenerate a question, with optional feedback |
+| POST | `/questions/generation/:generationId/regenerate` | Regenerate several questions |
+| DELETE | `/questions/:id` | Delete a question |
+
+</details>
+
+<details>
+<summary><strong>Coding questions</strong></summary>
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/coding-questions/:generationId` | List the coding questions of a generation |
+| GET | `/coding-questions/:generationId/status` | Get pipeline status |
+| GET | `/coding-questions/:generationId/export` | Export approved questions as JSON |
+| GET | `/coding-questions/question/:questionId` | Get a question with solutions and test cases |
+| POST | `/coding-questions/question/:questionId/execute` | Run one language's solution on Judge0 |
+| POST | `/coding-questions/question/:questionId/execute-all` | Run the solutions in all five languages |
+
+</details>
+
+<details>
+<summary><strong>Files</strong></summary>
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/files/generate` | Generate export files (`pdf`, `docx`, `json`, `csv`, `txt`) |
+| GET | `/files/generation/:generationId` | List the files of a generation |
+| GET | `/files/:id/download` | Get a signed download URL |
+| GET | `/files/:id/stream` | Stream a file |
+| DELETE | `/files/:id` | Delete a file |
+
+</details>
+
+<details>
+<summary><strong>Health</strong></summary>
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/health` | Liveness check |
+| GET | `/health/full` | Status of the database, queues and providers |
+| GET | `/health/metrics` | Memory and CPU use of the API process |
+| GET | `/health/config` | Non-secret configuration |
+
+</details>
+
+## Development
+
+Common scripts:
+
+| Where | Command | What it does |
+| --- | --- | --- |
+| `backend/` | `npm run dev` | API with hot reload |
+| `backend/` | `npm run worker:agents` / `worker:coding-agents` / `worker:all` | Text workers, coding workers, or both |
+| `backend/` | `npm test` | Jest tests with coverage |
+| `backend/` | `npm run lint` / `npm run typecheck` | ESLint / TypeScript checks |
+| `backend/` | `npm run build && npm start` | Production build and API server |
+| `frontend/` | `npm run dev` / `build` / `start` | Next.js dev server, build, production server |
+| `frontend/` | `npm run lint` / `npm run typecheck` | Next.js lint / TypeScript checks |
+
+The backend tests use [supertest](https://github.com/ladjs/supertest) and need a running MongoDB. By default they use `mongodb://localhost:27017/questionify-test`, and you can point them elsewhere with `TEST_MONGODB_URI`. They never use your dev database or a paid LLM API. They cover the API, the agents, the worker and the JSON parsing.
+
+GitHub Actions runs lint, type checks, tests and a build for each app on every push and pull request to `main` that touches it. The workflows are in [.github/workflows](.github/workflows).
+
+## Project structure
+
+```text
+.
+├── backend/
+│   ├── src/
+│   │   ├── config/        # Environment validation, database, logger
+│   │   ├── controllers/   # Route handlers
+│   │   ├── middleware/    # Auth, validation, error handling
+│   │   ├── models/        # Mongoose schemas
+│   │   ├── providers/     # LLM, search and cloud (S3/SQS/SNS) adapters
+│   │   ├── routes/        # Express routers
+│   │   ├── services/
+│   │   │   ├── agents/      # Research, generation and judge agents (text and coding)
+│   │   │   ├── ai/          # Prompts and clarification logic
+│   │   │   ├── code/        # Judge0 client
+│   │   │   ├── file/        # PDF, DOCX, CSV, JSON and TXT export
+│   │   │   ├── generation/  # Starts the text pipeline
+│   │   │   ├── research/    # Web research
+│   │   │   └── similarity/  # Embedding similarity check
+│   │   ├── types/         # Shared types and Zod message schemas
+│   │   ├── utils/         # Errors, JSON repair, helpers
+│   │   └── workers/       # Queue consumers for each agent
+│   └── __tests__/
+├── frontend/
+│   └── src/
+│       ├── app/           # Pages: dashboard, generate, generate-coding, generations
+│       ├── components/
+│       ├── lib/           # API client and utilities
+│       └── store/         # Redux slices
+├── infrastructure/        # Docker Compose and LocalStack setup scripts
+└── docs/                  # Architecture and design documents
 ```
 
-## 🚢 Deployment
+## Documentation
 
-### Using Docker
+- [V2 multi-agent architecture](docs/V2_MULTI_AGENT.md)
+- [V3 coding questions](docs/V3_coding_questions.md)
+- [Backend technical notes](docs/backend.md)
+- [Frontend technical notes](docs/frontend.md)
 
-```bash
-docker-compose -f docker-compose.prod.yml up -d
-```
+## Contributing
 
-### Manual Deployment
+Contributions are welcome. For anything larger than a small fix, please open an issue first so we can agree on the approach.
 
-1. Build backend: `cd backend && npm run build`
-2. Build frontend: `cd frontend && npm run build`
-3. Deploy to your cloud provider
+1. Fork the repository and create a branch from `main`.
+2. Make your change and add tests for new behaviour.
+3. Check that `npm run lint`, `npm run typecheck` and `npm test` pass in each app you changed.
+4. Open a pull request that describes the change and links the issue.
 
-## 📄 License
+## License
 
-This project is licensed under the Apache License, Version 2.0 - See [LICENSE](LICENSE) for details.
-
-## 🤝 Contributing
-
-Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md) first.
-
----
-
-<div align="center">
-  <p>Made with ❤️ by Sayantan Pal</p>
-</div>
+Licensed under the [Apache License, Version 2.0](LICENSE).
