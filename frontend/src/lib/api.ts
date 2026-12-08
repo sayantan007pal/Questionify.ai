@@ -147,29 +147,6 @@ export const filesAPI = {
     api.delete(`/files/${id}`),
 };
 
-export const requestsAPI = {
-  startMultiAgent: (generationId: string) =>
-    api.post(`/requests/${generationId}/start`),
-  getStatus: (requestId: string) =>
-    api.get(`/requests/${requestId}/status`),
-  getQuestions: (requestId: string, statusFilter: 'approved' | 'all' = 'approved') =>
-    api.get(`/requests/${requestId}/questions`, { params: { status: statusFilter } }),
-  editQuestion: (questionId: string, data: {
-    content?: string;
-    explanation?: string;
-    options?: Array<{ text: string; isCorrect: boolean }>;
-    correctAnswer?: string;
-    editReason?: string;
-  }) =>
-    api.put(`/requests/questions/${questionId}/edit`, data),
-  regenerateQuestion: (questionId: string, feedback?: string) =>
-    api.post(`/requests/questions/${questionId}/regenerate`, { feedback }),
-  bulkRegenerate: (questionIds: string[], feedback?: string) =>
-    api.post('/requests/questions/bulk-regenerate', { questionIds, feedback }),
-  getAgentHealth: () =>
-    api.get('/requests/agents/health'),
-};
-
 // ===========================================
 // V3 Coding Generation API
 // ===========================================
