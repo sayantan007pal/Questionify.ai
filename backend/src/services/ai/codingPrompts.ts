@@ -140,11 +140,11 @@ Return a JSON array of question objects:
     "python": "<python starter code>"
   },
   "solutionCode": {
-    "c": "<complete C solution>",
-    "cpp": "<complete C++ solution>",
-    "java": "<complete Java solution>",
-    "javascript": "<complete JavaScript solution>",
-    "python": "<complete Python solution>"
+    "c": "<complete C program: int main() reads stdin and prints the answer>",
+    "cpp": "<complete C++ program: int main() reads stdin and prints the answer>",
+    "java": "<complete Java program: public class Main whose main() reads stdin and prints the answer>",
+    "javascript": "<complete JavaScript program that reads stdin and prints the answer>",
+    "python": "<complete Python program that reads stdin and prints the answer>"
   },
   "inputFormat": "<input format description>",
   "outputFormat": "<output format description>"
@@ -214,11 +214,11 @@ Return a SINGLE JSON object (not an array):
     "python": "<python starter code>"
   },
   "solutionCode": {
-    "c": "<complete C solution>",
-    "cpp": "<complete C++ solution>",
-    "java": "<complete Java solution>",
-    "javascript": "<complete JavaScript solution>",
-    "python": "<complete Python solution>"
+    "c": "<complete C program: int main() reads stdin and prints the answer>",
+    "cpp": "<complete C++ program: int main() reads stdin and prints the answer>",
+    "java": "<complete Java program: public class Main whose main() reads stdin and prints the answer>",
+    "javascript": "<complete JavaScript program that reads stdin and prints the answer>",
+    "python": "<complete Python program that reads stdin and prints the answer>"
   },
   "inputFormat": "<input format description>",
   "outputFormat": "<output format description>"

@@ -4,7 +4,7 @@ jest.mock('../../src/providers/cloud', () => ({ getQueueProvider: () => ({ sendM
 
 import { CodingQuestionGenerationAgent } from '../../src/services/agents/CodingQuestionGenerationAgent';
 
-const code = { c: 'int main(){}', cpp: 'int main(){}', java: 'class Main{}', javascript: 'x', python: 'print(3)' };
+const code = { c: 'int main(){}', cpp: 'int main(){}', java: 'public class Main{public static void main(String[] a){}}', javascript: 'x', python: 'print(3)' };
 const complete = {
   title: 'Sum', difficulty: 'Easy', content: 'Add two numbers.', topic_tags: ['math'], constraints: [],
   testCases: [{ id: 1, input: '1 2\n', expectedOutput: '3\n' }],
@@ -22,6 +22,7 @@ describe('coding question validation', () => {
 
   it('drops a question with a missing solution or a test without expected output', () => {
     expect(agent.validateAndFixQuestion({ ...complete, solutionCode: { ...code, cpp: '' } })).toBeNull();
+    expect(agent.validateAndFixQuestion({ ...complete, solutionCode: { ...code, c: 'int solve(int n){return n;}' } })).toBeNull();
     expect(agent.validateAndFixQuestion({ ...complete, solutionCode: undefined })).toBeNull();
     expect(agent.validateAndFixQuestion({ ...complete, testCases: [{ id: 1, input: '1 2\n' }] })).toBeNull();
   });
@@ -41,6 +42,7 @@ describe('coding regeneration', () => {
     const prompt = generateCompletion.mock.calls[0][0] as string;
     expect(prompt).toContain('"solutionCode"');
     expect(prompt).toContain('"expectedOutput"');
+    expect(prompt).toContain('int main() reads stdin');
     expect(prompt).toContain('python solution: wrong_answer on test 1');
     expect(regenerated.title).toBe('Sum v2');
   });
