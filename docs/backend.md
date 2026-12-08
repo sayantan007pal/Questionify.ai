@@ -94,7 +94,6 @@ backend/src/
 │   ├── questionController.ts  # Question CRUD & regeneration
 │   ├── conversationController.ts # Clarification chat
 │   ├── fileController.ts      # File generation & download
-│   ├── requestController.ts   # V2 multi-agent tracking
 │   ├── monitoringController.ts # Health & metrics
 │   └── index.ts               # Barrel export
 │
@@ -104,7 +103,6 @@ backend/src/
 │   ├── questionRoutes.ts      # /api/questions/*
 │   ├── conversationRoutes.ts  # /api/conversations/*
 │   ├── fileRoutes.ts          # /api/files/*
-│   ├── requestRoutes.ts       # /api/requests/* (V2)
 │   ├── healthRoutes.ts        # /api/health/*
 │   └── index.ts               # Route aggregator
 │
@@ -560,7 +558,6 @@ router.use('/generations', generationRoutes);
 router.use('/questions', questionRoutes);
 router.use('/conversations', conversationRoutes);
 router.use('/files', fileRoutes);
-router.use('/requests', requestRoutes);    // V2 multi-agent
 router.use('/health', healthRoutes);       // Monitoring
 ```
 
@@ -720,19 +717,7 @@ export const sendMessage = asyncHandler(async (req, res) => {
 | GET | `/:id/stream` | `streamFile` | Direct file streaming (LocalStack) |
 | DELETE | `/:id` | `deleteFile` | Delete file |
 
-### 6.7 V2 Request Routes (`/api/requests`)
-
-| Method | Endpoint | Controller | Description |
-|--------|----------|------------|-------------|
-| POST | `/:generationId/start` | `startMultiAgentGeneration` | Start V2 pipeline |
-| GET | `/:requestId/status` | `getRequestStatus` | Poll pipeline status |
-| GET | `/:requestId/questions` | `getApprovedQuestions` | Get questions (approved/all) |
-| PUT | `/questions/:questionId/edit` | `editQuestion` | Manual edit |
-| POST | `/questions/:questionId/regenerate` | `regenerateQuestionV2` | V2 regeneration |
-| POST | `/questions/bulk-regenerate` | `bulkRegenerateQuestions` | Bulk V2 regen |
-| GET | `/agents/health` | `getAgentHealth` | Agent health status |
-
-### 6.8 Health Routes (`/api/health`)
+### 6.7 Health Routes (`/api/health`)
 
 | Method | Endpoint | Controller | Description |
 |--------|----------|------------|-------------|
@@ -756,7 +741,6 @@ export const sendMessage = asyncHandler(async (req, res) => {
 | `startGeneration(generationId)` | V1 synchronous flow |
 | `queueGenerationJob(generationId)` | Queue to V1 worker |
 | `startMultiAgentGeneration(generationId)` | V2 async flow |
-| `getMultiAgentRequestStatus(requestId)` | Get V2 pipeline status |
 | `regenerateQuestions(generationId, questionIds)` | Regenerate specific questions |
 
 **V2 Multi-Agent Flow**:
