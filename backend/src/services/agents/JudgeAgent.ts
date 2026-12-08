@@ -5,7 +5,8 @@ import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import { requireScores } from './judgeScores';
 import logger from '../../config/logger';
-import { Question, RequestTracking, Generation } from '../../models';
+import { Question, RequestTracking } from '../../models';
+import { checkRequestComplete } from './requestCompletion';
 import {
   QuestionGeneratedMessageSchema,
   QuestionGeneratedMessage,
@@ -471,33 +472,7 @@ export class JudgeAgent extends BaseAgent {
         { $inc: incrementFields }
       );
 
-      // Check if all questions have been processed
-      const tracking = await RequestTracking.findOne({ requestId });
-      if (tracking && tracking.approvedQuestions + tracking.stuckQuestions >= tracking.totalQuestions) {
-        await RequestTracking.findOneAndUpdate(
-          { requestId },
-          {
-            $set: {
-              status: tracking.approvedQuestions === tracking.totalQuestions ? 'complete' : 'partial',
-              'stages.review.status': 'completed',
-              'stages.review.completedAt': new Date(),
-            }
-          }
-        );
-
-        // Update Generation status to completed
-        if (tracking.generationId) {
-          logger.info(`JudgeAgent: Marking generation ${tracking.generationId} as completed (Approved: ${tracking.approvedQuestions}/${tracking.totalQuestions})`);
-          await Generation.findByIdAndUpdate(tracking.generationId, {
-             status: 'completed',
-             progress: 100
-          });
-        }
-      } else {
-         if (tracking) {
-           logger.debug(`JudgeAgent: Progress check - Approved: ${tracking.approvedQuestions}, Total: ${tracking.totalQuestions}, Stuck: ${tracking.stuckQuestions}`);
-         }
-      }
+      await checkRequestComplete(requestId);
     } catch (error) {
       logger.warn(`${this.name}: Failed to update request tracking`, error);
     }
