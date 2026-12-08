@@ -8,6 +8,7 @@ export interface CodingGeneration {
   questionCategory: 'coding';
   status: string;
   progress: number;
+  errorMessage?: string;
   jdText?: string;
   jdRequirements: JDRequirements;
   hasGeneratedQuestions?: boolean;  // True when at least 1 question is past generating state
@@ -147,9 +148,8 @@ const codingGenerationSlice = createSlice({
       })
       // Fetch status
       .addCase(fetchCodingGenerationStatus.fulfilled, (state, action) => {
-        if (state.currentGeneration) {
-          state.currentGeneration = { ...state.currentGeneration, ...action.payload };
-        }
+        // Also on a fresh page load, when nothing was stored yet
+        state.currentGeneration = { ...state.currentGeneration, ...action.payload } as CodingGeneration;
       });
   },
 });
