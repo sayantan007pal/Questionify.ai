@@ -122,6 +122,8 @@ export const CodeExecutionResultSchema = z.object({
   expectedOutput: z.string().optional(),
   error: z.string().optional(),
   executionTimeMs: z.number().optional(),
+  testsRun: z.number().optional(),
+  testsPassed: z.number().optional(),
 });
 
 export type CodeExecutionResult = z.infer<typeof CodeExecutionResultSchema>;

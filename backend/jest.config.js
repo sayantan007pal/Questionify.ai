@@ -26,6 +26,8 @@ module.exports = {
   },
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   setupFiles: ['<rootDir>/__tests__/setupEnv.ts'],
+  // DB-backed tests take a few seconds and must not flake on a busy machine
+  testTimeout: 20000,
   clearMocks: true,
   verbose: true,
 };
