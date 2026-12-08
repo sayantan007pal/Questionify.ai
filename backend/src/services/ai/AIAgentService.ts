@@ -139,7 +139,7 @@ export class AIAgentService {
     });
 
     return this.generateAndParseJSON<TopicExtractionResult>(prompt, SYSTEM_PROMPT, {
-      maxTokens: 20000
+      maxTokens: 4000, // a short topic list; gpt-4o rejects anything above 16384
     });
   }
 
