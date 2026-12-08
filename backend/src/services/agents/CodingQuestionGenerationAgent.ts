@@ -172,7 +172,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
         { questionId: msg.questionId },
         { $set: { status: 'rejected' } }
       );
-      await recordQuestionStuck(msg.requestId);
+      await recordQuestionStuck(msg.requestId, msg.questionId);
       return;
     }
 
@@ -198,7 +198,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
         { questionId: msg.questionId },
         { $set: { status: 'stuck', currentVersion: attemptNumber } }
       );
-      await recordQuestionStuck(msg.requestId);
+      await recordQuestionStuck(msg.requestId, msg.questionId);
       return;
     }
 

@@ -639,7 +639,7 @@ export class QuestionGenerationAgent extends BaseAgent {
       { $set: { status: 'rejected' } }
     );
 
-    await recordQuestionStuck(requestId);
+    await recordQuestionStuck(requestId, questionId);
   }
 }
 

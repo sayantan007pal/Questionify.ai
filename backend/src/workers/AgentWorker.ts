@@ -34,7 +34,7 @@ export async function giveUp(message: QueueMessage, error: unknown): Promise<voi
       } else if (questionId) {
         await Question.updateOne({ questionId }, { $set: { status: 'rejected' } });
       }
-      await recordQuestionStuck(requestId);
+      await recordQuestionStuck(requestId, questionId);
     } else {
       const reason = error instanceof Error ? error.message : String(error);
       await markRequestFailed(requestId, `Generation failed: ${reason}`);

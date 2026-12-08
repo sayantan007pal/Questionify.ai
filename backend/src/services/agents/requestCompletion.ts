@@ -37,10 +37,31 @@ export async function checkRequestComplete(requestId: string): Promise<boolean> 
   return true;
 }
 
-/** Count a question that will never be approved, then re-check completion. */
-export async function recordQuestionStuck(requestId: string): Promise<void> {
-  await RequestTracking.updateOne({ requestId }, { $inc: { stuckQuestions: 1 } });
+/**
+ * Add to the request's counters once per event key. Queue messages can be delivered twice
+ * (a worker stopped before deleting one); a key already in `countedEvents` changes nothing.
+ */
+async function countOnce(requestId: string, key: string | undefined, inc: Record<string, number>): Promise<void> {
+  const filter = key ? { requestId, countedEvents: { $ne: key } } : { requestId };
+  const update = key ? { $inc: inc, $addToSet: { countedEvents: key } } : { $inc: inc };
+  await RequestTracking.updateOne(filter, update);
   await checkRequestComplete(requestId);
+}
+
+/** Count one judge decision for one attempt of a question, then re-check completion. */
+export async function recordJudgement(requestId: string, questionId: string, attempt: number, approved: boolean): Promise<void> {
+  await countOnce(
+    requestId,
+    `judged:${questionId}:${attempt}`,
+    approved
+      ? { approvedQuestions: 1, 'stages.review.approved': 1, 'stages.review.totalReceived': 1 }
+      : { rejectedQuestions: 1, 'stages.review.rejected': 1, 'stages.review.totalReceived': 1 }
+  );
+}
+
+/** Count a question that will never be approved, then re-check completion. */
+export async function recordQuestionStuck(requestId: string, questionId?: string): Promise<void> {
+  await countOnce(requestId, questionId && `stuck:${questionId}`, { stuckQuestions: 1 });
 }
 
 /** Nothing more will happen for this request: mark it and its generation failed so the UI stops waiting. */
