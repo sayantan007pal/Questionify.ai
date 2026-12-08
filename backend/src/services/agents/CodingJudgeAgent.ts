@@ -8,7 +8,6 @@ import { CodingQuestion as CodingQuestionModel } from '../../models';
 import {
   CodingQuestionGeneratedMessageSchema,
   CodingQuestionGeneratedMessage,
-  createCodingQuestionApproved,
   createCodingQuestionRejected,
   CodingJudgeScore,
   CodingJudgeFeedback,
@@ -135,7 +134,7 @@ export class CodingJudgeAgent extends BaseAgent {
       const runIssues = executionIssues(executionResults);
       const approved = overallScore >= this.qualityThreshold && runIssues.length === 0;
       if (approved) {
-        await this.approveQuestion(msg, question, judgeScore, executionResults);
+        await this.approveQuestion(msg, judgeScore, executionResults);
       } else {
         const feedback = { ...evaluation.feedback, issues: [...runIssues, ...(evaluation.feedback.issues ?? [])] };
         await this.rejectQuestion(msg, question, judgeScore, feedback, jdRequirements, researchData);
@@ -242,7 +241,6 @@ export class CodingJudgeAgent extends BaseAgent {
    */
   private async approveQuestion(
     msg: CodingQuestionGeneratedMessage,
-    question: CodingQuestion,
     judgeScore: CodingJudgeScore,
     executionResults?: CodeExecutionResult[]
   ): Promise<void> {
@@ -261,21 +259,6 @@ export class CodingJudgeAgent extends BaseAgent {
         },
       }
     );
-
-    const queueUrl = config.codingQueue.codingApprovalQueueUrl;
-    if (queueUrl) {
-      const message = createCodingQuestionApproved(
-        msg.requestId,
-        msg.questionId,
-        msg.payload.generationId,
-        question,
-        judgeScore,
-        msg.attemptNumber,
-        executionResults
-      );
-      const queue = getQueueProvider();
-      await queue.sendMessage(queueUrl, message as unknown as Record<string, unknown>);
-    }
 
     logger.info(`${this.name}: Approved question ${msg.questionId} (score: ${judgeScore.overallScore})`);
   }
