@@ -3,6 +3,7 @@ import { getQueueProvider } from '../../providers/cloud';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
+import { parseJson } from '../../utils/jsonRepair';
 import { CodingQuestion as CodingQuestionModel, RequestTracking } from '../../models';
 import {
   CodingQuestionGeneratedMessageSchema,
@@ -200,14 +201,7 @@ export class CodingJudgeAgent extends BaseAgent {
       temperature: 0.2,
     });
 
-    let jsonStr = response.content.trim();
-    const match = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (match) jsonStr = match[1];
-    const start = jsonStr.indexOf('{');
-    const end = jsonStr.lastIndexOf('}');
-    if (start !== -1 && end !== -1) jsonStr = jsonStr.slice(start, end + 1);
-
-    const result = JSON.parse(jsonStr);
+    const result = parseJson<any>(response.content, this.name);
 
     return {
       scores: requireScores(result.scores, CODING_SCORE_KEYS),

@@ -507,24 +507,14 @@ function extractFirstCompleteObject<T>(content: string): JsonParseResult<T> {
   return { success: false, data: null, repaired: false };
 }
 
-/**
- * Parse JSON with automatic repair and detailed error reporting
- */
-export function safeJsonParse<T>(
-  content: string,
-  context?: string
-): { data: T | null; error?: string } {
+/** Parse JSON from a model reply, repairing common mistakes. Throws when nothing parses. */
+export function parseJson<T>(content: string, context: string): T {
   const result = extractJson<T>(content);
-
-  if (result.success) {
-    if (result.repaired) {
-      logger.debug(`JsonRepair${context ? ` (${context})` : ''}: Successfully repaired and parsed JSON`);
-    }
-    return { data: result.data };
+  if (!result.success || result.data === null) {
+    throw new Error(`${context}: model reply is not valid JSON`);
   }
-
-  logger.warn(`JsonRepair${context ? ` (${context})` : ''}: Failed to parse JSON - ${result.error}`);
-  return { data: null, error: result.error };
+  if (result.repaired) logger.debug(`${context}: repaired JSON from the model`);
+  return result.data;
 }
 
-export default { extractJson, safeJsonParse };
+export default { extractJson, parseJson };
