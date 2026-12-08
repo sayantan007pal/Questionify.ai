@@ -5,6 +5,7 @@ import config from '../../config';
 import logger from '../../config/logger';
 import { RequestTracking, Question } from '../../models';
 import { v4 as uuidv4 } from 'uuid';
+import { checkRequestComplete, markRequestFailed } from './requestCompletion';
 import {
   ResearchCompleteMessageSchema,
   ResearchCompleteMessage,
@@ -617,6 +618,13 @@ export class QuestionGenerationAgent extends BaseAgent {
         { requestId },
         { $set: update }
       );
+
+      if (successCount === 0) {
+        await markRequestFailed(requestId, 'No questions could be generated. Please try again.');
+      } else {
+        // The judge may already have reviewed every question before the total was lowered.
+        await checkRequestComplete(requestId);
+      }
     } catch (error) {
       logger.warn(`${this.name}: Failed to mark generation stage complete`, error);
     }

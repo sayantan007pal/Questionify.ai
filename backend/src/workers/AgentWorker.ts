@@ -1,7 +1,48 @@
 import { getQueueProvider } from '../providers/cloud';
-import { IAgent } from '../services/agents/IAgent';
+import { IAgent, QueueMessage } from '../services/agents/IAgent';
 import config from '../config';
 import logger from '../config/logger';
+import { CodingQuestion, Question } from '../models';
+import { markRequestFailed, recordQuestionStuck } from '../services/agents/requestCompletion';
+
+// Must match maxReceiveCount in the queues' redrive policy (infrastructure/localstack/*-init-aws.sh)
+export const MAX_RECEIVES = 5;
+
+const PER_QUESTION_MESSAGES = new Set([
+  'QUESTION_GENERATED',
+  'QUESTION_REJECTED',
+  'CODING_QUESTION_GENERATED',
+  'CODING_QUESTION_REJECTED',
+]);
+
+/**
+ * A message failed on its last delivery and goes to the dead-letter queue.
+ * Close out its question or request so the user is not left waiting forever.
+ */
+export async function giveUp(message: QueueMessage, error: unknown): Promise<void> {
+  const { requestId, questionId, messageType } = message.body as {
+    requestId?: string;
+    questionId?: string;
+    messageType?: string;
+  };
+  if (!requestId) return;
+
+  try {
+    if (messageType && PER_QUESTION_MESSAGES.has(messageType)) {
+      if (questionId && messageType.startsWith('CODING_')) {
+        await CodingQuestion.updateOne({ questionId }, { $set: { status: 'rejected' } });
+      } else if (questionId) {
+        await Question.updateOne({ questionId }, { $set: { status: 'rejected' } });
+      }
+      await recordQuestionStuck(requestId);
+    } else {
+      const reason = error instanceof Error ? error.message : String(error);
+      await markRequestFailed(requestId, `Generation failed: ${reason}`);
+    }
+  } catch (closeError) {
+    logger.error(`Failed to close out request ${requestId} after final delivery`, closeError);
+  }
+}
 
 /**
  * AgentWorker - Generic worker that polls a queue and processes messages with an agent
@@ -88,7 +129,10 @@ export class AgentWorker {
           }
         } catch (error) {
           logger.error(`${this.agent.name} failed to process message ${message.messageId}:`, error);
-          // Message will become visible again for retry
+          // Message will become visible again for retry, unless this was its last delivery
+          if ((message.receiveCount ?? 1) >= MAX_RECEIVES) {
+            await giveUp(message, error);
+          }
         }
       }
     } catch (error) {
