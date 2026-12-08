@@ -5,6 +5,7 @@ import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import { requireScores } from './judgeScores';
 import logger from '../../config/logger';
+import { parseJson } from '../../utils/jsonRepair';
 import { Question, RequestTracking } from '../../models';
 import { checkRequestComplete } from './requestCompletion';
 import {
@@ -290,21 +291,7 @@ export class JudgeAgent extends BaseAgent {
     // No fallback: if the model call or its JSON fails, the error goes back to the queue for a retry
     const response = await llm.generateCompletion(prompt, 'You are a QA expert.');
 
-    // Parse JSON response
-    let jsonStr = response.content;
-    const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (jsonMatch) {
-      jsonStr = jsonMatch[1];
-    }
-
-    // Find JSON object in response
-    const jsonStartIdx = jsonStr.indexOf('{');
-    const jsonEndIdx = jsonStr.lastIndexOf('}');
-    if (jsonStartIdx !== -1 && jsonEndIdx !== -1) {
-      jsonStr = jsonStr.slice(jsonStartIdx, jsonEndIdx + 1);
-    }
-
-    const result = JSON.parse(jsonStr.trim());
+    const result = parseJson<any>(response.content, this.name);
 
     return {
       scores: requireScores(result.scores, JUDGE_SCORE_KEYS),
