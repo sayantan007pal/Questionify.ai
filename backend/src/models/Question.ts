@@ -265,9 +265,9 @@ const questionSchema = new Schema<IQuestionDocument>(
   {
     timestamps: true,
     toJSON: {
-      transform: (_, ret) => {
-        ret.id = ret._id.toString();
-        ret.generationId = ret.generationId.toString();
+      transform: (_: unknown, ret: Record<string, unknown>) => {
+        ret.id = String(ret._id);
+        ret.generationId = String(ret.generationId);
         delete ret._id;
         delete ret.__v;
         return ret;

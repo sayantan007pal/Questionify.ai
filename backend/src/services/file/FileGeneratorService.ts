@@ -4,7 +4,6 @@ import { IQuestionDocument } from '../../models';
 import { getStorageProvider } from '../../providers/cloud';
 import { OutputFormat } from '../../types';
 import { generateId } from '../../utils';
-import config from '../../config';
 import logger from '../../config/logger';
 
 /**

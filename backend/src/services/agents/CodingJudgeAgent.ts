@@ -82,7 +82,7 @@ export class CodingJudgeAgent extends BaseAgent {
       }
 
       const msg: CodingQuestionGeneratedMessage = validation.data;
-      const { generationId, question, jdRequirements, researchData, previousFeedback } = msg.payload;
+      const { question, jdRequirements, researchData, previousFeedback } = msg.payload;
 
       logger.info(`${this.name}: Evaluating question ${msg.questionId} (attempt ${msg.attemptNumber})`);
 
@@ -203,7 +203,10 @@ export class CodingJudgeAgent extends BaseAgent {
       temperature: 0.2,
     });
 
-    const result = parseJson<any>(response.content, this.name);
+    const result = parseJson<{ scores?: unknown; decision?: 'approved' | 'rejected'; feedback?: CodingJudgeFeedback }>(
+      response.content,
+      this.name
+    );
 
     return {
       scores: requireScores(result.scores, CODING_SCORE_KEYS),

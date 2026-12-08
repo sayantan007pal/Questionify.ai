@@ -125,7 +125,7 @@ export const generateToken = (user: IUserDocument): string => {
   };
 
   return jwt.sign(payload, config.auth.jwtSecret, {
-    expiresIn: config.auth.jwtExpiresIn,
+    expiresIn: config.auth.jwtExpiresIn as jwt.SignOptions['expiresIn'], // e.g. '7d', checked by jsonwebtoken at sign time
   });
 };
 
