@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Providers } from './providers';
 import '@/styles/globals.css';
+import '@/design-system/tokens.css';
 
 export const metadata: Metadata = {
   title: 'Questionify - AI-Powered Question Generation',

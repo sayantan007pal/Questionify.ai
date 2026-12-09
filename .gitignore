@@ -70,3 +70,6 @@ tmp/
 temp/
 *.tmp
 *.temp
+
+# Storybook
+storybook-static/

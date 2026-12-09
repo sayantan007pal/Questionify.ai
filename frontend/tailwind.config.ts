@@ -1,15 +1,36 @@
 import type { Config } from 'tailwindcss';
 
+/** A design-system color token, with Tailwind opacity support. */
+const q = (name: string) => `rgb(var(--q-${name}) / <alpha-value>)`;
+
 const config: Config = {
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/design-system/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   darkMode: 'class',
   theme: {
     extend: {
       colors: {
+        // Design system tokens (src/design-system/tokens.css).
+        canvas: q('bg'),
+        surface: { DEFAULT: q('surface'), 2: q('surface-2') },
+        line: { DEFAULT: q('line'), subtle: q('line-subtle') },
+        fg: { DEFAULT: q('fg'), muted: q('fg-muted') },
+        brand: {
+          DEFAULT: q('brand'),
+          hover: q('brand-hover'),
+          soft: q('brand-soft'),
+          fg: q('brand-fg'),
+          on: q('on-brand'),
+        },
+        success: { DEFAULT: q('success'), soft: q('success-soft'), fg: q('success-fg') },
+        warning: { DEFAULT: q('warning'), soft: q('warning-soft'), fg: q('warning-fg') },
+        danger: { DEFAULT: q('danger'), soft: q('danger-soft'), fg: q('danger-fg') },
+        violet: { DEFAULT: q('violet'), soft: q('violet-soft'), fg: q('violet-fg') },
+        // Legacy palette used by the current pages.
         primary: {
           50: '#f0f9ff',
           100: '#e0f2fe',
@@ -64,6 +85,9 @@ const config: Config = {
         },
       },
       fontFamily: {
+        heading: ['"Space Grotesk"', 'Geist', 'system-ui', 'sans-serif'],
+        body: ['Geist', 'Inter', 'system-ui', 'sans-serif'],
+        code: ['"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
         sans: ['Inter', 'system-ui', 'sans-serif'],
         display: ['Cal Sans', 'Inter', 'system-ui', 'sans-serif'],
       },
@@ -103,6 +127,8 @@ const config: Config = {
         'mesh-gradient': 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
       },
       boxShadow: {
+        card: 'var(--q-shadow)',
+        overlay: 'var(--q-shadow-lg)',
         'glow': '0 0 20px rgba(14, 165, 233, 0.3)',
         'glow-lg': '0 0 40px rgba(14, 165, 233, 0.4)',
         'inner-glow': 'inset 0 0 20px rgba(14, 165, 233, 0.1)',

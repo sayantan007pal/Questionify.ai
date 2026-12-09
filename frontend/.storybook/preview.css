@@ -1,0 +1,2 @@
+/* Story canvas follows the design-system background in both themes. */
+html, body { background-color: rgb(var(--q-bg)) !important; }

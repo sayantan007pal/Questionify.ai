@@ -1,0 +1,29 @@
+import { Meta } from '@storybook/blocks';
+
+<Meta title="Foundations/Layout & responsive" />
+
+# Layout and responsive rules
+
+## Breakpoints (Tailwind defaults)
+
+| Name | From | What changes |
+| --- | --- | --- |
+| base | 0 | Phone. Top bar + bottom tab bar, single column, sticky action bars |
+| `sm` | 640px | Export buttons inline instead of the bottom sheet; form fields go two-up |
+| `md` | 768px | Generation history becomes a table; start cards two-up |
+| `lg` | 1024px | Sidebar appears; bottom tab bar and top bar go away |
+| `xl` | 1280px | Live pipeline cards two-up |
+
+## Page frame
+
+- `AppShell` → `PageBody` → content. `PageBody` is 1200px wide (`width="narrow"`: 880px for forms and chat),
+  with 16px side padding on phones, 24px on tablets and 40px on desktop.
+- Vertical rhythm: 24px between blocks on phones, 28px on desktop. 12–16px inside a section.
+- Radii: 8px for controls, 12px for cards, full for chips and avatars.
+
+## Phone checklist
+
+1. Nothing wider than the screen. Wide content (tables, code) gets its own horizontal scroll.
+2. Primary action within thumb reach: sticky bottom bar on Results, Clarify and Export.
+3. Touch targets ≥ 44px. Chip rows scroll sideways instead of wrapping into many lines.
+4. Long titles wrap; they are never cut to one character per line.

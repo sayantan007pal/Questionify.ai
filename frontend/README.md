@@ -49,7 +49,8 @@ In development the backend accepts requests from `localhost:3000`, `3001` and `5
 ```text
 src/
 ├── app/            # App Router pages (see the table above), layout.tsx, providers.tsx
-├── components/ui/  # Badge, Button, Card, Input, Pagination
+├── components/ui/  # Badge, Button, Card, Input, Pagination (legacy, used by the current pages)
+├── design-system/  # New UI: tokens.css, components, patterns, screen templates, stories
 ├── lib/            # api.ts (Axios client and API modules), logger, utils
 ├── store/          # Redux store, typed hooks, and slices: auth, generation,
 │                   # questions, codingGeneration, codingQuestions, ui
@@ -67,5 +68,7 @@ src/
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | `next lint`. There is no ESLint config yet, so the first run asks you to choose one. |
 | `npm test` | Jest. There are no frontend tests yet, and CI runs it with `--passWithNoTests`. |
+| `npm run storybook` | Storybook for the design system at http://localhost:6006 |
+| `npm run build-storybook` | Static Storybook build in `storybook-static/` |
 
-More detail is in [docs/frontend.md](../docs/frontend.md).
+More detail is in [docs/frontend.md](../docs/frontend.md). The UI redesign and its screens are in [docs/design](../docs/design/README.md).

@@ -1,0 +1,51 @@
+import { Meta } from '@storybook/blocks';
+
+<Meta title="Introduction" />
+
+# Questionify design system
+
+**Direction: Ledger + Workbench.** Ledger's calm, light layout — sidebar, hairline tables, Space Grotesk headings on Geist —
+plus Workbench's live pipeline cards, which show each agent (research → generate → judge) as it works.
+Workbench's near-black palette is the dark theme.
+
+Use the toolbar above a story to switch **theme** (paint-brush icon) and **viewport** (phone icon: Mobile 390, Tablet 820, Laptop 1440, Desktop 1920).
+
+## How it's organised
+
+| Section | What's in it |
+| --- | --- |
+| **Foundations** | Color tokens, type scale, spacing and breakpoints |
+| **Components** | Buttons, badges, fields, chips, tabs, cards, progress |
+| **Patterns** | App shell, generation table and pipeline cards, question card, chat, code, export |
+| **Screens** | Every main screen at Laptop, Mobile and Dark, built only from the parts above |
+
+## Using it in the app
+
+```tsx
+// once, in src/app/layout.tsx
+import '@/design-system/tokens.css';
+
+// anywhere
+import { AppShell, PageBody, PageHeader, Button, GenerationTable } from '@/design-system';
+```
+
+Screens in `src/design-system/templates` take plain props. To build a real page, keep the template's markup
+and replace the sample data with Redux selectors and API calls. Each template names the route it replaces:
+
+| Template | Replaces |
+| --- | --- |
+| `DashboardScreen` | `/dashboard`, `/generations` |
+| `GenerateScreen` | `/generate`, `/generate-coding` |
+| `ReviewScreen` | `/generate/[id]/review` |
+| `ProgressScreen` | `/generate/[id]/progress`, `/generate-coding/[id]/progress` |
+| `ResultsScreen` | `/generate/[id]/results`, `/generate-coding/[id]/results` |
+| `CodingQuestionScreen` | `/generate-coding/[id]/question/[questionId]` |
+| `AuthScreen` | `/login`, `/register` |
+
+## Rules
+
+- **One primary button per view.** Everything else is secondary or ghost.
+- **Touch targets are at least 44px on phones.** Use `size="lg"` on buttons in mobile action bars.
+- **Text contrast is at least 4.5:1** in both themes. The a11y panel checks each story.
+- **Status uses a dot plus a word**, never colour alone.
+- **No gradients or glow.** Colour carries meaning (brand = action and live work, green = done, amber = judging, red = failed).
