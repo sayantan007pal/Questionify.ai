@@ -1,0 +1,25 @@
+import { Meta, ColorPalette, ColorItem } from '@storybook/blocks';
+
+<Meta title="Foundations/Color" />
+
+# Color
+
+Tokens live in `src/design-system/tokens.css` as RGB triplets and map to Tailwind names
+(`bg-surface`, `text-fg-muted`, `border-line`, `bg-brand/10`…). Swatches below follow the theme in the toolbar.
+
+<ColorPalette>
+  <ColorItem title="Surfaces" subtitle="canvas · surface · surface-2" colors={{ canvas: 'rgb(var(--q-bg))', surface: 'rgb(var(--q-surface))', 'surface-2': 'rgb(var(--q-surface-2))' }} />
+  <ColorItem title="Lines" subtitle="line · line-subtle" colors={{ line: 'rgb(var(--q-line))', 'line-subtle': 'rgb(var(--q-line-subtle))' }} />
+  <ColorItem title="Text" subtitle="fg · fg-muted" colors={{ fg: 'rgb(var(--q-fg))', 'fg-muted': 'rgb(var(--q-fg-muted))' }} />
+  <ColorItem title="Brand" subtitle="actions, links, live work" colors={{ brand: 'rgb(var(--q-brand))', 'brand-hover': 'rgb(var(--q-brand-hover))', 'brand-soft': 'rgb(var(--q-brand-soft))', 'brand-fg': 'rgb(var(--q-brand-fg))' }} />
+  <ColorItem title="Success" subtitle="done, approved, correct answer" colors={{ success: 'rgb(var(--q-success))', 'success-soft': 'rgb(var(--q-success-soft))', 'success-fg': 'rgb(var(--q-success-fg))' }} />
+  <ColorItem title="Warning" subtitle="judging, edited" colors={{ warning: 'rgb(var(--q-warning))', 'warning-soft': 'rgb(var(--q-warning-soft))', 'warning-fg': 'rgb(var(--q-warning-fg))' }} />
+  <ColorItem title="Danger" subtitle="failed, rejected, errors" colors={{ danger: 'rgb(var(--q-danger))', 'danger-soft': 'rgb(var(--q-danger-soft))', 'danger-fg': 'rgb(var(--q-danger-fg))' }} />
+  <ColorItem title="Violet" subtitle="clarifying, written answers" colors={{ violet: 'rgb(var(--q-violet))', 'violet-soft': 'rgb(var(--q-violet-soft))', 'violet-fg': 'rgb(var(--q-violet-fg))' }} />
+</ColorPalette>
+
+## Pairings
+
+- Text on a `*-soft` background uses the matching `*-fg` (e.g. `bg-success-soft text-success-fg`). Every pair passes 4.5:1.
+- Solid `brand` takes `text-brand-on` (white in light, near-black in dark).
+- Code blocks stay dark in both themes.

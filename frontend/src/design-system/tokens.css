@@ -1,0 +1,96 @@
+/*
+ * Questionify design tokens — direction "Ledger + Workbench".
+ *
+ * Every color is an RGB triplet so Tailwind can apply opacity
+ * (e.g. `bg-brand/10`). Light is the default; dark applies under `.dark`
+ * (next-themes sets that class on <html>).
+ *
+ * Tailwind names (see tailwind.config.ts):
+ *   canvas · surface · surface-2 · line · line-subtle · fg · fg-muted
+ *   brand · brand-hover · brand-soft · brand-fg · on-brand
+ *   success · warning · danger (+ -soft, -fg) · violet (+ -soft, -fg)
+ */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+:root {
+  --q-bg: 247 247 245;
+  --q-surface: 255 255 255;
+  --q-surface-2: 241 241 236;
+  --q-line: 230 230 225;
+  --q-line-subtle: 240 240 236;
+  --q-fg: 22 22 26;
+  --q-fg-muted: 98 98 107;
+
+  --q-brand: 58 71 224;
+  --q-brand-hover: 42 54 201;
+  --q-brand-soft: 238 240 253;
+  --q-brand-fg: 42 54 201;
+  --q-on-brand: 255 255 255;
+
+  --q-success: 30 122 76;
+  --q-success-soft: 232 243 236;
+  --q-success-fg: 20 90 55;
+
+  --q-warning: 201 138 27;
+  --q-warning-soft: 255 244 224;
+  --q-warning-fg: 138 79 0;
+
+  --q-danger: 194 53 43;
+  --q-danger-soft: 253 236 234;
+  --q-danger-fg: 160 32 26;
+
+  --q-violet: 106 53 184;
+  --q-violet-soft: 243 237 251;
+  --q-violet-fg: 106 53 184;
+
+  --q-focus: 58 71 224;
+  --q-shadow: 0 1px 2px rgb(22 22 26 / 0.06);
+  --q-shadow-lg: 0 12px 32px rgb(22 22 26 / 0.14);
+  color-scheme: light;
+}
+
+.dark {
+  --q-bg: 13 15 18;
+  --q-surface: 21 24 29;
+  --q-surface-2: 28 32 38;
+  --q-line: 38 42 49;
+  --q-line-subtle: 30 34 40;
+  --q-fg: 232 234 237;
+  --q-fg-muted: 154 160 169;
+
+  --q-brand: 139 147 255;
+  --q-brand-hover: 165 172 255;
+  --q-brand-soft: 33 37 74;
+  --q-brand-fg: 179 185 255;
+  --q-on-brand: 13 15 18;
+
+  /* Workbench lime marks "done" in dark mode */
+  --q-success: 184 243 90;
+  --q-success-soft: 34 48 26;
+  --q-success-fg: 212 255 138;
+
+  --q-warning: 245 184 74;
+  --q-warning-soft: 52 40 18;
+  --q-warning-fg: 245 196 110;
+
+  --q-danger: 255 122 107;
+  --q-danger-soft: 58 26 24;
+  --q-danger-fg: 255 150 138;
+
+  --q-violet: 190 160 255;
+  --q-violet-soft: 42 32 66;
+  --q-violet-fg: 205 182 255;
+
+  --q-focus: 139 147 255;
+  --q-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --q-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* Surfaces built with the design system opt in with `.q-root`. */
+.q-root {
+  background-color: rgb(var(--q-bg));
+  color: rgb(var(--q-fg));
+  font-family: Geist, Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

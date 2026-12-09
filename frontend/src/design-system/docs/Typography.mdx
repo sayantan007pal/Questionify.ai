@@ -1,0 +1,27 @@
+import { Meta, Typeset } from '@storybook/blocks';
+
+<Meta title="Foundations/Typography" />
+
+# Typography
+
+| Role | Font | Tailwind |
+| --- | --- | --- |
+| Headings, numbers | Space Grotesk 500–700 | `font-heading` |
+| Body, UI | Geist 400–600 | `font-body` (default inside `.q-root`) |
+| Ids, code, counts | Geist Mono 400–600 | `font-code` |
+
+<Typeset fontFamily="'Space Grotesk', sans-serif" fontWeight={600} fontSizes={[30, 28, 24, 18, 16]} sampleText="Operating Systems — mid-term" />
+<Typeset fontFamily="Geist, sans-serif" fontWeight={400} fontSizes={[15, 14, 13, 12]} sampleText="Paste notes or a chapter. MCQ, short and long answer, true/false." />
+<Typeset fontFamily="'Geist Mono', monospace" fontWeight={400} fontSizes={[13, 12, 11]} sampleText="gen_8f21 · judge 4/8" />
+
+## Scale
+
+| Use | Size / line height |
+| --- | --- |
+| Page title | 28/36 (24 on phones) |
+| Section title | 18/28 |
+| Card title | 16/24 |
+| Question text | 15/24 |
+| Body | 14/20 |
+| Label, meta | 13/18 and 12/16 |
+| Eyebrow (mono, upper case) | 11/16, tracking 0.06em |
