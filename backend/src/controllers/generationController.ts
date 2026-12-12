@@ -98,7 +98,7 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
   // Newest run: a retried generation also has the tracking records of its earlier, failed runs
   const tracking = await RequestTracking.findOne(
     { generationId: new mongoose.Types.ObjectId(id) },
-    { status: 1, totalQuestions: 1, approvedQuestions: 1, stuckQuestions: 1, stages: 1 }
+    { requestId: 1, status: 1, totalQuestions: 1, approvedQuestions: 1, stuckQuestions: 1, stages: 1 }
   ).sort({ createdAt: -1 });
 
   // Determine the correct question model based on questionCategory
@@ -183,6 +183,14 @@ export const getProgress = asyncHandler(async (req: Request, res: Response) => {
       progress,
       errorMessage: generation.errorMessage,
       questionStats: stats,
+      // Same shape as the coding status endpoint, so the UI can show each agent's stage
+      tracking: tracking ? {
+        requestId: tracking.requestId,
+        status: tracking.status,
+        totalQuestions: tracking.totalQuestions,
+        approvedQuestions: tracking.approvedQuestions,
+        stages: tracking.stages,
+      } : null,
     },
   });
 });

@@ -7,7 +7,7 @@ Next.js web app for Questionify. Users chat with the AI to set the requirements,
 - Next.js 14 (App Router), React 18, TypeScript
 - Redux Toolkit for state
 - Tailwind CSS, Framer Motion and Lucide icons
-- next-themes for dark and light mode (dark by default, follows the system setting)
+- next-themes for light and dark mode (follows the device setting by default)
 - Axios for API calls, and react-markdown and react-syntax-highlighter to render questions and code
 
 ## Getting started
@@ -34,6 +34,7 @@ In development the backend accepts requests from `localhost:3000`, `3001` and `5
 | `/` | Landing page |
 | `/login`, `/register` | Authentication |
 | `/dashboard` | Overview and entry points |
+| `/settings` | Account details, theme and sign out |
 | `/generations` | History of past generations |
 | `/generate` | New text-question generation from source material |
 | `/generate/[id]` | Clarification chat |
@@ -48,10 +49,12 @@ In development the backend accepts requests from `localhost:3000`, `3001` and `5
 
 ```text
 src/
-├── app/            # App Router pages (see the table above), layout.tsx, providers.tsx
+├── app/            # App Router pages (see the table above), layout.tsx, providers.tsx.
+│                   # Signed-in pages live in the (app) group, whose layout checks the session
+├── components/     # AppFrame: the design system's AppShell wired to auth and the theme
 ├── components/ui/  # Badge, Button, Card, Input, Pagination (legacy, used by the current pages)
 ├── design-system/  # New UI: tokens.css, components, patterns, screen templates, stories
-├── lib/            # api.ts (Axios client and API modules), logger, utils
+├── lib/            # api.ts (Axios client and API modules), pipeline.ts (status → agent stages), logger, utils
 ├── store/          # Redux store, typed hooks, and slices: auth, generation,
 │                   # questions, codingGeneration, codingQuestions, ui
 ├── styles/         # globals.css (Tailwind)
@@ -67,7 +70,7 @@ src/
 | `npm start` | Serve the production build |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | `next lint`. There is no ESLint config yet, so the first run asks you to choose one. |
-| `npm test` | Jest. There are no frontend tests yet, and CI runs it with `--passWithNoTests`. |
+| `npm test` | Jest (`jest.config.js`, via `next/jest`). Tests sit next to the code as `*.test.ts`. |
 | `npm run storybook` | Storybook for the design system at http://localhost:6006 |
 | `npm run build-storybook` | Static Storybook build in `storybook-static/` |
 
