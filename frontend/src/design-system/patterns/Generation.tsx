@@ -40,7 +40,7 @@ export function PipelineCard({ generation: g, stages, facts }: PipelineCardProps
     <article className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="font-code text-[11px] uppercase tracking-wide text-fg-muted">
+          <span className="truncate font-code text-[11px] uppercase tracking-wide text-fg-muted">
             {g.kind} · {g.id}
           </span>
           <h3 className="truncate text-base font-semibold text-fg">{g.title}</h3>
@@ -57,7 +57,7 @@ export function PipelineCard({ generation: g, stages, facts }: PipelineCardProps
             <b className="font-semibold text-fg">{f.value}</b> {f.label}
           </span>
         ))}
-        <Link href={g.href} className="ml-auto inline-flex h-8 items-center gap-1 font-medium text-brand-fg hover:underline">
+        <Link href={g.href} className="ml-auto inline-flex h-11 items-center gap-1 font-medium text-brand-fg hover:underline sm:h-8">
           Watch live <ChevronRight className="h-4 w-4" aria-hidden />
         </Link>
       </div>
@@ -70,6 +70,10 @@ export function PipelineCard({ generation: g, stages, facts }: PipelineCardProps
 export interface GenerationTableProps {
   rows: GenerationSummary[];
   onRetry?: (id: string) => void;
+  /** Which failed rows offer Retry; every failed row when omitted. */
+  canRetry?: (row: GenerationSummary) => boolean;
+  /** Ids whose restart is in flight: their Retry shows a spinner and can't be pressed again. */
+  retryingIds?: string[];
   className?: string;
 }
 
@@ -77,7 +81,7 @@ export interface GenerationTableProps {
  * Generation history. A table from 768px up; a stacked list on phones,
  * so titles, status and progress never squeeze into each other.
  */
-export function GenerationTable({ rows, onRetry, className }: GenerationTableProps) {
+export function GenerationTable({ rows, onRetry, canRetry, retryingIds, className }: GenerationTableProps) {
   return (
     <div className={cn('overflow-hidden rounded-xl border border-line bg-surface', className)}>
       {/* Desktop / tablet */}
@@ -111,8 +115,10 @@ export function GenerationTable({ rows, onRetry, className }: GenerationTablePro
               </td>
               <td className="px-2 text-fg-muted">{r.updated}</td>
               <td className="px-2 pr-4 text-right">
-                {r.status === 'failed' && onRetry ? (
-                  <Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-3.5 w-3.5" />} onClick={() => onRetry(r.id)}>Retry</Button>
+                {r.status === 'failed' && onRetry && (canRetry?.(r) ?? true) ? (
+                  <Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-3.5 w-3.5" />} loading={retryingIds?.includes(r.id)} aria-label={`Retry ${r.title}`} onClick={() => onRetry(r.id)}>
+                    Retry
+                  </Button>
                 ) : (
                   <Link href={r.href} aria-label={`Open ${r.title}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg">
                     <ChevronRight className="h-4 w-4" aria-hidden />
@@ -128,14 +134,14 @@ export function GenerationTable({ rows, onRetry, className }: GenerationTablePro
       <ul className="divide-y divide-line-subtle md:hidden">
         {rows.map((r) => (
           <li key={r.id}>
-            <Link href={r.href} className="flex flex-col gap-2.5 px-4 py-3.5 active:bg-surface-2">
+            <Link href={r.href} className="flex flex-col gap-2.5 px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand active:bg-surface-2">
               <div className="flex items-center justify-between gap-3">
                 <StatusBadge status={r.status} />
                 <span className="text-xs text-fg-muted">{r.updated}</span>
               </div>
               <div className="flex flex-col gap-0.5">
-                <span className="font-medium leading-snug text-fg">{r.title}</span>
-                <span className={cn('text-xs', r.errorMessage ? 'text-danger-fg' : 'text-fg-muted')}>{r.errorMessage ?? r.subtitle}</span>
+                <span className="font-medium leading-snug text-fg [overflow-wrap:anywhere]">{r.title}</span>
+                <span className={cn('text-xs [overflow-wrap:anywhere]', r.errorMessage ? 'text-danger-fg' : 'text-fg-muted')}>{r.errorMessage ?? r.subtitle}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Badge mono>{r.kind}</Badge>
