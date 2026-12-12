@@ -1,7 +1,12 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { authAPI } from '@/lib/api';
+import axios from 'axios';
+import api from '@/lib/api';
 import { AuthState, User, LoginCredentials, RegisterCredentials } from '@/types';
 import { authLogger } from '@/lib/logger';
+
+// The shared client reloads /login on any 401, which would wipe a wrong-password message and send
+// /register to /login on a stale token. Auth calls handle their own 401s, so they skip it.
+const authClient = axios.create({ baseURL: api.defaults.baseURL, timeout: api.defaults.timeout });
 
 const initialState: AuthState = {
   user: null,
@@ -17,7 +22,7 @@ export const login = createAsyncThunk(
   async (credentials: LoginCredentials, { rejectWithValue }) => {
     try {
       authLogger.info(`Login attempt for: ${credentials.email}`);
-      const response = await authAPI.login(credentials);
+      const response = await authClient.post('/auth/login', credentials);
       const { user, token } = response.data.data;
       
       // Store in localStorage
@@ -39,7 +44,7 @@ export const register = createAsyncThunk(
   async (credentials: RegisterCredentials, { rejectWithValue }) => {
     try {
       authLogger.info(`Registration attempt for: ${credentials.email}`);
-      const response = await authAPI.register(credentials);
+      const response = await authClient.post('/auth/register', credentials);
       const { user, token } = response.data.data;
       
       localStorage.setItem('token', token);
@@ -79,7 +84,7 @@ export const checkAuth = createAsyncThunk(
     try {
       // Verify token is still valid
       authLogger.debug('Verifying stored token');
-      const response = await authAPI.getMe();
+      const response = await authClient.get('/auth/me', { headers: { Authorization: `Bearer ${token}` } });
       authLogger.info('Token verified successfully');
       return { user: response.data.data.user, token };
     } catch (error) {
