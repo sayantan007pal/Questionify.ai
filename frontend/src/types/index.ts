@@ -76,6 +76,8 @@ export interface Generation {
   progress: number;
   errorMessage?: string;
   questionStats?: QuestionStats;
+  /** Set while polling progress; null when the run has no tracking record. */
+  tracking?: GenerationTracking | null;
   questionCategory?: 'educational' | 'coding';
   createdAt: string;
   updatedAt: string;
@@ -294,24 +296,27 @@ export interface V3QuestionStats {
   pending: number;
 }
 
+/** The pipeline run behind a generation (RequestTracking), from the progress and coding status endpoints. */
+export interface GenerationTracking {
+  requestId: string;
+  status: string;
+  totalQuestions: number;
+  approvedQuestions: number;
+  stages: {
+    clarification: { status: string };
+    research: { status: string };
+    generation: { status: string; totalExpected?: number; generated?: number };
+    review: { status: string; approved?: number; rejected?: number };
+  };
+}
+
 export interface V3GenerationStatus {
   generationId: string;
   status: string;
   progress: number;
   questionCategory: 'coding' | 'educational';
   questionStats: V3QuestionStats;
-  tracking: {
-    requestId: string;
-    status: string;
-    totalQuestions: number;
-    approvedQuestions: number;
-    stages: {
-      clarification: { status: string };
-      research: { status: string };
-      generation: { status: string; totalExpected?: number; generated?: number };
-      review: { status: string; approved?: number; rejected?: number };
-    };
-  } | null;
+  tracking: GenerationTracking | null;
 }
 
 export interface Pagination {

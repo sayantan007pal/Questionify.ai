@@ -12,29 +12,23 @@ interface ProvidersProps {
 export function Providers({ children }: ProvidersProps) {
   return (
     <Provider store={store}>
-      <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+      {/* Follows the device's light or dark setting until the user picks one. */}
+      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
         {children}
         <Toaster
           position="top-right"
           toastOptions={{
             duration: 4000,
             style: {
-              background: 'var(--toast-bg)',
-              color: 'var(--toast-text)',
+              background: 'rgb(var(--q-surface))',
+              color: 'rgb(var(--q-fg))',
+              border: '1px solid rgb(var(--q-line))',
               borderRadius: '0.75rem',
+              boxShadow: 'var(--q-shadow-lg)',
+              fontSize: '14px',
             },
-            success: {
-              iconTheme: {
-                primary: '#10b981',
-                secondary: '#fff',
-              },
-            },
-            error: {
-              iconTheme: {
-                primary: '#ef4444',
-                secondary: '#fff',
-              },
-            },
+            success: { iconTheme: { primary: 'rgb(var(--q-success))', secondary: 'rgb(var(--q-surface))' } },
+            error: { iconTheme: { primary: 'rgb(var(--q-danger))', secondary: 'rgb(var(--q-surface))' } },
           }}
         />
       </ThemeProvider>
