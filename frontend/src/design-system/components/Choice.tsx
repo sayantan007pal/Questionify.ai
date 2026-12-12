@@ -15,6 +15,8 @@ export interface ChoiceOption<V extends string = string> {
 
 export interface ChipGroupProps<V extends string> {
   label: string;
+  /** Small text after the label, e.g. "optional". */
+  labelNote?: string;
   options: ChoiceOption<V>[];
   value: V[];
   onChange: (value: V[]) => void;
@@ -26,14 +28,17 @@ export interface ChipGroupProps<V extends string> {
 }
 
 /** Pill toggles — question types, filters. */
-export function ChipGroup<V extends string>({ label, options, value, onChange, mode = 'multiple', scroll, hideLabel }: ChipGroupProps<V>) {
+export function ChipGroup<V extends string>({ label, labelNote, options, value, onChange, mode = 'multiple', scroll, hideLabel }: ChipGroupProps<V>) {
   const toggle = (v: V) => {
     if (mode === 'single') return onChange([v]);
     onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   };
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className={cn('mb-2 text-[13px] font-medium text-fg', hideLabel && 'sr-only')}>{label}</legend>
+      <legend className={cn('mb-2 text-[13px] font-medium text-fg', hideLabel && 'sr-only')}>
+        {label}
+        {labelNote && <span className="ml-1.5 font-normal text-fg-muted">{labelNote}</span>}
+      </legend>
       <div className={cn('flex gap-2', scroll ? '-mx-1 overflow-x-auto px-1 pb-1' : 'flex-wrap')}>
         {options.map((o) => {
           const on = value.includes(o.value);
@@ -89,7 +94,7 @@ export function SegmentedControl<V extends string>({ label, options, value, onCh
             onClick={() => onChange(o.value)}
             className={cn(
               'inline-flex items-center justify-center gap-1.5 rounded-md px-3 font-medium transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50',
               size === 'sm' ? 'h-8 text-[13px]' : 'h-10 text-sm',
               fullWidth && 'flex-1',
               on ? 'bg-surface text-fg shadow-card' : 'text-fg-muted hover:text-fg',

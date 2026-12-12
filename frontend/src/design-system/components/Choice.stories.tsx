@@ -96,3 +96,23 @@ export const Toggle: Story = {
     );
   },
 };
+
+/** An optional group says so after its label. */
+export const ChipsWithNote: Story = {
+  render: function Render() {
+    const [v, setV] = useState<string[]>([]);
+    return (
+      <ChipGroup
+        label="Problem domains"
+        labelNote="optional"
+        value={v}
+        onChange={setV}
+        options={[
+          { value: 'dp', label: 'Dynamic programming' },
+          { value: 'graphs', label: 'Graphs & trees' },
+          { value: 'window', label: 'Sliding window' },
+        ]}
+      />
+    );
+  },
+};
