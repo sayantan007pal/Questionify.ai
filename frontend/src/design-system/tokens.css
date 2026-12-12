@@ -9,9 +9,11 @@
  *   canvas · surface · surface-2 · line · line-subtle · fg · fg-muted
  *   brand · brand-hover · brand-soft · brand-fg · on-brand
  *   success · warning · danger (+ -soft, -fg) · violet (+ -soft, -fg)
+ *
+ * The fonts (Geist, Geist Mono, Space Grotesk) load at the top of
+ * src/styles/globals.css: a CSS @import only works before every other rule,
+ * and globals.css comes first in the bundle.
  */
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap');
-
 :root {
   --q-bg: 247 247 245;
   --q-surface: 255 255 255;

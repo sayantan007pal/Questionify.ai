@@ -1,6 +1,6 @@
 # Questionify UI redesign
 
-This folder holds the design sample for the new Questionify UI. The components themselves live in
+This folder holds the design sample for the Questionify UI. The components themselves live in
 [`frontend/src/design-system`](../../frontend/src/design-system) and are documented in Storybook.
 
 ## The direction: Ledger + Workbench
@@ -16,9 +16,9 @@ Three directions were explored on a design canvas (private to the project owner)
 **Chosen: A + B.** Ledger's layout and type, with Workbench's live pipeline cards. Workbench's near-black palette
 became the dark theme, with its lime marking finished work.
 
-## What changed from the current UI
+## What changed from the old UI
 
-| Problem in the current UI | Fix in the redesign |
+| Problem in the old UI | Fix in the redesign |
 | --- | --- |
 | Landing sections render as empty blocks (scroll animations never fire) and gradients are everywhere | Flat surfaces; colour only carries meaning (brand = action and live work, green = done, amber = judging, red = failed) |
 | On phones, dashboard rows break: titles truncate, dates wrap one word per line, the progress bar overlaps text | `GenerationTable` becomes a stacked list below 768px |
@@ -51,7 +51,7 @@ Built only from design-system parts, captured from Storybook. Laptop is 1440px w
 
 ### Before
 
-The current UI, for comparison, is in [`before/`](before).
+The old UI, for comparison, is in [`before/`](before).
 
 ## Running Storybook
 
@@ -65,14 +65,17 @@ npm run build-storybook  # static build in frontend/storybook-static
 Use the toolbar to switch theme (light/dark) and viewport (Mobile 390, Tablet 820, Laptop 1440, Desktop 1920).
 The Accessibility panel runs axe on each story.
 
-## Building the real pages from it
+## Where the pages live
 
-1. The tokens are already imported in `src/app/layout.tsx`, so design-system components work in any page.
-2. For each route, start from its template in `src/design-system/templates` (the Storybook "Introduction" page maps
-   templates to routes). Keep the markup and swap the sample props for Redux state and API calls.
-3. Wire `AppShell`'s `isDark` / `onToggleTheme` to `next-themes`, and `onLogout` to the auth slice.
-4. Once every page has moved over, delete `src/components/ui`, the legacy `primary`/`secondary`/`accent`/`dark` colours
-   in `tailwind.config.ts`, and the old component classes in `src/styles/globals.css`.
+Every route is built from the design system. Pages are in `frontend/src/app`; the signed-in ones sit in the `(app)`
+route group, whose layout checks the session. Each signed-in page renders inside `AppFrame`
+(`src/components/AppFrame.tsx`): the design system's `AppShell` wired to the signed-in user, `next-themes` and logout.
+A page passes it the active nav item and its mobile title and back link. Sign in and sign up share `AuthPage`
+(`src/components/AuthPage.tsx`).
+
+The screen templates in `src/design-system/templates` stay as Storybook references with sample props. Each page follows
+its template's layout (the Storybook "Introduction" page maps templates to routes) but composes the components and
+patterns itself, from Redux state and API calls, instead of importing the template.
 
 ### Note on the Storybook webpack fix
 

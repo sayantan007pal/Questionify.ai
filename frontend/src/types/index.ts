@@ -85,7 +85,6 @@ export interface Generation {
 
 export interface GenerationState {
   currentGeneration: Generation | null;
-  generations: Generation[];
   isLoading: boolean;
   error: string | null;
 }
@@ -171,13 +170,6 @@ export interface PaginatedResponse<T> {
     total: number;
     totalPages: number;
   };
-}
-
-// UI State types
-export interface UIState {
-  sidebarOpen: boolean;
-  chatPanelOpen: boolean;
-  theme: 'light' | 'dark' | 'system';
 }
 
 // ===========================================

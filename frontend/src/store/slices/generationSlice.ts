@@ -1,24 +1,21 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { generationsAPI, conversationsAPI } from '@/lib/api';
-import { Generation, GenerationState, Requirements, Conversation, ClarificationStatus, Pagination } from '@/types';
+import { Generation, GenerationState, Requirements, Conversation, ClarificationStatus } from '@/types';
 import { generationLogger } from '@/lib/logger';
 
 interface ExtendedGenerationState extends GenerationState {
   conversation: Conversation | null;
   clarificationStatus: ClarificationStatus | null;
   readyToGenerate: boolean;
-  pagination: Pagination | null;
 }
 
 const initialState: ExtendedGenerationState = {
   currentGeneration: null,
-  generations: [],
   conversation: null,
   clarificationStatus: null,
   readyToGenerate: false,
   isLoading: false,
   error: null,
-  pagination: null,
 };
 
 // Async thunks
@@ -35,19 +32,6 @@ export const createGeneration = createAsyncThunk(
       const err = error as { response?: { data?: { message?: string } } };
       generationLogger.error('Failed to create generation:', err.response?.data?.message);
       return rejectWithValue(err.response?.data?.message || 'Failed to create generation');
-    }
-  }
-);
-
-export const fetchGenerations = createAsyncThunk(
-  'generation/fetchAll',
-  async ({ page = 1, limit = 10 }: { page?: number; limit?: number }, { rejectWithValue }) => {
-    try {
-      const response = await generationsAPI.getAll(page, limit);
-      return response.data.data as Generation[];
-    } catch (error: unknown) {
-      const err = error as { response?: { data?: { message?: string } } };
-      return rejectWithValue(err.response?.data?.message || 'Failed to fetch generations');
     }
   }
 );
@@ -196,25 +180,12 @@ const generationSlice = createSlice({
       .addCase(createGeneration.fulfilled, (state, action) => {
         state.isLoading = false;
         state.currentGeneration = action.payload;
-        state.generations.unshift(action.payload);
         // Reset clarification state for new generation
         state.conversation = null;
         state.clarificationStatus = null;
         state.readyToGenerate = false;
       })
       .addCase(createGeneration.rejected, (state, action) => {
-        state.isLoading = false;
-        state.error = action.payload as string;
-      })
-      // Fetch all
-      .addCase(fetchGenerations.pending, (state) => {
-        state.isLoading = true;
-      })
-      .addCase(fetchGenerations.fulfilled, (state, action) => {
-        state.isLoading = false;
-        state.generations = action.payload;
-      })
-      .addCase(fetchGenerations.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
       })

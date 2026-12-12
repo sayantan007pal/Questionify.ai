@@ -2,7 +2,6 @@ import { configureStore } from '@reduxjs/toolkit';
 import authReducer from './slices/authSlice';
 import generationReducer from './slices/generationSlice';
 import questionsReducer from './slices/questionsSlice';
-import uiReducer from './slices/uiSlice';
 import codingGenerationReducer from './slices/codingGenerationSlice';
 import codingQuestionsReducer from './slices/codingQuestionsSlice';
 
@@ -11,7 +10,6 @@ export const store = configureStore({
     auth: authReducer,
     generation: generationReducer,
     questions: questionsReducer,
-    ui: uiReducer,
     codingGeneration: codingGenerationReducer,
     codingQuestions: codingQuestionsReducer,
   },

@@ -6,9 +6,10 @@ Next.js web app for Questionify. Users chat with the AI to set the requirements,
 
 - Next.js 14 (App Router), React 18, TypeScript
 - Redux Toolkit for state
-- Tailwind CSS, Framer Motion and Lucide icons
+- Tailwind CSS on the design system's tokens (`src/design-system`), Lucide icons
 - next-themes for light and dark mode (follows the device setting by default)
-- Axios for API calls, and react-markdown and react-syntax-highlighter to render questions and code
+- Axios for API calls, react-markdown for the AI chat, react-hot-toast for notifications
+- Storybook 8 for the design system, Jest for unit tests
 
 ## Getting started
 
@@ -31,15 +32,16 @@ In development the backend accepts requests from `localhost:3000`, `3001` and `5
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Landing page |
-| `/login`, `/register` | Authentication |
-| `/dashboard` | Overview and entry points |
+| `/` | Redirects to `/dashboard` (signed-out visitors go on to `/login`) |
+| `/login`, `/register` | Sign in and sign up |
+| `/dashboard` | Runs in progress, totals, start cards and recent generations |
 | `/settings` | Account details, theme and sign out |
-| `/generations` | History of past generations |
+| `/generations` | History of every generation, text and coding |
 | `/generate` | New text-question generation from source material |
-| `/generate/[id]` | Clarification chat |
+| `/generate/[id]` | Redirects to the step the generation is at: clarify, progress or results |
+| `/generate/[id]/review` | Clarification chat with the AI, requirements, and starting the run |
 | `/generate/[id]/progress` | Live pipeline progress |
-| `/generate/[id]/review`, `/generate/[id]/results` | Review, edit, regenerate and export questions |
+| `/generate/[id]/results` | Review, edit, regenerate and export questions |
 | `/generate-coding` | New coding-question generation from a job description |
 | `/generate-coding/[id]` | Redirects to progress or results, depending on the generation's status |
 | `/generate-coding/[id]/progress`, `/generate-coding/[id]/results` | Coding pipeline progress and results |
@@ -50,14 +52,15 @@ In development the backend accepts requests from `localhost:3000`, `3001` and `5
 ```text
 src/
 ├── app/            # App Router pages (see the table above), layout.tsx, providers.tsx.
-│                   # Signed-in pages live in the (app) group, whose layout checks the session
-├── components/     # AppFrame: the design system's AppShell wired to auth and the theme
-├── components/ui/  # Badge, Button, Card, Input, Pagination (legacy, used by the current pages)
-├── design-system/  # New UI: tokens.css, components, patterns, screen templates, stories
-├── lib/            # api.ts (Axios client and API modules), pipeline.ts (status → agent stages), logger, utils
+│                   # Signed-in pages live in the (app) group, whose layout checks the session.
+│                   # Helpers used by one page sit next to it, with their tests
+├── components/     # AppFrame (the design system's AppShell wired to auth and the theme), AuthPage
+├── design-system/  # tokens.css, components, patterns, screen templates, stories and Storybook docs
+├── lib/            # api.ts (Axios client and API modules), pipeline.ts (status → agent stages),
+│                   # questionCountInput.ts, logger, utils (cn, formatDate)
 ├── store/          # Redux store, typed hooks, and slices: auth, generation,
-│                   # questions, codingGeneration, codingQuestions, ui
-├── styles/         # globals.css (Tailwind)
+│                   # questions, codingGeneration, codingQuestions
+├── styles/         # globals.css: Tailwind layers, plus borders, selection and scrollbars on the tokens
 └── types/          # Shared TypeScript types
 ```
 
@@ -69,7 +72,7 @@ src/
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npm run typecheck` | TypeScript check |
-| `npm run lint` | `next lint`. There is no ESLint config yet, so the first run asks you to choose one. |
+| `npm run lint` | `next lint` with `next/core-web-vitals` (`.eslintrc.json`) |
 | `npm test` | Jest (`jest.config.js`, via `next/jest`). Tests sit next to the code as `*.test.ts`. |
 | `npm run storybook` | Storybook for the design system at http://localhost:6006 |
 | `npm run build-storybook` | Static Storybook build in `storybook-static/` |
