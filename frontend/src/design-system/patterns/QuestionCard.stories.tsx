@@ -6,7 +6,7 @@ import { QuestionCard } from './QuestionCard';
 const meta = {
   title: 'Patterns/Question card',
   component: QuestionCard,
-  args: { question: mockQuestions[0], index: 1, defaultExpanded: true, onEdit: fn(), onRegenerate: fn() },
+  args: { question: mockQuestions[0], index: 1, defaultExpanded: true, onEdit: fn(), onRegenerate: fn(), onCopy: fn(), onDelete: fn() },
   decorators: [(S) => <div className="max-w-3xl"><S /></div>],
 } satisfies Meta<typeof QuestionCard>;
 export default meta;

@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { questionsAPI } from '@/lib/api';
+import api, { questionsAPI } from '@/lib/api';
 import { Question, QuestionsState } from '@/types';
 import { storeLogger } from '@/lib/logger';
 
@@ -133,6 +133,22 @@ export const regenerateQuestion = createAsyncThunk(
   }
 );
 
+export const bulkRegenerateQuestions = createAsyncThunk(
+  'questions/bulkRegenerate',
+  async ({ generationId, questionIds }: { generationId: string; questionIds: string[] }, { rejectWithValue }) => {
+    try {
+      questionsLogger.info(`Regenerating ${questionIds.length} questions of generation: ${generationId}`);
+      // The backend rewrites the questions one LLM call at a time before it answers: allow a minute each.
+      const response = await api.post(`/questions/generation/${generationId}/regenerate`, { questionIds }, { timeout: questionIds.length * 60000 });
+      return response.data.data.questions as Question[];
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      questionsLogger.error(`Failed to regenerate questions of ${generationId}:`, err.response?.data?.message);
+      return rejectWithValue(err.response?.data?.message || 'Failed to regenerate questions');
+    }
+  }
+);
+
 export const deleteQuestion = createAsyncThunk(
   'questions/delete',
   async (id: string, { rejectWithValue }) => {
@@ -198,7 +214,8 @@ const questionsSlice = createSlice({
       .addCase(updateQuestion.fulfilled, (state, action) => {
         const index = state.questions.findIndex(q => q.id === action.payload.id);
         if (index !== -1) {
-          state.questions[index] = action.payload;
+          // PUT /questions/:id returns generationId populated, which serialises to "[object Object]": keep ours.
+          state.questions[index] = { ...action.payload, generationId: state.questions[index].generationId };
         }
         if (state.selectedQuestion?.id === action.payload.id) {
           state.selectedQuestion = action.payload;
@@ -218,6 +235,13 @@ const questionsSlice = createSlice({
       .addCase(regenerateQuestion.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
+      })
+      // Bulk regenerate
+      .addCase(bulkRegenerateQuestions.fulfilled, (state, action) => {
+        action.payload.forEach((q) => {
+          const index = state.questions.findIndex((x) => x.id === q.id);
+          if (index !== -1) state.questions[index] = q;
+        });
       })
       // Delete
       .addCase(deleteQuestion.fulfilled, (state, action) => {
