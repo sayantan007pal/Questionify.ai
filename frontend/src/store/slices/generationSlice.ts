@@ -228,11 +228,13 @@ const generationSlice = createSlice({
       })
       // Poll progress
       .addCase(pollProgress.fulfilled, (state, action) => {
-        if (state.currentGeneration) {
+        // A poll can land after the user has moved on to another generation.
+        if (state.currentGeneration?.id === action.meta.arg) {
           state.currentGeneration.status = action.payload.status;
           state.currentGeneration.progress = action.payload.progress;
           state.currentGeneration.questionStats = action.payload.questionStats;
           state.currentGeneration.tracking = action.payload.tracking;
+          state.currentGeneration.errorMessage = action.payload.errorMessage;
         }
       })
       // Fetch conversation

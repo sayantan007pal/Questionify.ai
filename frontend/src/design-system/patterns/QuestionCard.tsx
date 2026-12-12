@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { Check, ChevronDown, Pencil, RefreshCw } from 'lucide-react';
+import { Check, ChevronDown, Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Question } from '@/types';
 import { Badge, DifficultyBadge, QuestionTypeBadge } from '../components/Badge';
@@ -19,6 +19,9 @@ export interface QuestionCardProps {
   onSelectedChange?: (selected: boolean) => void;
   onEdit?: (q: Question) => void;
   onRegenerate?: (q: Question) => void;
+  /** Copy the question as text. */
+  onCopy?: (q: Question) => void;
+  onDelete?: (q: Question) => void;
   /** Busy state while this question is being rewritten. */
   regenerating?: boolean;
 }
@@ -26,21 +29,24 @@ export interface QuestionCardProps {
 const LETTERS = 'ABCDEFGH';
 
 /** One generated question: header, the question, then answer and explanation when opened. */
-export function QuestionCard({ question: q, index, defaultExpanded, selectable, selected, onSelectedChange, onEdit, onRegenerate, regenerating }: QuestionCardProps) {
+export function QuestionCard({ question: q, index, defaultExpanded, selectable, selected, onSelectedChange, onEdit, onRegenerate, onCopy, onDelete, regenerating }: QuestionCardProps) {
   const [open, setOpen] = useState(!!defaultExpanded);
   const bodyId = useId();
 
   return (
-    <article className={cn('rounded-xl border bg-surface transition-colors', selected ? 'border-brand' : 'border-line')}>
+    <article className={cn('rounded-xl border bg-surface transition-colors [overflow-wrap:anywhere]', selected ? 'border-brand' : 'border-line')}>
       <div className="flex items-start gap-3 p-4 sm:p-5">
         {selectable && (
-          <input
-            type="checkbox"
-            checked={!!selected}
-            onChange={(e) => onSelectedChange?.(e.target.checked)}
-            aria-label={`Select question ${index}`}
-            className="mt-1 h-4 w-4 flex-none rounded border-line accent-[rgb(var(--q-brand))]"
-          />
+          // A 44px hit area around the 16px box, without moving the layout.
+          <label className="-m-3 flex h-11 w-11 flex-none cursor-pointer items-center justify-center">
+            <input
+              type="checkbox"
+              checked={!!selected}
+              onChange={(e) => onSelectedChange?.(e.target.checked)}
+              aria-label={`Select question ${index}`}
+              className="h-4 w-4 rounded border-line accent-[rgb(var(--q-brand))]"
+            />
+          </label>
         )}
         <button
           type="button"
@@ -92,7 +98,7 @@ export function QuestionCard({ question: q, index, defaultExpanded, selectable, 
               {q.explanation}
             </p>
           )}
-          {(onEdit || onRegenerate) && (
+          {(onEdit || onRegenerate || onCopy || onDelete) && (
             <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
               {onEdit && (
                 <Button variant="secondary" leftIcon={<Pencil className="h-4 w-4" />} onClick={() => onEdit(q)} className="h-11 sm:h-9">
@@ -102,6 +108,16 @@ export function QuestionCard({ question: q, index, defaultExpanded, selectable, 
               {onRegenerate && (
                 <Button variant="secondary" loading={regenerating} leftIcon={<RefreshCw className="h-4 w-4" />} onClick={() => onRegenerate(q)} className="h-11 sm:h-9">
                   Regenerate
+                </Button>
+              )}
+              {onCopy && (
+                <Button variant="secondary" leftIcon={<Copy className="h-4 w-4" />} onClick={() => onCopy(q)} className="h-11 sm:h-9">
+                  Copy
+                </Button>
+              )}
+              {onDelete && (
+                <Button variant="ghost" leftIcon={<Trash2 className="h-4 w-4" />} onClick={() => onDelete(q)} className="h-11 text-danger-fg hover:text-danger-fg sm:h-9">
+                  Delete
                 </Button>
               )}
             </div>
