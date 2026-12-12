@@ -7,14 +7,9 @@ export type RunResult = CodeExecutionResult & { testsRun?: number; testsPassed?:
 
 type Evaluation = CodingQuestion['evaluationHistory'][number];
 
-/** Where /generate-coding/[id] sends you: results once any problem exists or the run has ended, else progress. */
-export function codingRunPath(
-  id: string,
-  data: { status?: string; hasGeneratedQuestions?: boolean; questionStats?: { approved?: number; total?: number } },
-): string {
-  const hasQuestions = !!data.hasGeneratedQuestions || (data.questionStats?.approved ?? 0) > 0 || (data.questionStats?.total ?? 0) > 0;
-  const ended = data.status === 'completed' || data.status === 'failed';
-  return `/generate-coding/${id}/${hasQuestions || ended ? 'results' : 'progress'}`;
+/** Where /generate-coding/[id] sends you: progress while the run goes on (it lists problems as they pass), then results. */
+export function codingRunPath(id: string, status?: string): string {
+  return `/generate-coding/${id}/${status === 'completed' || status === 'failed' ? 'results' : 'progress'}`;
 }
 
 /** Languages that actually have code; CodeBlock shows a tab for each. */

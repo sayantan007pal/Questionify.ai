@@ -16,7 +16,7 @@ import { toPipelineStatus } from '@/lib/pipeline';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchCodingGenerationStatus } from '@/store/slices/codingGenerationSlice';
 import { fetchCodingQuestions, fetchCodingQuestionsIncremental } from '@/store/slices/codingQuestionsSlice';
-import { codingRunPath, runStats } from '../coding';
+import { runStats } from '../coding';
 import { ProblemRow } from '../ProblemRow';
 import { RunNotFound } from '../RunNotFound';
 import { useRunTitle } from '../useRunTitle';
@@ -103,7 +103,7 @@ export default function CodingResultsPage() {
       <PageBody className={canExport ? 'pb-28 sm:pb-8' : undefined}>
         <PageHeader
           eyebrow="coding"
-          title={gen?.jdRequirements?.targetRole || runTitle || 'Coding problems'}
+          title={runTitle || gen?.jdRequirements?.targetRole || 'Coding problems'}
           meta={status && <StatusBadge status={toPipelineStatus(status)} className="mt-1" />}
           actions={
             shown.length > 0 && (
@@ -144,8 +144,7 @@ export default function CodingResultsPage() {
                 done ? (
                   <Button onClick={generateMore}>Generate more</Button>
                 ) : (
-                  // Progress sends you straight back here once any problem exists, so offer it only before that.
-                  codingRunPath(id, gen).endsWith('/progress') && <Button onClick={() => router.push(`/generate-coding/${id}/progress`)}>View progress</Button>
+                  <Button onClick={() => router.push(`/generate-coding/${id}/progress`)}>View progress</Button>
                 )
               }
             />

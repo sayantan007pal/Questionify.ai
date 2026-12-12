@@ -27,6 +27,7 @@ import {
   updateQuestion,
 } from '@/store/slices/questionsSlice';
 import type { OutputFormat, Question, QuestionType } from '@/types';
+import { generationTitle } from '../../../dashboard/generationSummary';
 import { questionText } from '../flow';
 import { FailedNotice, GenerationNotFound, PageLoading, useGeneration } from '../shared';
 
@@ -221,7 +222,7 @@ export default function ResultsPage() {
       <PageBody className={canExport || selecting ? 'pb-28 sm:pb-8' : undefined}>
         <PageHeader
           eyebrow={`text · ${status}`}
-          title={<span className="[overflow-wrap:anywhere]">{req?.topic || 'Generated questions'}</span>}
+          title={<span className="[overflow-wrap:anywhere]">{generationTitle(generation, 'text')}</span>}
           description={subtitle}
           actions={canExport && <ExportButtons formats={FORMATS} onExport={exportAs} busy={exporting} />}
         />

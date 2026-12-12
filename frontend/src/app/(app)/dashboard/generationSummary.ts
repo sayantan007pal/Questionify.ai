@@ -64,23 +64,28 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const line = (...parts: (string | false | undefined | 0)[]) => parts.filter(Boolean).join(' · ');
 
+// 'Auto-detect' is what the API stores when the user gave no topic.
+const textTopic = (g: ListedGeneration) => (g.requirements?.topic !== 'Auto-detect' && g.requirements?.topic) || g.extractedTopics?.slice(0, 3).join(', ');
+
+/** The run's name, the same on the dashboard and on the run's own pages. */
+export function generationTitle(g: ListedGeneration, kind: GenerationKind = kindOf(g)): string {
+  if (kind === 'coding') {
+    const jd = g.jdRequirements ?? {};
+    return [jd.targetRole || g.requirements?.topic, jd.companies?.join(', ')].filter(Boolean).join(' — ') || 'Coding questions';
+  }
+  return textTopic(g) || g.requirements?.useCase || 'Untitled generation';
+}
+
 function titles(g: ListedGeneration, kind: GenerationKind): { title: string; subtitle: string } {
   if (kind === 'coding') {
     const jd = g.jdRequirements ?? {};
     const count = jd.questionsCount ?? g.requirements?.questionsPerFile;
-    return {
-      title: [jd.targetRole || g.requirements?.topic, jd.companies?.join(', ')].filter(Boolean).join(' — ') || 'Coding questions',
-      subtitle: line(LEVEL[jd.experienceLevel ?? ''], count && plural(count, 'problem')),
-    };
+    return { title: generationTitle(g, kind), subtitle: line(LEVEL[jd.experienceLevel ?? ''], count && plural(count, 'problem')) };
   }
   const r = g.requirements;
-  // 'Auto-detect' is what the API stores when the user gave no topic.
-  const topic = (r?.topic !== 'Auto-detect' && r?.topic) || g.extractedTopics?.slice(0, 3).join(', ');
+  const topic = textTopic(g);
   const difficulty = r?.difficultyLevel && (r.difficultyLevel === 'auto' ? 'Auto difficulty' : cap(r.difficultyLevel));
-  return {
-    title: topic || r?.useCase || 'Untitled generation',
-    subtitle: line(topic && r?.useCase, difficulty),
-  };
+  return { title: generationTitle(g, kind), subtitle: line(topic && r?.useCase, difficulty) };
 }
 
 /** A listed generation, with its latest progress when known, as a design-system row. */

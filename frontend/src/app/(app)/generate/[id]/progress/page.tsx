@@ -14,6 +14,7 @@ import { pipelineStages, toPipelineStatus } from '@/lib/pipeline';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { pollProgress } from '@/store/slices/generationSlice';
 import { fetchQuestionsIncremental } from '@/store/slices/questionsSlice';
+import { generationTitle } from '../../../dashboard/generationSummary';
 import { progressCounts } from '../flow';
 import { FailedNotice, GenerationNotFound, PageLoading, useGeneration } from '../shared';
 
@@ -60,7 +61,7 @@ export default function ProgressPage() {
     );
   }
 
-  const title = generation.requirements?.topic || 'Generating questions';
+  const title = generationTitle(generation, 'text');
   const target = generation.tracking?.totalQuestions || generation.requirements?.questionsPerFile || 0;
   const counts = progressCounts(generation.questionStats, target);
   const approved = questions.filter((q) => q.generationId === id && q.status === 'approved');
