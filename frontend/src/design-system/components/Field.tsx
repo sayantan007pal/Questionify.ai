@@ -1,5 +1,5 @@
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { forwardRef, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const control =
@@ -128,3 +128,78 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     </Field>
   );
 });
+
+export type TagInputProps = Common & {
+  value: string[];
+  onChange: (value: string[]) => void;
+  placeholder?: string;
+  disabled?: boolean;
+};
+
+/** Type a value and press Enter (or leave the field) to add it as a removable tag, e.g. target companies. */
+export function TagInput({ value, onChange, placeholder, disabled, ...field }: TagInputProps) {
+  const [draft, setDraft] = useState('');
+  const [said, setSaid] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const add = () => {
+    const v = draft.trim();
+    if (!v) return;
+    if (!value.includes(v)) {
+      onChange([...value, v]);
+      setSaid(`Added ${v}`);
+    }
+    setDraft('');
+  };
+  const remove = (v: string) => {
+    onChange(value.filter((x) => x !== v));
+    setSaid(`Removed ${v}`);
+    input.current?.focus(); // the removed button took focus with it
+  };
+  return (
+    <Field {...field}>
+      {({ id, describedBy, invalid }) => (
+        <>
+          <input
+            ref={input}
+            id={id}
+            value={draft}
+            placeholder={placeholder}
+            disabled={disabled}
+            enterKeyHint="enter"
+            aria-describedby={describedBy}
+            aria-invalid={invalid || undefined}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={add}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              add();
+            }}
+            className={cn(control, 'h-10', invalid ? 'border-danger' : 'border-line')}
+          />
+          {value.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label={field.label}>
+              {value.map((v) => (
+                <li key={v} className="max-w-full">
+                  <button
+                    type="button"
+                    aria-label={`Remove ${v}`}
+                    disabled={disabled}
+                    onClick={() => remove(v)}
+                    className="inline-flex h-11 max-w-full items-center gap-1.5 rounded-full border border-line bg-surface-2 pl-3.5 pr-2.5 text-[13px] font-medium text-fg transition-colors hover:bg-line sm:h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
+                  >
+                    <span className="truncate">{v}</span>
+                    <X className="h-3.5 w-3.5 flex-none text-fg-muted" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <span className="sr-only" aria-live="polite">
+            {said}
+          </span>
+        </>
+      )}
+    </Field>
+  );
+}

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
-import { Select, TextArea, TextField } from './Field';
+import { Select, TagInput, TextArea, TextField } from './Field';
 
 const meta = {
   title: 'Components/Field',
@@ -36,4 +36,12 @@ export const SelectField: Story = {
       ]}
     />
   ),
+};
+
+/** Type and press Enter (or leave the field) to add; each tag has a remove button. */
+export const Tags: Story = {
+  render: function Render() {
+    const [v, setV] = useState(['Google', 'Stripe']);
+    return <TagInput label="Target companies" labelNote="optional" value={v} onChange={setV} placeholder="e.g. Amazon" hint="Press Enter to add." />;
+  },
 };
