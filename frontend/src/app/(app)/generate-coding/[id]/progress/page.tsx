@@ -34,10 +34,7 @@ export default function CodingGenerationProgressPage() {
   const status = gen?.status ?? 'pending';
   const failed = status === 'failed';
   const complete = status === 'completed';
-  const hasQuestions = !!gen?.hasGeneratedQuestions || (gen?.questionStats?.total ?? 0) > 0;
-  // Results take over once the run is done or the first problem exists; a failed run stays here.
-  const leaving = !failed && (complete || hasQuestions);
-  const stopped = failed || leaving || notFound;
+  const stopped = failed || complete || notFound;
 
   useEffect(() => {
     if (!id) return;
@@ -58,16 +55,16 @@ export default function CodingGenerationProgressPage() {
   }, [id, stopped, dispatch]);
 
   useEffect(() => {
-    if (!leaving) return;
+    if (!complete) return;
     // replace, so Back from results does not land here and bounce forward again
-    const timer = setTimeout(() => router.replace(`/generate-coding/${id}/results`), complete ? 1500 : 500);
+    const timer = setTimeout(() => router.replace(`/generate-coding/${id}/results`), 1500);
     return () => clearTimeout(timer);
-  }, [leaving, complete, id, router]);
+  }, [complete, id, router]);
 
   const stats = gen?.questionStats;
   const total = gen?.tracking?.totalQuestions || gen?.jdRequirements?.questionsCount || stats?.total || 0;
   const approved = questions.filter((q) => q.generationId === id && q.status === 'approved').sort((a, b) => a.order - b.order);
-  const title = gen?.jdRequirements?.targetRole || runTitle || 'Coding problems';
+  const title = runTitle || gen?.jdRequirements?.targetRole || 'Coding problems';
   const n = (k: keyof NonNullable<typeof stats>) => stats?.[k] ?? 0;
   // The template's four tiles; running tests counts as with the judge, rewrites and queued as being written.
   const counts: [string, number, string][] = [
@@ -97,6 +94,15 @@ export default function CodingGenerationProgressPage() {
             title={title}
             description={failed || complete ? undefined : 'Writing problems from the job description. This may take a few minutes.'}
             meta={gen && <StatusBadge status={toPipelineStatus(status)} className="mt-1" />}
+            actions={
+              // Results handles a running run too: copy and export what is approved so far.
+              !stopped &&
+              approved.length > 0 && (
+                <Button variant="secondary" className="h-11 flex-1 sm:h-10 sm:flex-none" onClick={() => router.push(`/generate-coding/${id}/results`)}>
+                  Open results
+                </Button>
+              )
+            }
           />
         </div>
 

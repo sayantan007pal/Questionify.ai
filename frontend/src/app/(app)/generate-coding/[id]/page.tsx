@@ -21,7 +21,7 @@ export default function CodingGenerationDetailPage() {
     if (!id) return;
     dispatch(fetchCodingGenerationStatus(id))
       .unwrap()
-      .then((data) => router.replace(codingRunPath(id, data)))
+      .then((data) => router.replace(codingRunPath(id, data?.status)))
       .catch(() => setNotFound(true));
   }, [id, dispatch, router]);
 

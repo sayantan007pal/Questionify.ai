@@ -12,14 +12,13 @@ const evaluation = (overallScore: number, decision: 'approved' | 'rejected' = 'a
 });
 
 describe('codingRunPath', () => {
-  it('goes to progress while nothing exists yet', () => {
-    expect(codingRunPath('g1', { status: 'generating', questionStats: { approved: 0, total: 0 } })).toBe('/generate-coding/g1/progress');
+  it('goes to progress while the run goes on', () => {
+    expect(codingRunPath('g1', 'generating')).toBe('/generate-coding/g1/progress');
+    expect(codingRunPath('g1', undefined)).toBe('/generate-coding/g1/progress');
   });
-  it('goes to results once a problem exists or the run has ended', () => {
-    expect(codingRunPath('g1', { status: 'generating', questionStats: { total: 1 } })).toBe('/generate-coding/g1/results');
-    expect(codingRunPath('g1', { status: 'generating', hasGeneratedQuestions: true })).toBe('/generate-coding/g1/results');
-    expect(codingRunPath('g1', { status: 'failed' })).toBe('/generate-coding/g1/results');
-    expect(codingRunPath('g1', { status: 'completed' })).toBe('/generate-coding/g1/results');
+  it('goes to results once the run has ended', () => {
+    expect(codingRunPath('g1', 'failed')).toBe('/generate-coding/g1/results');
+    expect(codingRunPath('g1', 'completed')).toBe('/generate-coding/g1/results');
   });
 });
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { generationsAPI } from '@/lib/api';
+import { generationTitle } from '../../dashboard/generationSummary';
 
-/** The run's target role, for page titles. The coding status endpoint leaves it out, so read the run once. */
+/** "Role — Company" as the dashboard shows it. The coding status endpoint leaves the JD out, so read the run once. */
 export function useRunTitle(id: string): string | undefined {
   const [title, setTitle] = useState<string>();
   useEffect(() => {
@@ -10,7 +11,10 @@ export function useRunTitle(id: string): string | undefined {
     setTitle(undefined);
     generationsAPI
       .getById(id)
-      .then((r) => live && setTitle(r.data?.data?.generation?.jdRequirements?.targetRole))
+      .then((r) => {
+        const generation = r.data?.data?.generation;
+        if (live && generation) setTitle(generationTitle(generation, 'coding'));
+      })
       .catch(() => undefined); // the title falls back to a generic one
     return () => {
       live = false;
