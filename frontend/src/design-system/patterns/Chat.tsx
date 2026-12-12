@@ -24,7 +24,7 @@ export function ChatMessage({ message, userName = 'You' }: { message: Conversati
       <div className={cn('flex max-w-[85%] flex-col gap-1 sm:max-w-[75%]', !ai && 'items-end')}>
         <div
           className={cn(
-            'rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
+            'rounded-2xl px-4 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] [&_pre]:whitespace-pre-wrap',
             ai ? 'rounded-tl-md border border-line bg-surface text-fg' : 'rounded-tr-md bg-brand text-brand-on',
             '[&_p]:my-1 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-semibold [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:font-code [&_code]:text-[13px]',
           )}
@@ -56,7 +56,8 @@ export function TypingIndicator() {
 }
 
 export interface ChatComposerProps {
-  onSend: (text: string) => void;
+  /** Return a promise to get the text back in the box if sending fails. */
+  onSend: (text: string) => void | Promise<unknown>;
   disabled?: boolean;
   placeholder?: string;
   hint?: string;
@@ -69,8 +70,8 @@ export function ChatComposer({ onSend, disabled, placeholder = 'Type your replyâ
     e?.preventDefault();
     const t = text.trim();
     if (!t || disabled) return;
-    onSend(t);
     setText('');
+    Promise.resolve(onSend(t)).catch(() => setText(t));
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
