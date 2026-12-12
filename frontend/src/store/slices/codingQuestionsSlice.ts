@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { codingQuestionsAPI } from '@/lib/api';
-import { CodingQuestion } from '@/types';
+import { CodeExecutionResult, CodingQuestion } from '@/types';
 
 interface CodingQuestionsState {
   questions: CodingQuestion[];
@@ -118,7 +118,8 @@ export const executeCode = createAsyncThunk(
   ) => {
     try {
       const response = await codingQuestionsAPI.execute(questionId, language, customCode);
-      return response.data.data;
+      // The API answers { result, language, questionId }; callers want the run itself.
+      return (response.data.data?.result ?? response.data.data) as CodeExecutionResult;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Failed to execute code');
     }

@@ -4,6 +4,8 @@ import { JDRequirements } from '@/types';
 
 export interface CodingGeneration {
   id: string;
+  /** Set by the status endpoint; tells which run the polled fields belong to. */
+  generationId?: string;
   userId: string;
   questionCategory: 'coding';
   status: string;
@@ -148,8 +150,10 @@ const codingGenerationSlice = createSlice({
       })
       // Fetch status
       .addCase(fetchCodingGenerationStatus.fulfilled, (state, action) => {
-        // Also on a fresh page load, when nothing was stored yet
-        state.currentGeneration = { ...state.currentGeneration, ...action.payload } as CodingGeneration;
+        // Also on a fresh page load, when nothing was stored yet. Never mix two runs' fields.
+        const prev = state.currentGeneration;
+        const same = prev && (prev.id === action.payload.generationId || prev.generationId === action.payload.generationId);
+        state.currentGeneration = { ...(same ? prev : {}), ...action.payload } as CodingGeneration;
       });
   },
 });
