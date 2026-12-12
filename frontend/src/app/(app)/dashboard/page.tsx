@@ -1,234 +1,117 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import {
-  Sparkles,
-  Plus,
-  FileText,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  Settings,
-  LogOut,
-  ChevronRight,
-  TrendingUp,
-} from 'lucide-react';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { checkAuth, logout } from '@/store/slices/authSlice';
-import { fetchGenerations } from '@/store/slices/generationSlice';
-import { formatDate, getStatusColor, truncate } from '@/lib/utils';
-import toast from 'react-hot-toast';
+import { Code2, FileText, Loader2, Plus, RefreshCw } from 'lucide-react';
+import { AppFrame } from '@/components/AppFrame';
+import { Button } from '@/design-system/components/Button';
+import { StatGroup } from '@/design-system/components/Card';
+import { SegmentedControl } from '@/design-system/components/Choice';
+import { EmptyState } from '@/design-system/components/Misc';
+import { PageBody, PageHeader } from '@/design-system/patterns/AppShell';
+import { GenerationTable, PipelineCard, StartCard } from '@/design-system/patterns/Generation';
+import { pipelineStages } from '@/lib/pipeline';
+import { ButtonLink } from './ButtonLink';
+import { dashboardStats, filterRows, liveFacts, TYPE_OPTIONS, type TypeFilter } from './generationSummary';
+import { SearchBox } from './SearchBox';
+import { useGenerations } from './useGenerations';
 
-const statusIcons: Record<string, React.ComponentType<{ className?: string }>> = {
-  pending: Clock,
-  clarifying: AlertCircle,
-  researching: Loader2,
-  generating: Loader2,
-  completed: CheckCircle2,
-  failed: AlertCircle,
-};
-
+/** Signed-in home: what's running, totals, start cards and the most recent generations. */
 export default function DashboardPage() {
-  const router = useRouter();
-  const dispatch = useAppDispatch();
-  const { user, isAuthenticated, isLoading: authLoading } = useAppSelector((state) => state.auth);
-  const { generations, isLoading } = useAppSelector((state) => state.generation);
+  const [filter, setFilter] = useState<TypeFilter>('all');
+  const [query, setQuery] = useState('');
+  const { rows, pagination, error, reload, retry, retrying, announcement } = useGenerations(1);
+  const liveRef = useRef<HTMLElement>(null);
+  const [restarted, setRestarted] = useState(false);
 
+  // A restarted run leaves the table, and its focused Retry button, for a card in the live section.
   useEffect(() => {
-    dispatch(checkAuth());
-  }, [dispatch]);
+    if (!restarted) return;
+    liveRef.current?.focus();
+    setRestarted(false);
+  }, [restarted]);
 
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.push('/login');
-    }
-  }, [authLoading, isAuthenticated, router]);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      dispatch(fetchGenerations({ page: 1, limit: 10 }));
-    }
-  }, [isAuthenticated, dispatch]);
-
-  const handleLogout = async () => {
-    await dispatch(logout());
-    toast.success('Logged out successfully');
-    router.push('/');
-  };
-
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-dark-50 dark:bg-dark-900">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
-      </div>
-    );
-  }
-
-  const stats = [
-    { label: 'Total Generations', value: generations.length, icon: FileText, color: 'bg-primary-500' },
-    { label: 'Completed', value: generations.filter(g => g.status === 'completed').length, icon: CheckCircle2, color: 'bg-accent-500' },
-    { label: 'In Progress', value: generations.filter(g => ['pending', 'generating', 'researching'].includes(g.status)).length, icon: TrendingUp, color: 'bg-yellow-500' },
-  ];
+  const live = rows?.filter((r) => r.running) ?? [];
+  const finished = rows?.filter((r) => !r.running).map((r) => r.summary) ?? [];
+  const shown = filterRows(finished, filter, query);
 
   return (
-    <div className="min-h-screen bg-dark-50 dark:bg-dark-900">
-      {/* Header */}
-      <header className="border-b border-dark-200 dark:border-dark-700 bg-white dark:bg-dark-800 sticky top-0 z-50">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2">
-              <Sparkles className="w-6 h-6 text-primary-500" />
-              <span className="text-xl font-bold gradient-text">Questionify</span>
-            </Link>
-            
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-dark-500 dark:text-dark-400 hidden sm:block">
-                Welcome, {user?.name}
-              </span>
-              <button className="btn-ghost p-2">
-                <Settings className="w-5 h-5" />
-              </button>
-              <button onClick={handleLogout} className="btn-ghost p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">
-                <LogOut className="w-5 h-5" />
-              </button>
+    <AppFrame active="dashboard">
+      <PageBody>
+        <PageHeader
+          title="Dashboard"
+          description={live.length ? `${live.length} generation${live.length > 1 ? 's' : ''} running now.` : 'Generate, review and export assessment questions.'}
+          actions={
+            <>
+              <SearchBox value={query} onChange={setQuery} />
+              <ButtonLink href="/generate" className="h-11 flex-1 sm:h-10 sm:flex-none">
+                <Plus className="h-4 w-4" aria-hidden />
+                New generation
+              </ButtonLink>
+            </>
+          }
+        />
+        <p className="sr-only" aria-live="polite">
+          {announcement}
+        </p>
+
+        {live.length > 0 && (
+          <section ref={liveRef} tabIndex={-1} aria-labelledby="live-h" className="flex flex-col gap-3 focus:outline-none">
+            <h2 id="live-h" className="sr-only">Running now</h2>
+            <div className="grid gap-4 xl:grid-cols-2">
+              {live.map(({ gen, progress, summary }) => (
+                <PipelineCard
+                  key={summary.id}
+                  generation={summary}
+                  stages={pipelineStages(summary.kind, progress?.status ?? gen.status, progress?.tracking)}
+                  facts={liveFacts(progress)}
+                />
+              ))}
             </div>
-          </div>
-        </div>
-      </header>
+          </section>
+        )}
 
-      <main className="container mx-auto px-6 py-8">
-        {/* Stats */}
-        <div className="grid md:grid-cols-3 gap-6 mb-8">
-          {stats.map((stat, index) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-              className="card p-6"
-            >
-              <div className="flex items-center gap-4">
-                <div className={`w-12 h-12 ${stat.color} rounded-xl flex items-center justify-center`}>
-                  <stat.icon className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">{stat.value}</p>
-                  <p className="text-sm text-dark-500 dark:text-dark-400">{stat.label}</p>
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
+        {rows && rows.length > 0 && <StatGroup stats={dashboardStats(rows.map((r) => r.summary), pagination?.total ?? rows.length)} />}
 
-        {/* New Generation CTA */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="mb-8"
-        >
-          <Link href="/generate">
-            <div className="card p-8 bg-gradient-to-r from-primary-500/10 to-secondary-500/10 border-2 border-dashed border-primary-300 dark:border-primary-700 hover:border-primary-500 transition-colors cursor-pointer group">
-              <div className="flex items-center justify-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-primary-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <Plus className="w-7 h-7 text-white" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-semibold">Create New Generation</h3>
-                  <p className="text-dark-500 dark:text-dark-400">
-                    Start generating unique assessment questions from your content
-                  </p>
-                </div>
-              </div>
-            </div>
-          </Link>
-        </motion.div>
+        <section aria-label="Start a generation" className="grid gap-4 md:grid-cols-2">
+          <StartCard href="/generate" icon={<FileText className="h-5 w-5" />} title="Text questions from your material" description="Paste notes or a chapter. MCQ, short and long answer, true/false, fill in the blank." />
+          <StartCard href="/generate-coding" tone="success" icon={<Code2 className="h-5 w-5" />} title="Coding questions from a job description" description="Problems with test cases and solutions in Python, JavaScript, Java, C++ and C." />
+        </section>
 
-        {/* Recent Generations */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold">Recent Generations</h2>
-            <Link href="/generations" className="text-primary-500 hover:text-primary-600 text-sm font-medium">
-              View All
-            </Link>
-          </div>
-
-          {isLoading ? (
-            <div className="card p-12 flex items-center justify-center">
-              <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
-            </div>
-          ) : generations.length === 0 ? (
-            <div className="card p-12 text-center">
-              <FileText className="w-12 h-12 text-dark-300 mx-auto mb-4" />
-              <h3 className="text-lg font-medium mb-2">No generations yet</h3>
-              <p className="text-dark-500 dark:text-dark-400 mb-4">
-                Create your first generation to get started
-              </p>
-              <Link href="/generate" className="btn-primary">
-                <Plus className="w-5 h-5" />
-                Create Generation
+        <section aria-labelledby="recent-h" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-3">
+              <h2 id="recent-h" className="font-heading text-lg font-semibold text-fg">Recent generations</h2>
+              <Link href="/generations" className="hidden text-sm font-medium text-brand-fg hover:underline sm:inline">
+                View all
               </Link>
             </div>
-          ) : (
-            <div className="space-y-4">
-              {generations.slice(0, 5).map((gen, index) => {
-                const StatusIcon = statusIcons[gen.status] || Clock;
-                return (
-                  <motion.div
-                    key={gen.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.1 * index }}
-                  >
-                    <Link href={`/generate/${gen.id}`}>
-                      <div className="card-hover p-6 flex items-center justify-between group">
-                        <div className="flex items-center gap-4 flex-1 min-w-0">
-                          <div className={`w-10 h-10 rounded-lg ${getStatusColor(gen.status)} flex items-center justify-center`}>
-                            <StatusIcon className={`w-5 h-5 text-white ${
-                              ['researching', 'generating'].includes(gen.status) ? 'animate-spin' : ''
-                            }`} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-medium truncate">
-                              {gen.requirements.topic || 'Untitled Generation'}
-                            </h3>
-                            <p className="text-sm text-dark-500 dark:text-dark-400">
-                              {formatDate(gen.createdAt)} • {gen.requirements.questionsPerFile} questions
-                            </p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center gap-4">
-                          {gen.status === 'generating' && (
-                            <div className="w-24 bg-dark-200 dark:bg-dark-700 rounded-full h-2">
-                              <div
-                                className="bg-primary-500 h-2 rounded-full transition-all"
-                                style={{ width: `${gen.progress}%` }}
-                              />
-                            </div>
-                          )}
-                          <span className="text-xs font-medium px-3 py-1 rounded-full capitalize bg-dark-100 dark:bg-dark-700">
-                            {gen.status}
-                          </span>
-                          <ChevronRight className="w-5 h-5 text-dark-400 group-hover:text-primary-500 transition-colors" />
-                        </div>
-                      </div>
-                    </Link>
-                  </motion.div>
-                );
-              })}
+            <SegmentedControl label="Filter by type" value={filter} onChange={setFilter} options={TYPE_OPTIONS} />
+          </div>
+          {error ? (
+            <EmptyState
+              title="Couldn't load your generations"
+              description={error}
+              action={<Button variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={reload}>Try again</Button>}
+            />
+          ) : !rows ? (
+            <div role="status" className="flex justify-center py-12" aria-busy="true">
+              <Loader2 className="h-6 w-6 animate-spin text-fg-muted" aria-hidden />
+              <span className="sr-only">Loading generations</span>
             </div>
+          ) : shown.length ? (
+            <GenerationTable rows={shown} onRetry={async (id) => setRestarted(await retry(id))} canRetry={(r) => r.kind === 'text'} retryingIds={retrying} />
+          ) : (
+            <EmptyState
+              icon={<FileText className="h-5 w-5" />}
+              title={rows.length ? 'Nothing to show' : 'No generations yet'}
+              description={
+                finished.length ? 'No recent generations match this search or type.' : rows.length ? 'Your finished generations will show up here.' : 'Start one above: text questions from your material, or coding questions from a job description.'
+              }
+            />
           )}
-        </motion.div>
-      </main>
-    </div>
+        </section>
+      </PageBody>
+    </AppFrame>
   );
 }
