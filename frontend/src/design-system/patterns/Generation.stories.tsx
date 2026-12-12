@@ -11,6 +11,14 @@ type Story = StoryObj<typeof meta>;
 export const Table: Story = { args: { rows: mockGenerations.slice(2), onRetry: () => undefined } };
 export const TableOnMobile: Story = { ...Table, parameters: { viewport: { defaultViewport: 'mobile' } } };
 
+/** `canRetry` limits Retry to the failed rows that can restart (here: text only). */
+export const TableWithCanRetry: Story = {
+  args: { rows: [...mockGenerations.slice(2), { ...mockGenerations[1], id: 'gen_c2f7', status: 'failed', errorMessage: 'JD analysis failed.' }], onRetry: () => undefined, canRetry: (r) => r.kind === 'text' },
+};
+
+/** A restart in flight: Retry shows a spinner and can't be pressed again. */
+export const TableRetrying: Story = { args: { ...Table.args, retryingIds: ['gen_51bb'] } };
+
 /** Live pipeline cards (from direction B · Workbench). */
 export const LivePipeline: Story = {
   args: { rows: [] },

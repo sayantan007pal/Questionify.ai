@@ -1,264 +1,103 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { motion } from 'framer-motion';
-import {
-  FileText,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  ChevronRight,
-  ArrowLeft,
-  ChevronLeft,
-  Code2,
-  BookOpen,
-} from 'lucide-react';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { checkAuth } from '@/store/slices/authSlice';
-import { fetchGenerations } from '@/store/slices/generationSlice';
-import { fetchCodingGenerations } from '@/store/slices/codingGenerationSlice';
-import { formatDate, getStatusColor } from '@/lib/utils';
+import { useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, FileText, Loader2, Plus, RefreshCw } from 'lucide-react';
+import { AppFrame } from '@/components/AppFrame';
+import { Button } from '@/design-system/components/Button';
+import { SegmentedControl } from '@/design-system/components/Choice';
+import { EmptyState } from '@/design-system/components/Misc';
+import { PageBody, PageHeader } from '@/design-system/patterns/AppShell';
+import { GenerationTable } from '@/design-system/patterns/Generation';
+import { ButtonLink } from '../dashboard/ButtonLink';
+import { filterRows, TYPE_OPTIONS, type TypeFilter } from '../dashboard/generationSummary';
+import { SearchBox } from '../dashboard/SearchBox';
+import { useGenerations } from '../dashboard/useGenerations';
 
-const statusIcons: Record<string, React.ComponentType<{ className?: string }>> = {
-  pending: Clock,
-  clarifying: AlertCircle,
-  researching: Loader2,
-  generating: Loader2,
-  completed: CheckCircle2,
-  failed: AlertCircle,
-};
+/** Every generation, text and coding, newest first, a page at a time. */
+export default function HistoryPage() {
+  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<TypeFilter>('all');
+  const [query, setQuery] = useState('');
+  const { rows, pagination, error, reload, retry, retrying, announcement } = useGenerations(page);
+  const listRef = useRef<HTMLElement>(null);
 
-export default function GenerationsPage() {
-  const router = useRouter();
-  const dispatch = useAppDispatch();
-  const { isAuthenticated, isLoading: authLoading } = useAppSelector((state) => state.auth);
-  // @ts-ignore - pagination might not be fully typed in the slice state yet, but API returns it
-  const { generations, isLoading, pagination } = useAppSelector((state) => state.generation);
-  const { generations: codingGenerations, isLoading: codingLoading } = useAppSelector(
-    (state) => state.codingGeneration
-  );
-  const [currentPage, setCurrentPage] = useState(1);
-  const [activeTab, setActiveTab] = useState<'all' | 'educational' | 'coding'>('all');
-
-  useEffect(() => {
-    dispatch(checkAuth());
-  }, [dispatch]);
-
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.push('/login');
-    }
-  }, [authLoading, isAuthenticated, router]);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      dispatch(fetchGenerations({ page: currentPage, limit: 10 }));
-      dispatch(fetchCodingGenerations({ page: currentPage, limit: 10 }));
-    }
-  }, [isAuthenticated, dispatch, currentPage]);
-
-  const handlePageChange = (pageNum: number) => {
-    setCurrentPage(pageNum);
-  };
-
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-dark-50 dark:bg-dark-900">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
-      </div>
-    );
-  }
-
-  // Combine and sort all generations
-  const allGenerations = [
-    ...generations.map((g: any) => ({ ...g, category: 'educational' as const })),
-    ...codingGenerations.map((g: any) => ({ ...g, category: 'coding' as const })),
-  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-  // Filter based on active tab
-  const filteredGenerations =
-    activeTab === 'all'
-      ? allGenerations
-      : allGenerations.filter((g) => g.category === activeTab);
-
-  const isLoadingAny = isLoading || codingLoading;
+  const shown = filterRows(rows?.map((r) => r.summary) ?? [], filter, query);
+  const totalPages = pagination?.totalPages ?? 1;
 
   return (
-    <div className="min-h-screen bg-dark-50 dark:bg-dark-900">
-      {/* Header */}
-      <header className="border-b border-dark-200 dark:border-dark-700 bg-white dark:bg-dark-800 sticky top-0 z-50">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex items-center gap-4">
-            <Link href="/dashboard" className="btn-ghost p-2 -ml-2">
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
-            <h1 className="text-xl font-bold">All Generations</h1>
-          </div>
-        </div>
-      </header>
+    <AppFrame active="history">
+      <PageBody>
+        <PageHeader
+          title="History"
+          description="Every text and coding generation, newest first."
+          actions={
+            <>
+              <SearchBox value={query} onChange={setQuery} />
+              <ButtonLink href="/generate" className="h-11 flex-1 sm:h-10 sm:flex-none">
+                <Plus className="h-4 w-4" aria-hidden />
+                New generation
+              </ButtonLink>
+            </>
+          }
+        />
+        <p className="sr-only" aria-live="polite">
+          {announcement}
+        </p>
 
-      <main className="container mx-auto px-6 py-8">
-        <motion.div
-           initial={{ opacity: 0, y: 20 }}
-           animate={{ opacity: 1, y: 0 }}
-        >
-          {/* Filter Tabs */}
-          <div className="card p-2 mb-6 flex gap-2">
-            <button
-              onClick={() => setActiveTab('all')}
-              className={`flex-1 px-4 py-2 rounded-lg transition-all ${
-                activeTab === 'all'
-                  ? 'bg-primary-500 text-white'
-                  : 'hover:bg-dark-100 dark:hover:bg-dark-700'
-              }`}
-            >
-              All ({allGenerations.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('educational')}
-              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-all ${
-                activeTab === 'educational'
-                  ? 'bg-primary-500 text-white'
-                  : 'hover:bg-dark-100 dark:hover:bg-dark-700'
-              }`}
-            >
-              <BookOpen className="w-4 h-4" />
-              Educational ({generations.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('coding')}
-              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-all ${
-                activeTab === 'coding'
-                  ? 'bg-primary-500 text-white'
-                  : 'hover:bg-dark-100 dark:hover:bg-dark-700'
-              }`}
-            >
-              <Code2 className="w-4 h-4" />
-              Coding ({codingGenerations.length})
-            </button>
-          </div>
+        <section ref={listRef} tabIndex={-1} aria-labelledby="gens-h" className="flex flex-col gap-3 focus:outline-none">
+          <h2 id="gens-h" className="sr-only">Generations</h2>
+          <SegmentedControl label="Filter by type" value={filter} onChange={setFilter} options={TYPE_OPTIONS} />
 
-          {isLoadingAny ? (
-            <div className="card p-12 flex items-center justify-center">
-              <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
+          {error ? (
+            <EmptyState
+              title="Couldn't load your generations"
+              description={error}
+              action={<Button variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={reload}>Try again</Button>}
+            />
+          ) : !rows ? (
+            <div role="status" className="flex justify-center py-12" aria-busy="true">
+              <Loader2 className="h-6 w-6 animate-spin text-fg-muted" aria-hidden />
+              <span className="sr-only">Loading generations</span>
             </div>
-          ) : filteredGenerations.length === 0 ? (
-            <div className="card p-12 text-center">
-              <FileText className="w-12 h-12 text-dark-300 mx-auto mb-4" />
-              <h3 className="text-lg font-medium mb-2">No generations found</h3>
-              <p className="text-dark-500 dark:text-dark-400 mb-4">
-                You haven&apos;t generated any questions yet.
-              </p>
-              <div className="flex gap-3 justify-center">
-              <Link href="/generate" className="btn-primary">
-                  Educational Questions
-                </Link>
-                <Link href="/generate-coding" className="btn-ghost">
-                  Coding Questions
-              </Link>
-              </div>
-            </div>
+          ) : shown.length ? (
+            <GenerationTable
+              rows={shown}
+              // The restarted row's Retry button turns into a link; keep focus in the list.
+              onRetry={async (id) => (await retry(id)) && listRef.current?.focus()}
+              canRetry={(r) => r.kind === 'text'}
+              retryingIds={retrying}
+            />
+          ) : rows.length ? (
+            <EmptyState icon={<FileText className="h-5 w-5" />} title="Nothing to show" description="No generations on this page match this search or type." />
           ) : (
-            <div className="space-y-4">
-              {filteredGenerations.map((gen: any, index: number) => {
-                const StatusIcon = statusIcons[gen.status] || Clock;
-                const CategoryIcon = gen.category === 'coding' ? Code2 : BookOpen;
-                const generationPath =
-                  gen.category === 'coding'
-                    ? `/generate-coding/${gen.id}`
-                    : `/generate/${gen.id}`;
-                
-                return (
-                  <motion.div
-                    key={gen.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.05 * index }}
-                  >
-                    <Link href={generationPath}>
-                      <div className="card-hover p-6 flex items-center justify-between group">
-                        <div className="flex items-center gap-4 flex-1 min-w-0">
-                          <div className={`w-10 h-10 rounded-lg ${getStatusColor(gen.status)} flex items-center justify-center`}>
-                            <StatusIcon className={`w-5 h-5 text-white ${
-                              ['researching', 'generating'].includes(gen.status) ? 'animate-spin' : ''
-                            }`} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                            <h3 className="font-medium truncate">
-                                {gen.category === 'coding'
-                                  ? gen.jdRequirements?.targetRole || 'Coding Questions'
-                                  : gen.requirements?.topic || 'Untitled Generation'}
-                            </h3>
-                              <span
-                                className={`text-xs px-2 py-0.5 rounded-full flex items-center gap-1 ${
-                                  gen.category === 'coding'
-                                    ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
-                                    : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                                }`}
-                              >
-                                <CategoryIcon className="w-3 h-3" />
-                                {gen.category === 'coding' ? 'Coding' : 'Educational'}
-                              </span>
-                            </div>
-                            <p className="text-sm text-dark-500 dark:text-dark-400">
-                              {formatDate(gen.createdAt)} •{' '}
-                              {gen.category === 'coding'
-                                ? `${gen.jdRequirements?.questionsCount || 0} questions`
-                                : `${gen.requirements?.questionsPerFile || 0} questions`}
-                            </p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center gap-4">
-                          {gen.status === 'generating' && (
-                            <div className="w-24 bg-dark-200 dark:bg-dark-700 rounded-full h-2 hidden sm:block">
-                              <div
-                                className="bg-primary-500 h-2 rounded-full transition-all"
-                                style={{ width: `${gen.progress}%` }}
-                              />
-                            </div>
-                          )}
-                          <span className="text-xs font-medium px-3 py-1 rounded-full capitalize bg-dark-100 dark:bg-dark-700 hidden sm:inline-block">
-                            {gen.status}
-                          </span>
-                          <ChevronRight className="w-5 h-5 text-dark-400 group-hover:text-primary-500 transition-colors" />
-                        </div>
-                      </div>
-                    </Link>
-                  </motion.div>
-                );
-              })}
-            </div>
+            <EmptyState
+              icon={<FileText className="h-5 w-5" />}
+              title="No generations yet"
+              description="Make text questions from your material, or coding questions from a job description."
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <ButtonLink href="/generate" variant="secondary" className="h-11 sm:h-10">Text questions</ButtonLink>
+                  <ButtonLink href="/generate-coding" variant="secondary" className="h-11 sm:h-10">Coding questions</ButtonLink>
+                </div>
+              }
+            />
           )}
 
-          {/* Pagination Controls */}
-          {pagination && pagination.totalPages > 1 && (
-            <div className="flex justify-center mt-8 gap-2">
-              <button
-                onClick={() => handlePageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="btn-ghost p-2 disabled:opacity-50"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <span className="flex items-center px-4 font-medium">
-                Page {currentPage} of {pagination.totalPages}
+          {totalPages > 1 && (
+            <nav aria-label="Pages" className="flex items-center justify-between gap-3">
+              <Button variant="secondary" className="h-11 lg:h-10" leftIcon={<ChevronLeft className="h-4 w-4" />} disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </Button>
+              <span className="text-sm text-fg-muted">
+                Page {page} of {totalPages}
               </span>
-              <button
-                onClick={() => handlePageChange(currentPage + 1)}
-                 disabled={currentPage === pagination.totalPages}
-                className="btn-ghost p-2 disabled:opacity-50"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
+              <Button variant="secondary" className="h-11 lg:h-10" rightIcon={<ChevronRight className="h-4 w-4" />} disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                Next
+              </Button>
+            </nav>
           )}
-        </motion.div>
-      </main>
-    </div>
+        </section>
+      </PageBody>
+    </AppFrame>
   );
 }
