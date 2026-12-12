@@ -24,12 +24,22 @@ export interface CodeBlockProps {
   title?: string;
   /** Status per language, e.g. tests passed when run on Judge0. */
   results?: Partial<Record<CodingLanguage, 'passed' | 'failed'>>;
+  /** Controlled language, e.g. to share one choice between blocks; pair with `onLanguageChange`. */
+  language?: CodingLanguage;
+  onLanguageChange?: (language: CodingLanguage) => void;
 }
 
 /** Multi-language code with a language switcher and copy button. Always dark, in both themes. */
-export function CodeBlock({ code, defaultLanguage, title, results }: CodeBlockProps) {
+export function CodeBlock({ code, defaultLanguage, title, results, language, onLanguageChange }: CodeBlockProps) {
   const langs = (Object.keys(LANGUAGE_LABELS) as CodingLanguage[]).filter((l) => code[l] !== undefined);
-  const [lang, setLang] = useState<CodingLanguage>(defaultLanguage ?? langs[0]);
+  const [own, setOwn] = useState<CodingLanguage>(defaultLanguage ?? langs[0]);
+  const picked = language ?? own;
+  // A language this block has no code for falls back to its first tab.
+  const lang = langs.includes(picked) ? picked : langs[0];
+  const setLang = (l: CodingLanguage) => {
+    setOwn(l);
+    onLanguageChange?.(l);
+  };
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     await navigator.clipboard?.writeText(code[lang] ?? '');
@@ -49,7 +59,7 @@ export function CodeBlock({ code, defaultLanguage, title, results }: CodeBlockPr
               aria-selected={l === lang}
               onClick={() => setLang(l)}
               className={cn(
-                'inline-flex h-8 flex-none items-center gap-1.5 rounded-md px-2.5 font-code text-xs transition-colors',
+                'inline-flex h-11 flex-none items-center gap-1.5 rounded-md px-2.5 font-code text-xs transition-colors sm:h-8',
                 l === lang ? 'bg-white/10 text-white' : 'text-white/60 hover:text-white',
               )}
             >
@@ -58,7 +68,7 @@ export function CodeBlock({ code, defaultLanguage, title, results }: CodeBlockPr
             </button>
           ))}
         </div>
-        <IconButton label={copied ? 'Copied' : 'Copy code'} size="sm" className="text-white/70 hover:bg-white/10 hover:text-white" icon={copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} onClick={copy} />
+        <IconButton label={copied ? 'Copied' : 'Copy code'} size="lg" className="text-white/70 hover:bg-white/10 hover:text-white sm:h-8 sm:w-8" icon={copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} onClick={copy} />
       </div>
       <pre tabIndex={0} aria-label={`${LANGUAGE_LABELS[lang]} code`} className="overflow-x-auto p-4 font-code focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand text-[13px] leading-relaxed text-[#E8EAED]">
         <code>{code[lang]}</code>
@@ -81,16 +91,19 @@ export interface TestCaseView {
 /** Test cases as input/expected pairs. Hidden cases are collapsed until revealed. */
 export function TestCaseList({ cases }: { cases: TestCaseView[] }) {
   const [reveal, setReveal] = useState(false);
+  const hidden = cases.filter((c) => c.hidden).length;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-9 items-center justify-between gap-2">
         <span className="text-sm text-fg-muted">
-          {cases.filter((c) => !c.hidden).length} visible · {cases.filter((c) => c.hidden).length} hidden
+          {cases.length - hidden} visible · {hidden} hidden
         </span>
-        <button type="button" onClick={() => setReveal((r) => !r)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-brand-fg hover:bg-brand-soft">
-          {reveal ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
-          {reveal ? 'Hide hidden cases' : 'Show hidden cases'}
-        </button>
+        {hidden > 0 && (
+          <button type="button" onClick={() => setReveal((r) => !r)} className="inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-brand-fg hover:bg-brand-soft sm:h-9">
+            {reveal ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+            {reveal ? 'Hide hidden cases' : 'Show hidden cases'}
+          </button>
+        )}
       </div>
       {cases.map((c, i) => (
         <div key={i} className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -102,16 +115,19 @@ export function TestCaseList({ cases }: { cases: TestCaseView[] }) {
           {c.hidden && !reveal ? (
             <p className="px-4 py-3 text-sm text-fg-muted">Hidden from candidates.</p>
           ) : (
-            <div className="grid gap-px bg-line-subtle sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5 bg-surface px-4 py-3">
-                <span className="text-xs font-medium text-fg-muted">Input</span>
-                <pre className="overflow-x-auto font-code text-[13px] text-fg">{c.input}</pre>
+            <>
+              <div className="grid gap-px bg-line-subtle sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5 bg-surface px-4 py-3">
+                  <span className="text-xs font-medium text-fg-muted">Input</span>
+                  <pre className="overflow-x-auto font-code text-[13px] text-fg">{c.input}</pre>
+                </div>
+                <div className="flex flex-col gap-1.5 bg-surface px-4 py-3">
+                  <span className="text-xs font-medium text-fg-muted">Expected output</span>
+                  <pre className="overflow-x-auto font-code text-[13px] text-fg">{c.expectedOutput}</pre>
+                </div>
               </div>
-              <div className="flex flex-col gap-1.5 bg-surface px-4 py-3">
-                <span className="text-xs font-medium text-fg-muted">Expected output</span>
-                <pre className="overflow-x-auto font-code text-[13px] text-fg">{c.expectedOutput}</pre>
-              </div>
-            </div>
+              {c.explanation && <p className="border-t border-line-subtle px-4 py-3 text-sm text-fg-muted">{c.explanation}</p>}
+            </>
           )}
         </div>
       ))}

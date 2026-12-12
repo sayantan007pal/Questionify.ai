@@ -1,311 +1,169 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
-import { useRouter, useParams } from 'next/navigation';
-import { motion } from 'framer-motion';
-import {
-  Code2,
-  Sparkles,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  FileSearch,
-  Lightbulb,
-  Scale,
-  Play,
-  ArrowRight,
-  AlertCircle,
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { AlertCircle, Loader2 } from 'lucide-react';
+import { AppFrame } from '@/components/AppFrame';
+import { StatusBadge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { Card } from '@/design-system/components/Card';
+import { Stepper } from '@/design-system/components/Misc';
+import { PipelineStages, ProgressBar } from '@/design-system/components/Progress';
+import { PageBody, PageHeader } from '@/design-system/patterns/AppShell';
+import { pipelineStages, toPipelineStatus } from '@/lib/pipeline';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { fetchCodingGenerationStatus, updateCodingProgress } from '@/store/slices/codingGenerationSlice';
-import Link from 'next/link';
+import { fetchCodingGenerationStatus } from '@/store/slices/codingGenerationSlice';
+import { fetchCodingQuestionsIncremental } from '@/store/slices/codingQuestionsSlice';
+import { ProblemRow } from '../ProblemRow';
+import { RunNotFound } from '../RunNotFound';
+import { useRunTitle } from '../useRunTitle';
 
-const stageIcons = {
-  jd_analyzing: FileSearch,
-  researching: Lightbulb,
-  generating: Code2,
-  reviewing: Scale,
-  executing: Play,
-  completed: CheckCircle2,
-};
+const POLL_MS = 8000;
 
 export default function CodingGenerationProgressPage() {
   const router = useRouter();
-  const params = useParams();
-  const generationId = params.id as string;
   const dispatch = useAppDispatch();
-  
-  const { currentGeneration, isLoading } = useAppSelector((state) => state.codingGeneration);
-  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const id = useParams().id as string;
+  const current = useAppSelector((s) => s.codingGeneration.currentGeneration);
+  const questions = useAppSelector((s) => s.codingQuestions.questions);
+  const runTitle = useRunTitle(id);
+  const [notFound, setNotFound] = useState(false);
+
+  // Only this run's data; the store may still hold the last run viewed.
+  const gen = current?.generationId === id ? current : null;
+  const status = gen?.status ?? 'pending';
+  const failed = status === 'failed';
+  const complete = status === 'completed';
+  const hasQuestions = !!gen?.hasGeneratedQuestions || (gen?.questionStats?.total ?? 0) > 0;
+  // Results take over once the run is done or the first problem exists; a failed run stays here.
+  const leaving = !failed && (complete || hasQuestions);
+  const stopped = failed || leaving || notFound;
 
   useEffect(() => {
-    if (!generationId) return;
+    if (!id) return;
+    setNotFound(false);
+    dispatch(fetchCodingGenerationStatus(id))
+      .unwrap()
+      .catch(() => setNotFound(true));
+    dispatch(fetchCodingQuestionsIncremental(id));
+  }, [id, dispatch]);
 
-    // Initial fetch
-    dispatch(fetchCodingGenerationStatus(generationId));
-
-    // Clear any existing interval first
-    if (pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
-    }
-
-    // Start polling
-    pollingIntervalRef.current = setInterval(() => {
-      dispatch(fetchCodingGenerationStatus(generationId));
-    }, 8000); // Poll every 8 seconds
-
-    return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-        pollingIntervalRef.current = null;
-      }
-    };
-  }, [generationId, dispatch]);
-
-  const isComplete = currentGeneration?.status === 'completed';
-  const isFailed = currentGeneration?.status === 'failed';
-
-  // Stop polling once the run has failed: nothing will change any more
   useEffect(() => {
-    if (isFailed && pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
-      pollingIntervalRef.current = null;
-    }
-  }, [isFailed]);
+    if (!id || stopped) return;
+    const timer = setInterval(() => {
+      dispatch(fetchCodingGenerationStatus(id));
+      dispatch(fetchCodingQuestionsIncremental(id));
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [id, stopped, dispatch]);
 
-  // Redirect when completed OR when first question is generated (early nav)
   useEffect(() => {
-    if (isFailed) return;
-    const hasGeneratedQuestions = currentGeneration?.hasGeneratedQuestions;
-    const hasAnyQuestions = (currentGeneration?.questionStats?.total || 0) > 0;
-    
-    // Early navigation: go to results when first question is generated
-    if (isComplete || hasGeneratedQuestions || hasAnyQuestions) {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-        pollingIntervalRef.current = null;
-      }
-      setTimeout(() => {
-        router.push(`/generate-coding/${generationId}/results`);
-      }, isComplete ? 1500 : 500);  // Shorter delay for early nav
-    }
-  }, [currentGeneration, isComplete, isFailed, generationId, router]);
+    if (!leaving) return;
+    // replace, so Back from results does not land here and bounce forward again
+    const timer = setTimeout(() => router.replace(`/generate-coding/${id}/results`), complete ? 1500 : 500);
+    return () => clearTimeout(timer);
+  }, [leaving, complete, id, router]);
 
-  const getStageStatus = (stageName: string): 'pending' | 'in_progress' | 'completed' => {
-    if (!currentGeneration?.tracking?.stages) return 'pending';
-    
-    const stage = currentGeneration.tracking.stages[stageName as keyof typeof currentGeneration.tracking.stages];
-    if (!stage) return 'pending';
-    
-    const status = stage.status;
-    if (status === 'completed') return 'completed';
-    if (status === 'in_progress') return 'in_progress';
-    return 'pending';
-  };
-
-  const stages = [
-    { key: 'clarification', label: 'JD Analysis', icon: FileSearch },
-    { key: 'research', label: 'Research', icon: Lightbulb },
-    { key: 'generation', label: 'Generation', icon: Code2 },
-    { key: 'review', label: 'Review', icon: Scale },
+  const stats = gen?.questionStats;
+  const total = gen?.tracking?.totalQuestions || gen?.jdRequirements?.questionsCount || stats?.total || 0;
+  const approved = questions.filter((q) => q.generationId === id && q.status === 'approved').sort((a, b) => a.order - b.order);
+  const title = gen?.jdRequirements?.targetRole || runTitle || 'Coding problems';
+  const n = (k: keyof NonNullable<typeof stats>) => stats?.[k] ?? 0;
+  // The template's four tiles; running tests counts as with the judge, rewrites and queued as being written.
+  const counts: [string, number, string][] = [
+    ['Approved', n('approved'), 'text-success-fg'],
+    ['With the judge', n('reviewing') + n('executing'), 'text-warning-fg'],
+    ['Being written', n('generating') + n('regenerating') + n('pending'), 'text-brand-fg'],
+    ['Sent back', n('rejected'), 'text-danger-fg'],
   ];
 
-  const questionStats = currentGeneration?.questionStats || {
-    total: 0,
-    approved: 0,
-    reviewing: 0,
-    executing: 0,
-    rejected: 0,
-    regenerating: 0,
-    generating: 0,
-    pending: 0,
-  };
+  if (notFound) {
+    return (
+      <AppFrame active="coding" mobileTitle="Coding generation" mobileBackHref="/generations">
+        <PageBody width="narrow">
+          <RunNotFound />
+        </PageBody>
+      </AppFrame>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-dark-50 dark:bg-dark-900">
-      {/* Header */}
-      <header className="border-b border-dark-200 dark:border-dark-700 bg-white dark:bg-dark-800">
-        <div className="container mx-auto px-6 py-4">
-          <Link href="/" className="flex items-center gap-2">
-            <Sparkles className="w-6 h-6 text-primary-500" />
-            <span className="text-xl font-bold gradient-text">Questionify</span>
-          </Link>
+    <AppFrame active="coding" mobileTitle={title} mobileBackHref="/dashboard">
+      <PageBody>
+        <div className="flex flex-col gap-4">
+          <Stepper steps={['Source', 'Generate']} current={1} />
+          <PageHeader
+            eyebrow={total > 0 ? `coding · ${total} problems` : 'coding'}
+            title={title}
+            description={failed || complete ? undefined : 'Writing problems from the job description. This may take a few minutes.'}
+            meta={gen && <StatusBadge status={toPipelineStatus(status)} className="mt-1" />}
+          />
         </div>
-      </header>
 
-      <main className="container mx-auto px-6 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="max-w-4xl mx-auto"
-        >
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="flex items-center justify-center gap-3 mb-4">
-              <Code2 className="w-10 h-10 text-primary-500" />
-              <h1 className="text-3xl font-bold">Generating Coding Questions</h1>
-            </div>
-            <p className="text-dark-500 dark:text-dark-400">
-              AI is analyzing requirements and creating algorithmic problems
+        {failed && (
+          <Card padding="lg" className="flex flex-col items-start gap-3 border-danger/40 bg-danger-soft" role="alert">
+            <h2 className="flex items-center gap-2 font-heading text-base font-semibold text-danger-fg">
+              <AlertCircle className="h-[18px] w-[18px]" aria-hidden />
+              Generation failed
+            </h2>
+            <p className="text-sm text-fg">{gen?.errorMessage || 'An error occurred during generation.'}</p>
+            <Button onClick={() => router.push('/generate-coding')}>Try again</Button>
+          </Card>
+        )}
+
+        {complete && (
+          <Card padding="lg" role="status" className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-fg">
+              Done. {stats?.approved ?? 0} coding problems passed the judge. Opening results…
             </p>
-          </div>
+            <Button onClick={() => router.push(`/generate-coding/${id}/results`)}>View problems</Button>
+          </Card>
+        )}
 
-          {/* Progress Bar */}
-          <div className="card p-6 mb-6">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium">Overall Progress</span>
-              <span className="text-sm font-bold text-primary-500">
-                {currentGeneration?.progress || 0}%
-              </span>
-            </div>
-            <div className="w-full bg-dark-200 dark:bg-dark-700 rounded-full h-3">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${currentGeneration?.progress || 0}%` }}
-                transition={{ duration: 0.5 }}
-                className="bg-gradient-to-r from-primary-500 to-secondary-500 h-3 rounded-full"
-              />
-            </div>
-          </div>
-
-          {/* Pipeline Stages */}
-          <div className="card p-6 mb-6">
-            <h3 className="text-lg font-semibold mb-6">Pipeline Stages</h3>
-            <div className="space-y-4">
-              {stages.map((stage, index) => {
-                const status = getStageStatus(stage.key);
-                const StageIcon = stage.icon;
-                
-                return (
-                  <div key={stage.key} className="flex items-center gap-4">
-                    <div
-                      className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                        status === 'completed'
-                          ? 'bg-green-500'
-                          : status === 'in_progress'
-                          ? 'bg-primary-500'
-                          : 'bg-dark-200 dark:bg-dark-700'
-                      }`}
-                    >
-                      {status === 'completed' ? (
-                        <CheckCircle2 className="w-6 h-6 text-white" />
-                      ) : status === 'in_progress' ? (
-                        <StageIcon className="w-6 h-6 text-white animate-pulse" />
-                      ) : (
-                        <Clock className="w-6 h-6 text-dark-400" />
-                      )}
-                    </div>
-                    
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-medium">{stage.label}</h4>
-                        <span
-                          className={`text-xs px-2 py-1 rounded-full capitalize ${
-                            status === 'completed'
-                              ? 'bg-green-500/10 text-green-600 dark:text-green-400'
-                              : status === 'in_progress'
-                              ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400'
-                              : 'bg-dark-200 dark:bg-dark-700 text-dark-500'
-                          }`}
-                        >
-                          {status === 'in_progress' ? 'in progress' : status}
-                        </span>
-                      </div>
-                      
-                      {/* Show stage-specific stats */}
-                      {stage.key === 'generation' && currentGeneration?.tracking?.stages?.generation && (
-                        <p className="text-sm text-dark-500 mt-1">
-                          {currentGeneration.tracking.stages.generation.generated || 0} /{' '}
-                          {currentGeneration.tracking.stages.generation.totalExpected || questionStats.total}{' '}
-                          questions generated
-                        </p>
-                      )}
-                      {stage.key === 'review' && currentGeneration?.tracking?.stages?.review && (
-                        <p className="text-sm text-dark-500 mt-1">
-                          {currentGeneration.tracking.stages.review.approved || 0} approved,{' '}
-                          {currentGeneration.tracking.stages.review.rejected || 0} rejected
-                        </p>
-                      )}
-                    </div>
+        <Card padding="lg" className="flex flex-col gap-5">
+          {gen ? (
+            <>
+              <ProgressBar value={gen.progress ?? 0} label="Overall progress" showLabel size="md" tone={failed ? 'danger' : 'brand'} />
+              <PipelineStages stages={pipelineStages('coding', status, gen.tracking)} />
+              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {counts.map(([label, value, tone]) => (
+                  <div key={label} className="flex flex-col gap-0.5 rounded-lg bg-surface-2 px-3 py-2.5">
+                    <dt className="text-xs text-fg-muted">{label}</dt>
+                    <dd className={`font-heading text-xl font-semibold ${tone}`}>
+                      {value}
+                      {total > 0 && <span className="text-sm font-normal text-fg-muted"> / {total}</span>}
+                    </dd>
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </dl>
+            </>
+          ) : (
+            <p role="status" className="flex items-center gap-2 text-sm text-fg-muted">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              Loading progress…
+            </p>
+          )}
+        </Card>
+
+        <section aria-labelledby="arrived" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 id="arrived" className="font-heading text-lg font-semibold text-fg">
+              Approved so far
+            </h2>
+            {!stopped && <span className="text-sm text-fg-muted">Updates every few seconds</span>}
           </div>
-
-          {/* Question Statistics */}
-          <div className="card p-6 mb-6">
-            <h3 className="text-lg font-semibold mb-4">Question Statistics</h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="p-4 rounded-lg bg-dark-50 dark:bg-dark-800">
-                <div className="text-2xl font-bold text-primary-500">{questionStats.total}</div>
-                <div className="text-sm text-dark-500">Total</div>
-              </div>
-              <div className="p-4 rounded-lg bg-green-500/10">
-                <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-                  {questionStats.approved}
-                </div>
-                <div className="text-sm text-dark-500">Approved</div>
-              </div>
-              <div className="p-4 rounded-lg bg-yellow-500/10">
-                <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                  {questionStats.reviewing}
-                </div>
-                <div className="text-sm text-dark-500">Reviewing</div>
-              </div>
-              <div className="p-4 rounded-lg bg-blue-500/10">
-                <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                  {questionStats.generating}
-                </div>
-                <div className="text-sm text-dark-500">Generating</div>
-              </div>
-            </div>
+          <div className="flex flex-col gap-3" aria-live="polite">
+            {approved.map((q) => (
+              <ProblemRow key={q.id} question={q} generationId={id} />
+            ))}
+            {!stopped &&
+              Array.from({ length: Math.max(0, total - approved.length) })
+                .slice(0, 2)
+                .map((_, i) => <div key={i} className="h-[92px] animate-pulse rounded-xl border border-dashed border-line bg-surface/60" aria-hidden />)}
+            {failed && approved.length === 0 && <p className="text-sm text-fg-muted">No problems passed the judge before the run stopped.</p>}
           </div>
-
-          {/* Failure Message */}
-          {isFailed && (
-            <div className="card p-6 text-center bg-red-500/10">
-              <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-              <h3 className="text-xl font-bold mb-2">Generation Failed</h3>
-              <p className="text-dark-500 dark:text-dark-400 mb-4">
-                {currentGeneration?.errorMessage || 'An error occurred during generation'}
-              </p>
-              <Link href="/generate-coding">
-                <button className="btn-primary">Try Again</button>
-              </Link>
-            </div>
-          )}
-
-          {/* Loading Indicator */}
-          {!isComplete && !isFailed && (
-            <div className="flex items-center justify-center gap-3 text-dark-500">
-              <Loader2 className="w-5 h-5 animate-spin" />
-              <span>Processing... This may take a few minutes</span>
-            </div>
-          )}
-
-          {/* Completion Message */}
-          {isComplete && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="card p-6 text-center bg-gradient-to-r from-primary-500/10 to-secondary-500/10"
-            >
-              <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-              <h3 className="text-xl font-bold mb-2">Generation Complete!</h3>
-              <p className="text-dark-500 dark:text-dark-400 mb-4">
-                {questionStats.approved} coding questions have been generated and approved.
-              </p>
-              <Link href={`/generate-coding/${generationId}/results`}>
-                <button className="btn-primary">
-                  View Questions
-                  <ArrowRight className="w-5 h-5" />
-                </button>
-              </Link>
-            </motion.div>
-          )}
-        </motion.div>
-      </main>
-    </div>
+        </section>
+      </PageBody>
+    </AppFrame>
   );
 }
