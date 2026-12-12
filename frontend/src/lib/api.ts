@@ -153,8 +153,6 @@ export const filesAPI = {
 export const codingGenerationsAPI = {
   create: (data: { jdText?: string; jdRequirements: JDRequirements }) =>
     api.post('/generations/coding', data),
-  getList: (page = 1, limit = 10) =>
-    api.get(`/generations/coding/list?page=${page}&limit=${limit}`),
   getStatus: (generationId: string) =>
     api.get(`/coding-questions/${generationId}/status`),
 };

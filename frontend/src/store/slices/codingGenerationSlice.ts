@@ -42,23 +42,14 @@ export interface CodingGeneration {
 
 interface CodingGenerationState {
   currentGeneration: CodingGeneration | null;
-  generations: CodingGeneration[];
   isLoading: boolean;
   error: string | null;
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  } | null;
 }
 
 const initialState: CodingGenerationState = {
   currentGeneration: null,
-  generations: [],
   isLoading: false,
   error: null,
-  pagination: null,
 };
 
 // Async thunks
@@ -71,18 +62,6 @@ export const createCodingGeneration = createAsyncThunk(
       return response.data.data.generation as CodingGeneration;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Failed to create coding generation');
-    }
-  }
-);
-
-export const fetchCodingGenerations = createAsyncThunk(
-  'codingGeneration/fetchAll',
-  async ({ page = 1, limit = 10 }: { page?: number; limit?: number }, { rejectWithValue }) => {
-    try {
-      const response = await codingGenerationsAPI.getList(page, limit);
-      return response.data;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch coding generations');
     }
   }
 );
@@ -109,15 +88,6 @@ const codingGenerationSlice = createSlice({
     setCurrentCodingGeneration: (state, action: PayloadAction<CodingGeneration | null>) => {
       state.currentGeneration = action.payload;
     },
-    updateCodingProgress: (state, action: PayloadAction<{ status: string; progress: number; questionStats?: any }>) => {
-      if (state.currentGeneration) {
-        state.currentGeneration.status = action.payload.status;
-        state.currentGeneration.progress = action.payload.progress;
-        if (action.payload.questionStats) {
-          state.currentGeneration.questionStats = action.payload.questionStats;
-        }
-      }
-    },
   },
   extraReducers: (builder) => {
     builder
@@ -129,22 +99,8 @@ const codingGenerationSlice = createSlice({
       .addCase(createCodingGeneration.fulfilled, (state, action) => {
         state.isLoading = false;
         state.currentGeneration = action.payload;
-        state.generations.unshift(action.payload);
       })
       .addCase(createCodingGeneration.rejected, (state, action) => {
-        state.isLoading = false;
-        state.error = action.payload as string;
-      })
-      // Fetch all
-      .addCase(fetchCodingGenerations.pending, (state) => {
-        state.isLoading = true;
-      })
-      .addCase(fetchCodingGenerations.fulfilled, (state, action) => {
-        state.isLoading = false;
-        state.generations = action.payload.data || [];
-        state.pagination = action.payload.pagination || null;
-      })
-      .addCase(fetchCodingGenerations.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
       })
@@ -158,5 +114,5 @@ const codingGenerationSlice = createSlice({
   },
 });
 
-export const { clearError, setCurrentCodingGeneration, updateCodingProgress } = codingGenerationSlice.actions;
+export const { clearError, setCurrentCodingGeneration } = codingGenerationSlice.actions;
 export default codingGenerationSlice.reducer;

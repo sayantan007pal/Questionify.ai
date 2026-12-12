@@ -22,17 +22,19 @@ Use the toolbar above a story to switch **theme** (paint-brush icon) and **viewp
 ## Using it in the app
 
 ```tsx
-// once, in src/app/layout.tsx
+// once, in src/app/layout.tsx (globals.css first: it loads the fonts)
+import '@/styles/globals.css';
 import '@/design-system/tokens.css';
 
-// anywhere
-import { AppShell, PageBody, PageHeader, Button, GenerationTable } from '@/design-system';
+// anywhere: from the barrel, or one module by path
+import { PageBody, PageHeader, Button, GenerationTable } from '@/design-system';
 ```
 
-Screens in `src/design-system/templates` take plain props. To build a real page, keep the template's markup
-and replace the sample data with Redux selectors and API calls. Each template names the route it replaces:
+Signed-in pages render inside `AppFrame` (`src/components/AppFrame.tsx`), which wires `AppShell` to the signed-in user,
+the theme and logout. Screens in `src/design-system/templates` take plain props and stay here as references: each page
+in `src/app` follows its template's layout, filled from Redux state and API calls.
 
-| Template | Replaces |
+| Template | Route |
 | --- | --- |
 | `DashboardScreen` | `/dashboard`, `/generations` |
 | `GenerateScreen` | `/generate`, `/generate-coding` |

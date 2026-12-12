@@ -63,7 +63,7 @@ The design is covered in more depth in [docs/V2_MULTI_AGENT.md](docs/V2_MULTI_AG
 
 | Layer | Technologies |
 | --- | --- |
-| Frontend | Next.js 14 (App Router), React 18, Redux Toolkit, Tailwind CSS, Framer Motion |
+| Frontend | Next.js 14 (App Router), React 18, Redux Toolkit, Tailwind CSS, Storybook |
 | Backend | Node.js 20, Express, TypeScript, Mongoose, Zod |
 | Database | MongoDB |
 | Messaging and storage | AWS SQS, SNS and S3 (LocalStack in development) |

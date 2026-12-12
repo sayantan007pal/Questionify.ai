@@ -27,7 +27,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
-      <body className="min-h-screen bg-white dark:bg-dark-900 antialiased">
+      <body className="q-root min-h-screen antialiased">
         <Providers>
           {children}
         </Providers>
