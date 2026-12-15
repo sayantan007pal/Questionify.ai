@@ -73,8 +73,21 @@ Oracle may take back an Always Free VM that stays almost idle for 7 days. Nothin
 
 ## 4. Domain (free, DuckDNS)
 
-Sign in at <https://www.duckdns.org>, add a subdomain (e.g. `questionify`), and set its IP to the VM IP.
-Your domain is then `questionify.duckdns.org`. Already own a domain? Point an `A` record at the VM IP instead.
+DuckDNS gives you a free name like `questionify.duckdns.org`. There is no paid plan.
+
+1. Go to <https://www.duckdns.org> and sign in with GitHub, Google, Reddit or another listed account. There is no separate sign-up.
+   The page then shows your **token**. Keep it private: anyone who has it can point your names anywhere.
+2. Type a name in the **sub domain** box (e.g. `questionify`) and click **add domain**. If it is taken, try a variation such as `questionify-ai`.
+3. Paste the VM IP into **current ip** next to your name and click **update ip**.
+4. Check it from your Mac (it should print the VM IP; a new name can take a minute):
+   ```bash
+   dig +short questionify.duckdns.org
+   ```
+
+The VM keeps its IP when it reboots. It only changes if you delete and recreate the VM; then update it here again.
+HTTPS needs nothing more: Caddy in this stack gets a free Let's Encrypt certificate for the name by itself, as long as ports 80 and 443 are open (step 3).
+
+Already own a domain? Point an `A` record at the VM IP instead.
 
 ## 5. Database (MongoDB Atlas M0)
 
