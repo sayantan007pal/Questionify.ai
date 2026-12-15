@@ -1,0 +1,97 @@
+name: Deploy
+
+# Runs only when you start it: Actions > Deploy > Run workflow.
+# To roll back, run it again with an older commit or tag.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to deploy
+        required: true
+        default: main
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to VM
+    runs-on: ubuntu-latest
+    # Add yourself as a required reviewer of this environment to approve every deploy
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: Find the commit
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha"
+
+      - name: Require finished, green CI on that commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          bad=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" --jq '
+            .check_runs[]
+            | select(.name != "Deploy to VM")
+            | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not))
+            | "\(.name): \(.conclusion // .status)"')
+          if [ -n "$bad" ]; then echo "CI is not green for $SHA:"; echo "$bad"; exit 1; fi
+
+      - name: Set up SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_vm && chmod 600 ~/.ssh/id_vm
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host vm\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_vm\n' \
+            "${{ secrets.VM_HOST }}" "${{ secrets.VM_USER }}" > ~/.ssh/config
+
+      - name: Write settings to the VM
+        env:
+          PROD_ENV: ${{ secrets.PROD_ENV }}
+        run: |
+          if [ -z "$PROD_ENV" ]; then echo "PROD_ENV secret is empty"; exit 1; fi
+          printf '%s\n' "$PROD_ENV" | ssh vm 'umask 077 && cat > ~/questionify/deploy/.env'
+
+      - name: Build and start
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          ssh vm bash -s -- "$SHA" <<'SCRIPT'
+          set -euo pipefail
+          cd ~/questionify
+          echo "Was running: $(git rev-parse HEAD)"
+          git fetch --quiet origin
+          git checkout --quiet --force "$1"
+          compose="docker compose -f deploy/docker-compose.prod.yml"
+          $compose up -d --build --remove-orphans
+
+          # Wait until the API answers its health check and no container is crash-looping
+          for i in $(seq 30); do
+            api=$(docker inspect -f '{{.State.Health.Status}}' "$($compose ps -q api)" 2>/dev/null || true)
+            restarting=$($compose ps -q --status restarting)
+            if [ "$api" = healthy ] && [ -z "$restarting" ]; then
+              $compose ps
+              docker image prune -f >/dev/null
+              exit 0
+            fi
+            sleep 5
+          done
+          $compose ps
+          $compose logs --tail 80
+          echo "Deploy did not become healthy. Roll back by running this workflow with the commit printed above."
+          exit 1
+          SCRIPT
+
+      - name: Check the public site
+        if: vars.APP_URL != ''
+        run: curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "${{ vars.APP_URL }}/api/health"
