@@ -1,6 +1,7 @@
 name: Deploy
 
 # Runs only when you start it: Actions > Deploy > Run workflow.
+# GitHub builds the Docker images and stores them in ghcr.io; the VM only downloads and runs them.
 # To roll back, run it again with an older commit or tag.
 on:
   workflow_dispatch:
@@ -15,12 +16,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy to VM
-    runs-on: ubuntu-latest
-    # Add yourself as a required reviewer of this environment to approve every deploy
-    environment: production
-    timeout-minutes: 45
+  images:
+    name: Build images
+    # Build on the VM's CPU type: set the repository variable IMAGE_PLATFORM to linux/arm64 for an Ampere (A1) VM
+    runs-on: ${{ vars.IMAGE_PLATFORM == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: read
+      packages: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      prefix: ${{ steps.commit.outputs.prefix }}
     steps:
       - name: Find the commit
         id: commit
@@ -30,6 +37,7 @@ jobs:
         run: |
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           echo "Deploying $sha"
 
       - name: Require finished, green CI on that commit
@@ -39,11 +47,59 @@ jobs:
         run: |
           bad=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" --jq '
             .check_runs[]
-            | select(.name != "Deploy to VM")
+            | select(.name | IN("Build images", "Deploy to VM") | not)
             | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not))
             | "\(.name): \(.conclusion // .status)"')
           if [ -n "$bad" ]; then echo "CI is not green for $SHA:"; echo "$bad"; exit 1; fi
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.commit.outputs.sha }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          push: true
+          tags: ${{ steps.commit.outputs.prefix }}-backend:${{ steps.commit.outputs.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Frontend image
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          push: true
+          # "/api" when the API is on the same domain; set the variable only for a different API address
+          build-args: NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || '/api' }}
+          tags: ${{ steps.commit.outputs.prefix }}-frontend:${{ steps.commit.outputs.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+  deploy:
+    name: Deploy to VM
+    needs: images
+    runs-on: ubuntu-latest
+    # Add yourself as a required reviewer of this environment to approve every deploy
+    environment: production
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SHA: ${{ needs.images.outputs.sha }}
+      PREFIX: ${{ needs.images.outputs.prefix }}
+    steps:
       - name: Set up SSH
         env:
           VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
@@ -60,20 +116,25 @@ jobs:
           PROD_ENV: ${{ secrets.PROD_ENV }}
         run: |
           if [ -z "$PROD_ENV" ]; then echo "PROD_ENV secret is empty"; exit 1; fi
-          printf '%s\n' "$PROD_ENV" | ssh vm 'umask 077 && cat > ~/questionify/deploy/.env'
+          { printf '%s\n' "$PROD_ENV"; printf 'IMAGE_PREFIX=%s\nIMAGE_TAG=%s\n' "$PREFIX" "$SHA"; } |
+            ssh vm 'umask 077 && cat > ~/questionify/deploy/.env'
 
-      - name: Build and start
+      - name: Download images and start
         env:
-          SHA: ${{ steps.commit.outputs.sha }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # This job's token can read the images until the job ends; the VM keeps no lasting credential
+          printf '%s\n' "$TOKEN" | ssh vm "docker login ghcr.io -u '${{ github.actor }}' --password-stdin" >/dev/null
           ssh vm bash -s -- "$SHA" <<'SCRIPT'
           set -euo pipefail
+          trap 'docker logout ghcr.io >/dev/null' EXIT
           cd ~/questionify
           echo "Was running: $(git rev-parse HEAD)"
           git fetch --quiet origin
           git checkout --quiet --force "$1"
           compose="docker compose -f deploy/docker-compose.prod.yml"
-          $compose up -d --build --remove-orphans
+          $compose pull --quiet
+          $compose up -d --remove-orphans
 
           # Wait until the API answers its health check and no container is crash-looping
           for i in $(seq 30); do
@@ -81,7 +142,7 @@ jobs:
             restarting=$($compose ps -q --status restarting)
             if [ "$api" = healthy ] && [ -z "$restarting" ]; then
               $compose ps
-              docker image prune -f >/dev/null
+              docker image prune -af >/dev/null
               exit 0
             fi
             sleep 5

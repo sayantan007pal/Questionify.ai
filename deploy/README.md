@@ -44,12 +44,18 @@ Write these down as you go. They end up in two places: the `PROD_ENV` secret (a 
 
 ## 2. Create the VM
 
-Menu ☰ → Compute → Instances → **Create instance**.
+First make the network, because a network created inside the instance form often cannot get a public IP:
+☰ → Networking → Virtual cloud networks → **Start VCN Wizard** → **Create VCN with Internet Connectivity**, name `questionify-vcn`, keep the defaults, Create.
 
-- **Image**: Canonical Ubuntu 24.04.
-- **Shape**: Ampere → `VM.Standard.A1.Flex`, 2 OCPUs, 12 GB memory (free up to 4 / 24).
-  "Out of capacity" is common: try another availability domain, or try again later.
-- **Networking**: create a new virtual cloud network with a public subnet, and keep "Assign a public IPv4 address" on.
+Then ☰ → Compute → Instances → **Create instance**.
+
+- **Image**: Canonical Ubuntu 24.04 (the plain one, not "Minimal").
+- **Shape**, one of the two free ones:
+  - Ampere → `VM.Standard.A1.Flex`, 1–2 OCPUs, 6–12 GB (free up to 4 / 24). The better machine, but often "Out of capacity": keep retrying.
+  - Specialty and previous generation → `VM.Standard.E2.1.Micro` (1 GB, AMD). Usually available; enough for this app because GitHub builds the images and the setup script adds swap.
+
+  Never pick another AMD or Intel shape (E3, E4, E5...): those are paid, and on a trial account they are deleted when the trial ends.
+- **Networking**: select the existing `questionify-vcn` and its **public** subnet, and turn "Automatically assign public IPv4 address" on.
 - **SSH key**: on your Mac run
   ```bash
   ssh-keygen -t ed25519 -f ~/.ssh/questionify_vm -C questionify-vm
@@ -129,7 +135,7 @@ Already own a domain? Point an `A` record at the VM IP instead.
    - Environment secret `PROD_ENV`: paste the whole filled-in file.
 4. Repo → Settings → Secrets and variables → Actions:
    - Secrets: `VM_HOST` (VM IP), `VM_USER` (`ubuntu`), `VM_SSH_KEY` (contents of `~/.ssh/questionify_deploy`, the file without `.pub`), `VM_KNOWN_HOSTS` (the `ssh-keyscan` line).
-   - Variables: `APP_URL` = `https://<your domain>`.
+   - Variables: `APP_URL` = `https://<your domain>`, and `IMAGE_PLATFORM` = `linux/arm64` only if the VM is Ampere (A1).
 
 ## 9. Monitoring (optional, all free)
 
@@ -145,7 +151,9 @@ Already own a domain? Point an `A` record at the VM IP instead.
 
 Actions → **Deploy** → Run workflow → ref `main` → approve it.
 
-The workflow checks that CI passed on that commit, writes `PROD_ENV` to the VM, checks out the commit, rebuilds and restarts the containers, and waits until the API is healthy. The first build takes about 10 minutes; later ones are faster.
+The workflow checks that CI passed on that commit, builds both Docker images on GitHub and stores them in GitHub's registry (ghcr.io), then waits for your approval. After that it writes `PROD_ENV` to the VM, downloads the images there, restarts the containers, and waits until the API is healthy. The first build takes about 10 minutes; later ones are faster. The VM never builds anything, so it needs little memory.
+
+On an Ampere (A1) VM, add the repository variable `IMAGE_PLATFORM` = `linux/arm64` so the images are built for ARM. Leave it unset for the AMD E2.1.Micro.
 
 **Roll back**: run Deploy again with an older commit SHA or tag. The log of each deploy prints the commit that was running before.
 
@@ -174,7 +182,7 @@ docker compose -f deploy/docker-compose.prod.yml restart worker-coding
 
 1. Import the repo in Vercel, root directory `frontend`, environment variable `NEXT_PUBLIC_API_URL=https://<domain>/api`.
 2. Set `FRONTEND_URL` in `PROD_ENV` to the Vercel URL and deploy again (the API accepts browser calls from that one address).
-3. The VM keeps serving the API; its frontend container can stay or be removed from the compose file.
+3. The VM keeps serving the API. Removing the `frontend` service from the compose file frees about 100 MB of memory on the VM.
 
 ## Moving to another cloud later
 
