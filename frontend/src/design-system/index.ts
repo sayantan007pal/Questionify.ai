@@ -24,3 +24,4 @@ export * from './templates/ProgressScreen';
 export * from './templates/ResultsScreen';
 export * from './templates/CodingQuestionScreen';
 export * from './templates/AuthScreen';
+export * from './templates/LandingScreen';
