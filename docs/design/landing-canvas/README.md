@@ -14,5 +14,6 @@ The `.dc.html` files use the Claude Design format (`{{ }}` holes, `<sc-for>`, `<
 Claude Design canvas: they load the canvas's `support.js`, which is not in this repo. To edit the design again, create a
 new Claude Design canvas and add these files under its `project/` folder.
 
-The shipped page is `frontend/src/design-system/templates/LandingScreen.tsx`; screenshots of it are in
+The shipped page has since moved on from this first design: it is now built from the design-system components
+themselves, so it matches the app screens. It is `frontend/src/design-system/templates/LandingScreen.tsx`; screenshots of it are in
 [`../screens`](../screens) (`landing-*.png`).

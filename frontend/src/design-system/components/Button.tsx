@@ -23,6 +23,9 @@ const sizes: Record<ButtonSize, string> = {
   lg: 'h-12 px-5 text-[15px]',
 };
 
+/** Button styling for a link (`<a>` or Next `Link`), so navigation keeps link semantics but looks like a Button. */
+export const buttonClass = (variant: ButtonVariant = 'primary', size: ButtonSize = 'md') => cn(base, variants[variant], sizes[size]);
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
