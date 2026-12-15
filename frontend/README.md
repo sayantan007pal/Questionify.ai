@@ -32,7 +32,7 @@ In development the backend accepts requests from `localhost:3000`, `3001` and `5
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Redirects to `/dashboard` (signed-out visitors go on to `/login`) |
+| `/` | Landing page: what Questionify does and how to use it. Signed-in visitors go on to `/dashboard` |
 | `/login`, `/register` | Sign in and sign up |
 | `/dashboard` | Runs in progress, totals, start cards and recent generations |
 | `/settings` | Account details, theme and sign out |

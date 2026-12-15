@@ -64,7 +64,8 @@ The only environment variable is `NEXT_PUBLIC_API_URL` (put it in `.env.local`).
 
 ## Routing and the app frame
 
-- **`/`** redirects to `/dashboard` on the server (`force-dynamic`, so it is a real 307).
+- **`/`** is the landing page, the `LandingScreen` template rendered as is. A visitor with a saved token goes on to
+  `/dashboard` (`SignedInRedirect`); if that session has expired, the `(app)` layout then sends them to `/login`.
 - **`/login`, `/register`** render `AuthPage`, built from the `AuthScreen` template. On mount it clears a stale auth
   error and runs `checkAuth`, so a stored, still-valid session goes straight to `/dashboard`.
 - **`(app)/layout.tsx`** wraps every signed-in page. Unless the user just signed in, it runs `checkAuth` once, shows a

@@ -4,6 +4,7 @@ import { AuthScreen } from './AuthScreen';
 import { CodingQuestionScreen } from './CodingQuestionScreen';
 import { DashboardScreen } from './DashboardScreen';
 import { GenerateScreen } from './GenerateScreen';
+import { LandingScreen } from './LandingScreen';
 import { ProgressScreen } from './ProgressScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { ReviewScreen } from './ReviewScreen';
@@ -70,3 +71,10 @@ export const CodingQuestionDark: Story = { name: 'Coding question · Dark', rend
 export const LoginLaptop: Story = { name: 'Sign in · Laptop', render: () => <AuthScreen mode="login" />, parameters: laptop };
 export const LoginMobile: Story = { name: 'Sign in · Mobile', render: () => <AuthScreen mode="login" error="Wrong email or password." />, parameters: mobile };
 export const RegisterLaptop: Story = { name: 'Sign up · Laptop', render: () => <AuthScreen mode="register" />, parameters: laptop };
+
+// Autoplay off, so each capture shows the first "How it works" step.
+const landing = () => <LandingScreen autoplay={false} />;
+export const LandingLaptop: Story = { name: 'Landing · Laptop', render: landing, parameters: laptop };
+export const LandingMobile: Story = { name: 'Landing · Mobile', render: landing, parameters: mobile };
+export const LandingDark: Story = { name: 'Landing · Dark', render: landing, parameters: laptop, globals: dark };
+export const LandingMobileDark: Story = { name: 'Landing · Mobile dark', render: landing, parameters: mobile, globals: dark };

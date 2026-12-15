@@ -42,12 +42,23 @@ Built only from design-system parts, captured from Storybook. Laptop is 1440px w
 | Results | ![](screens/results-laptop.png) | ![](screens/results-mobile.png) |
 | Coding question | ![](screens/coding-question-laptop.png) | ![](screens/coding-question-mobile.png) |
 | Sign in | ![](screens/login-laptop.png) | ![](screens/login-mobile.png) |
+| Landing (`/`) | ![](screens/landing-laptop.png) | ![](screens/landing-mobile.png) |
 
 ### Dark theme
 
 | Dashboard | Coding question | Results (mobile) |
 | --- | --- | --- |
 | ![](screens/dashboard-dark.png) | ![](screens/coding-question-dark.png) | ![](screens/results-mobile-dark.png) |
+
+### Landing page, dark
+
+The landing page was planned on a design canvas first (private to the project owner): laptop and mobile, light and dark.
+Its sections teach the product in order: the promise with a live run, the three agents, a clickable four-step
+walkthrough (source → clarify → watch → export), the two modes, the judge, then FAQ and sign-up.
+
+| Laptop | Mobile |
+| --- | --- |
+| ![](screens/landing-dark.png) | ![](screens/landing-mobile-dark.png) |
 
 ### Before
 

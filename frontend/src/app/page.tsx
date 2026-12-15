@@ -1,9 +1,12 @@
-import { redirect } from 'next/navigation';
+import { LandingScreen } from '@/design-system/templates/LandingScreen';
+import { SignedInRedirect } from './SignedInRedirect';
 
-// Rendered per request so the redirect is a real 307 with a Location header (a static one has none).
-export const dynamic = 'force-dynamic';
-
-// No landing page in the redesign: home is the dashboard, and the (app) layout sends signed-out visitors to /login.
-export default function RootPage() {
-  redirect('/dashboard');
+// The public home page. Signed-in visitors go straight on to their dashboard.
+export default function HomePage() {
+  return (
+    <>
+      <SignedInRedirect />
+      <LandingScreen />
+    </>
+  );
 }
