@@ -18,11 +18,11 @@ for rule in "-p tcp --dport 80" "-p tcp --dport 443" "-p udp --dport 443"; do
 done
 sudo netfilter-persistent save
 
-sudo apt-get install -yq docker.io docker-compose-v2 docker-buildx
+sudo apt-get install -yq docker.io docker-compose-v2
 sudo systemctl enable --now docker
 sudo usermod -aG docker "$USER"
 
-# 2 GB of swap, so building the images cannot run out of memory
+# 2 GB of swap, so the app fits on the 1 GB free VM (E2.1.Micro)
 if ! sudo swapon --show | grep -q /swapfile; then
   sudo fallocate -l 2G /swapfile
   sudo chmod 600 /swapfile
