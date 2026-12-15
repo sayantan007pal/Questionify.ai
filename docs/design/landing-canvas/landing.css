@@ -1,0 +1,36 @@
+/* Questionify landing: the app's tokens (src/design-system/tokens.css) plus the few responsive rules a canvas page needs. */
+.ql{--bg:247 247 245;--surface:255 255 255;--surface-2:241 241 236;--line:230 230 225;--fg:22 22 26;--muted:98 98 107;--brand:58 71 224;--brand-soft:238 240 253;--brand-fg:42 54 201;--on-brand:255 255 255;--ok:30 122 76;--ok-soft:232 243 236;--ok-fg:20 90 55;--warn:201 138 27;--warn-soft:255 244 224;--warn-fg:138 79 0;--bad-soft:253 236 234;--bad-fg:160 32 26;--inv-bg:13 15 18;--inv-surface:21 24 29;--inv-line:38 42 49;--inv-fg:232 234 237;--inv-muted:154 160 169;--lime:184 243 90;--shadow:0 30px 80px -20px rgb(22 22 26/.28),0 2px 6px rgb(22 22 26/.06);
+  container:ql/inline-size;background:rgb(var(--bg));color:rgb(var(--fg));font-family:Geist,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.ql.ql-dark{--bg:13 15 18;--surface:21 24 29;--surface-2:28 32 38;--line:38 42 49;--fg:232 234 237;--muted:154 160 169;--brand:139 147 255;--brand-soft:33 37 74;--brand-fg:179 185 255;--on-brand:13 15 18;--ok:184 243 90;--ok-soft:34 48 26;--ok-fg:212 255 138;--warn:245 184 74;--warn-soft:52 40 18;--warn-fg:245 196 110;--bad-soft:58 26 24;--bad-fg:255 150 138;--inv-bg:21 24 29;--inv-surface:28 32 38;--inv-line:48 53 61;--shadow:0 30px 80px -20px rgb(0 0 0/.7),0 2px 6px rgb(0 0 0/.4)}
+.ql *{box-sizing:border-box}
+.ql a{color:inherit;text-decoration:none}
+.ql button{font:inherit;cursor:pointer}
+.ql :focus-visible{outline:2px solid rgb(var(--brand));outline-offset:3px;border-radius:8px}
+.ql-h1{font-size:clamp(42px,6.2cqi,88px)}
+.ql-h2{font-size:clamp(34px,4.6cqi,64px)}
+.ql-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.ql-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.ql-how{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:start}
+.ql-hero-app{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px}
+.ql-pad{padding-inline:40px}
+.ql-step{transition:background .3s,border-color .3s}
+@container ql (max-width:760px){
+  .ql-pad{padding-inline:20px}
+  .ql-g3,.ql-g2,.ql-how,.ql-hero-app{grid-template-columns:minmax(0,1fr)}
+  .ql-how{gap:24px}
+  .ql-wide-only{display:none!important}
+  .ql-stack{flex-direction:column;align-items:stretch!important}
+  .ql-stack>*{width:100%;justify-content:center}
+  .ql-sec{padding-block:72px!important}
+}
+@keyframes ql-rise{from{opacity:0;transform:perspective(2200px) rotateX(16deg) translateY(60px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes ql-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes ql-fill{0%{width:12%}70%,100%{width:var(--to)}}
+@keyframes ql-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes ql-in{0%,8%{opacity:0;transform:translateY(12px)}18%,100%{opacity:1;transform:none}}
+.ql-rise{animation:ql-rise 1.4s cubic-bezier(.2,.8,.2,1) both .15s}
+.ql-up{animation:ql-up .9s cubic-bezier(.2,.8,.2,1) both}
+.ql-fill{animation:ql-fill 4s cubic-bezier(.4,0,.2,1) infinite alternate}
+.ql-live{animation:ql-pulse 1.6s ease-in-out infinite}
+.ql-in{animation:ql-in 6s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.ql-rise,.ql-up,.ql-fill,.ql-live,.ql-in{animation:none}}

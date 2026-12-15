@@ -1,0 +1,79 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-15T15:31:40Z"
+ },
+ "title": "Questionify landing page",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 6200,
+   "title": "Laptop \u00b7 Light",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "LaptopDark.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 6200,
+   "title": "Laptop \u00b7 Dark",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Mobile.dc.html": {
+   "x": 0,
+   "y": 6720,
+   "w": 390,
+   "h": 10000,
+   "title": "Mobile \u00b7 Light",
+   "is_interactive": true
+  },
+  "MobileDark.dc.html": {
+   "x": 470,
+   "y": 6720,
+   "w": 390,
+   "h": 10000,
+   "title": "Mobile \u00b7 Dark",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "LaptopDark.dc.html",
+  "Mobile.dc.html",
+  "MobileDark.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Laptop \u00b7 1440",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "t2": {
+   "x": 0,
+   "y": 6420,
+   "text": "Mobile \u00b7 390",
+   "kind": "title1",
+   "maxW": 1400
+  },
+  "plan": {
+   "x": -620,
+   "y": 0,
+   "w": 520,
+   "text": "Plan: one scroll that teaches the product\n\n1. Hero: the promise, plus a live run (research \u2192 generate \u2192 judge) rising into view.\n2. Under the hood: the three agents, one card each.\n3. How it works: four steps you can click (or let autoplay): source \u2192 clarify \u2192 watch \u2192 export. Each step shows the real screen.\n4. Two modes: text questions (light card) and coding problems (dark card, code + tests).\n5. The judge: full-bleed dark band with a sample score report.\n6. FAQ, closing call to action, footer.\n\nBuilt on the app's own tokens (Ledger + Workbench): Space Grotesk, Geist, indigo brand, lime for done in dark. Tweaks: Dark, Autoplay.",
+   "fill": "blue",
+   "size": "m"
+  }
+ },
+ "designSystems": []
+}
