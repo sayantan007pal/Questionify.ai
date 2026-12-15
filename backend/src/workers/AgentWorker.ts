@@ -1,4 +1,5 @@
 import { getQueueProvider } from '../providers/cloud';
+import { MAX_RECEIVES } from '../providers/cloud/CloudProvider';
 import { IAgent, QueueMessage } from '../services/agents/IAgent';
 import config from '../config';
 import logger from '../config/logger';
@@ -6,8 +7,7 @@ import { CodingQuestion, Question } from '../models';
 import { markRequestFailed, recordQuestionStuck } from '../services/agents/requestCompletion';
 import { getResearchAgent, getQuestionGenerationAgent, getJudgeAgent } from '../services/agents';
 
-// Must match maxReceiveCount in the queues' redrive policy (infrastructure/localstack/*-init-aws.sh)
-export const MAX_RECEIVES = 5;
+export { MAX_RECEIVES };
 
 const PER_QUESTION_MESSAGES = new Set([
   'QUESTION_GENERATED',

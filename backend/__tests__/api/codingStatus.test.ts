@@ -6,7 +6,6 @@ import { connectTestDb, dropTestDb, createRequest, createUser } from '../helpers
 
 jest.mock('../../src/providers/cloud', () => ({
   getQueueProvider: () => ({ sendMessage: jest.fn() }),
-  getPubSubProvider: () => ({ publish: jest.fn() }),
 }));
 
 describe('coding generation status', () => {

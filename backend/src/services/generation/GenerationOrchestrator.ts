@@ -1,6 +1,6 @@
 import { Generation, Question, Conversation, IGenerationDocument, IQuestionDocument, RequestTracking } from '../../models';
 import { aiAgentService, TopicExtractionResult } from '../ai';
-import { getQueueProvider, getPubSubProvider } from '../../providers/cloud';
+import { getQueueProvider } from '../../providers/cloud';
 import config from '../../config';
 import logger from '../../config/logger';
 import { AppError } from '../../utils';
@@ -84,20 +84,6 @@ export class GenerationOrchestrator {
     }
 
     await Generation.findByIdAndUpdate(generationId, updateData);
-
-    // Publish status update event
-    try {
-      const pubsub = getPubSubProvider();
-      await pubsub.publish(config.pubsub.generationTopicArn!, {
-        type: 'status_update',
-        generationId,
-        ...update,
-        timestamp: new Date().toISOString(),
-      });
-    } catch (error) {
-      // PubSub might not be available in development
-      logger.debug('PubSub not available for status update');
-    }
   }
 
   /**

@@ -24,17 +24,17 @@ export class S3StorageProvider implements IStorageProvider {
     this.bucketName = config.storage.bucketName;
     
     const isLocalStack = config.cloud.provider === 'localstack';
-    
+    const endpoint = config.storage.endpoint ?? (isLocalStack ? config.cloud.localstack.endpoint : undefined);
+    const { accessKeyId, secretAccessKey } = config.cloud.aws;
+
     this.client = new S3Client({
       region: config.cloud.aws.region,
-      credentials: {
-        accessKeyId: config.cloud.aws.accessKeyId || 'test',
-        secretAccessKey: config.cloud.aws.secretAccessKey || 'test',
-      },
-      ...(isLocalStack && {
-        endpoint: config.cloud.localstack.endpoint,
-        forcePathStyle: true,
-      }),
+      // LocalStack accepts any key; anywhere else a missing key must fail loudly, so fall back to the SDK's own lookup
+      credentials: accessKeyId && secretAccessKey
+        ? { accessKeyId, secretAccessKey }
+        : isLocalStack ? { accessKeyId: 'test', secretAccessKey: 'test' } : undefined,
+      // Non-AWS S3 services (LocalStack, Oracle, MinIO...) address buckets by path, not by subdomain
+      ...(endpoint && { endpoint, forcePathStyle: true }),
     });
   }
 

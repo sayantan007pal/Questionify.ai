@@ -86,16 +86,6 @@ create_queue --queue-name user-update-queue --attributes '{
 echo "✅ Created main SQS queues with DLQ policies"
 
 # ===========================================
-# SNS Topics
-# ===========================================
-echo "Creating SNS topics..."
-
-awslocal sns create-topic --name generation-events 2>/dev/null || true
-awslocal sns create-topic --name agent-events 2>/dev/null || true
-
-echo "✅ Created SNS topics"
-
-# ===========================================
 # Summary
 # ===========================================
 echo ""
@@ -106,5 +96,3 @@ echo ""
 echo "Queues created:"
 awslocal sqs list-queues --query 'QueueUrls' --output table
 echo ""
-echo "Topics created:"
-awslocal sns list-topics --query 'Topics' --output table

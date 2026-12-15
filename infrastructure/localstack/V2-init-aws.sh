@@ -80,15 +80,6 @@ create_queue --queue-name user-update-queue --attributes '{
 echo "✅ Created V2 main SQS queues"
 
 # ===========================================
-# V2 SNS Topic for Agent Events
-# ===========================================
-echo "Creating V2 SNS topic..."
-
-awslocal sns create-topic --name agent-events 2>/dev/null || true
-
-echo "✅ Created agent-events SNS topic"
-
-# ===========================================
 # Summary
 # ===========================================
 echo ""

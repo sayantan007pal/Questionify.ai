@@ -9,7 +9,6 @@ import { connectTestDb, dropTestDb, createUser } from '../helpers/db';
 const sendMessage = jest.fn().mockResolvedValue('msg-id');
 jest.mock('../../src/providers/cloud', () => ({
   getQueueProvider: () => ({ sendMessage }),
-  getPubSubProvider: () => ({ publish: jest.fn() }),
 }));
 
 describe('retrying a failed generation', () => {

@@ -66,7 +66,7 @@ The design is covered in more depth in [docs/V2_MULTI_AGENT.md](docs/V2_MULTI_AG
 | Frontend | Next.js 14 (App Router), React 18, Redux Toolkit, Tailwind CSS, Storybook |
 | Backend | Node.js 20, Express, TypeScript, Mongoose, Zod |
 | Database | MongoDB |
-| Messaging and storage | AWS SQS, SNS and S3 (LocalStack in development) |
+| Messaging and storage | SQS (LocalStack in development) or a MongoDB queue, and S3-compatible storage |
 | LLM | Anthropic Claude, OpenAI, Google Gemini, Ollama |
 | Web search | Serper, Brave Search |
 | Code execution | Judge0 (optional) |
@@ -92,7 +92,7 @@ cd Questionify.ai
 docker compose -f infrastructure/docker-compose.yml up -d
 ```
 
-Starting the containers does not create the AWS resources. When LocalStack is healthy, create the S3 bucket, SQS queues and SNS topics:
+Starting the containers does not create the AWS resources. When LocalStack is healthy, create the S3 bucket and SQS queues:
 
 ```bash
 LOCALSTACK_CONTAINER=questionify-localstack bash infrastructure/localstack/init-all.sh
@@ -284,7 +284,7 @@ GitHub Actions runs lint, type checks, tests and a build for each app on every p
 │   │   ├── controllers/   # Route handlers
 │   │   ├── middleware/    # Auth, validation, error handling
 │   │   ├── models/        # Mongoose schemas
-│   │   ├── providers/     # LLM, search and cloud (S3/SQS/SNS) adapters
+│   │   ├── providers/     # LLM, search and cloud (S3, SQS, MongoDB queue) adapters
 │   │   ├── routes/        # Express routers
 │   │   ├── services/
 │   │   │   ├── agents/      # Research, generation and judge agents (text and coding)
