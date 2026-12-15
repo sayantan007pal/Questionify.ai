@@ -80,7 +80,7 @@ const envSchema = z.object({
   LOG_FORMAT: z.enum(['dev', 'json']).default('dev'),
 
   // Healthchecks.io (or any URL that expects a GET every few minutes): the worker pings it after each successful sweep
-  HEALTHCHECK_URL: z.string().url().optional(),
+  HEALTHCHECK_URL: z.union([z.string().url(), z.literal('')]).optional(), // '' = off, so docker-compose can pass an unset value
 
   // Agent Configuration
   JUDGE_QUALITY_THRESHOLD: z.string().transform(Number).default('85'),
@@ -222,7 +222,7 @@ export const config = {
   },
 
   monitoring: {
-    healthcheckUrl: env.HEALTHCHECK_URL,
+    healthcheckUrl: env.HEALTHCHECK_URL || undefined,
   },
 
   // Agent Configuration

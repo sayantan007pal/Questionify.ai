@@ -1,0 +1,83 @@
+# Production stack for one VM. Your settings come from deploy/.env (copy .env.example).
+# From the repo root:  docker compose -f deploy/docker-compose.prod.yml up -d --build
+name: questionify
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-backend: &backend
+  image: questionify-backend
+  restart: unless-stopped
+  # app.env comes last so the stack's fixed settings always win
+  env_file: [.env, app.env]
+  logging: *logging
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, frontend]
+    logging: *logging
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
+    image: questionify-frontend
+    restart: unless-stopped
+    logging: *logging
+
+  api:
+    <<: *backend
+    # Only the API builds the backend image; the workers reuse it
+    build: ../backend
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5001/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker-agents:
+    <<: *backend
+    command: ["node", "dist/workers/agentWorkerMain.js"]
+    environment:
+      HEALTHCHECK_URL: ${HEALTHCHECK_URL_AGENTS:-}
+    depends_on: [api]
+
+  worker-coding:
+    <<: *backend
+    command: ["node", "dist/workers/codingAgentWorkerMain.js"]
+    environment:
+      HEALTHCHECK_URL: ${HEALTHCHECK_URL_CODING:-}
+    depends_on: [api]
+
+  # Ships every container's logs to Grafana Cloud. Off until COMPOSE_PROFILES=logs is set in deploy/.env.
+  alloy:
+    image: grafana/alloy:latest
+    profiles: [logs]
+    restart: unless-stopped
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
+    environment:
+      LOKI_URL: ${LOKI_URL:-}
+      LOKI_USERNAME: ${LOKI_USERNAME:-}
+      LOKI_PASSWORD: ${LOKI_PASSWORD:-}
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  alloy_data:

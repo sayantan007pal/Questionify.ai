@@ -314,6 +314,7 @@ GitHub Actions runs lint, type checks, tests and a build for each app on every p
 - [V3 coding questions](docs/V3_coding_questions.md)
 - [Backend technical notes](docs/backend.md)
 - [Frontend technical notes](docs/frontend.md)
+- [Deploying to a free Oracle Cloud VM](deploy/README.md)
 
 ## Contributing
 
