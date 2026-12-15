@@ -33,8 +33,14 @@ export class S3StorageProvider implements IStorageProvider {
       credentials: accessKeyId && secretAccessKey
         ? { accessKeyId, secretAccessKey }
         : isLocalStack ? { accessKeyId: 'test', secretAccessKey: 'test' } : undefined,
-      // Non-AWS S3 services (LocalStack, Oracle, MinIO...) address buckets by path, not by subdomain
-      ...(endpoint && { endpoint, forcePathStyle: true }),
+      // Non-AWS S3 services (LocalStack, Oracle, MinIO...) address buckets by path, not by subdomain,
+      // and many reject the checksum headers the SDK adds by default since 3.729
+      ...(endpoint && {
+        endpoint,
+        forcePathStyle: true,
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
+      }),
     });
   }
 
