@@ -4,7 +4,6 @@ import { connectTestDb, dropTestDb } from '../helpers/db';
 
 jest.mock('../../src/providers/cloud', () => ({
   getQueueProvider: () => ({}),
-  getPubSubProvider: () => ({}),
 }));
 
 describe('health endpoints', () => {

@@ -25,8 +25,13 @@ const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
   LOCALSTACK_ENDPOINT: z.string().url().optional(),
 
-  // S3
+  // Object storage: any S3-compatible service. Leave S3_ENDPOINT unset for AWS (or LocalStack, which uses LOCALSTACK_ENDPOINT);
+  // set it for others, e.g. Oracle: https://<namespace>.compat.objectstorage.<region>.oraclecloud.com
   S3_BUCKET_NAME: z.string().default('questionify-files'),
+  S3_ENDPOINT: z.string().url().optional(),
+
+  // Queue: 'sqs' (LocalStack, AWS) or 'mongo' (a collection in MONGODB_URI; the SQS_*_QUEUE_URL values are then plain queue names)
+  QUEUE_PROVIDER: z.enum(['sqs', 'mongo']).default('sqs'),
 
   // SQS - V1 Queues
   SQS_FILE_QUEUE_URL: z.string().optional(),
@@ -37,9 +42,6 @@ const envSchema = z.object({
   SQS_JUDGE_QUEUE_URL: z.string().optional(),
   SQS_FEEDBACK_QUEUE_URL: z.string().optional(),
   SQS_USER_UPDATE_QUEUE_URL: z.string().optional(),
-
-  // SNS
-  SNS_GENERATION_TOPIC_ARN: z.string().optional(),
 
   // LLM Provider
   LLM_PROVIDER: z.enum(['claude', 'openai', 'gemini', 'ollama']).default('claude'),
@@ -75,7 +77,10 @@ const envSchema = z.object({
 
   // Logging
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('debug'),
-  LOG_FORMAT: z.string().default('dev'),
+  LOG_FORMAT: z.enum(['dev', 'json']).default('dev'),
+
+  // Healthchecks.io (or any URL that expects a GET every few minutes): the worker pings it after each successful sweep
+  HEALTHCHECK_URL: z.string().url().optional(),
 
   // Agent Configuration
   JUDGE_QUALITY_THRESHOLD: z.string().transform(Number).default('85'),
@@ -152,10 +157,12 @@ export const config = {
   // Storage (S3)
   storage: {
     bucketName: env.S3_BUCKET_NAME,
+    endpoint: env.S3_ENDPOINT,
   },
 
   // Queue (SQS)
   queue: {
+    provider: env.QUEUE_PROVIDER,
     // V1 Queues
     fileQueueUrl: env.SQS_FILE_QUEUE_URL,
     // V2 Multi-Agent Queues
@@ -164,11 +171,6 @@ export const config = {
     judgeQueueUrl: env.SQS_JUDGE_QUEUE_URL,
     feedbackQueueUrl: env.SQS_FEEDBACK_QUEUE_URL,
     userUpdateQueueUrl: env.SQS_USER_UPDATE_QUEUE_URL,
-  },
-
-  // Pub/Sub (SNS)
-  pubsub: {
-    generationTopicArn: env.SNS_GENERATION_TOPIC_ARN,
   },
 
   // LLM Provider
@@ -217,6 +219,10 @@ export const config = {
   logging: {
     level: env.LOG_LEVEL,
     format: env.LOG_FORMAT,
+  },
+
+  monitoring: {
+    healthcheckUrl: env.HEALTHCHECK_URL,
   },
 
   // Agent Configuration

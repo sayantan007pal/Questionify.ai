@@ -6,7 +6,7 @@ Express and TypeScript API plus the queue workers that run Questionify's AI agen
 
 - Node.js 20 or later
 - MongoDB
-- LocalStack or AWS for S3, SQS and SNS. [`infrastructure/docker-compose.yml`](../infrastructure/docker-compose.yml) starts MongoDB and LocalStack.
+- LocalStack or AWS for S3 and SQS. [`infrastructure/docker-compose.yml`](../infrastructure/docker-compose.yml) starts MongoDB and LocalStack.
 
 ## Quick start
 

@@ -6,7 +6,6 @@ import { connectTestDb, dropTestDb, createRequest, createUser } from '../helpers
 const storageDelete = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../src/providers/cloud', () => ({
   getQueueProvider: () => ({}),
-  getPubSubProvider: () => ({}),
   getStorageProvider: () => ({ delete: storageDelete }),
 }));
 

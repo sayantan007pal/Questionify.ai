@@ -50,6 +50,13 @@ export interface IStorageProvider {
 }
 
 /**
+ * Deliveries per message before it is given up on.
+ * SQS: must match maxReceiveCount in the queues' redrive policy (infrastructure/localstack/*-init-aws.sh).
+ * MongoDB queue: a message delivered this often stays in the collection as dead.
+ */
+export const MAX_RECEIVES = 5;
+
+/**
  * Abstract Queue Provider Interface
  * For async job processing (SQS, Pub/Sub, etc.)
  */
@@ -100,32 +107,4 @@ export interface QueueMessage {
   body: Record<string, unknown>;
   /** How many times this message has been delivered, including this time */
   receiveCount?: number;
-}
-
-/**
- * Abstract Pub/Sub Provider Interface
- * For event publishing (SNS, Pub/Sub, etc.)
- */
-export interface IPubSubProvider {
-  /**
-   * Provider name identifier
-   */
-  readonly name: string;
-
-  /**
-   * Publish a message to a topic
-   * @param topicArn - Topic ARN/identifier
-   * @param message - Message body (will be JSON stringified)
-   * @param attributes - Optional message attributes
-   */
-  publish(
-    topicArn: string,
-    message: Record<string, unknown>,
-    attributes?: Record<string, string>
-  ): Promise<string>;
-
-  /**
-   * Check if the provider is available and configured
-   */
-  isAvailable(): boolean;
 }
