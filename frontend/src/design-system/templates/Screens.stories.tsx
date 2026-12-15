@@ -72,8 +72,7 @@ export const LoginLaptop: Story = { name: 'Sign in · Laptop', render: () => <Au
 export const LoginMobile: Story = { name: 'Sign in · Mobile', render: () => <AuthScreen mode="login" error="Wrong email or password." />, parameters: mobile };
 export const RegisterLaptop: Story = { name: 'Sign up · Laptop', render: () => <AuthScreen mode="register" />, parameters: laptop };
 
-// Autoplay off, so each capture shows the first "How it works" step.
-const landing = () => <LandingScreen autoplay={false} />;
+const landing = () => <LandingScreen />;
 export const LandingLaptop: Story = { name: 'Landing · Laptop', render: landing, parameters: laptop };
 export const LandingMobile: Story = { name: 'Landing · Mobile', render: landing, parameters: mobile };
 export const LandingDark: Story = { name: 'Landing · Dark', render: landing, parameters: laptop, globals: dark };

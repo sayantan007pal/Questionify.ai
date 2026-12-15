@@ -54,8 +54,11 @@ Built only from design-system parts, captured from Storybook. Laptop is 1440px w
 
 The landing page was planned on a design canvas first: laptop and mobile, light and dark. Its source is in
 [`landing-canvas/`](landing-canvas).
-Its sections teach the product in order: the promise with a live run, the three agents, a clickable four-step
-walkthrough (source → clarify → watch → export), the two modes, the judge, then FAQ and sign-up.
+Every picture of the product on it is a real design-system component (`PipelineCard`, `QuestionCard`, `ChatMessage`,
+`JudgeScore`, `CodeBlock`, `StartCard`, the fields and badges) with the same sample data as the screens above, so it
+cannot drift from the app. Its sections, in order: the promise over a live dashboard, a marquee of example subjects, a
+four-step walkthrough that plays on its own (source → clarify → watch → export), a features bento, the judge sending a
+question back and approving the rewrite, the two modes, FAQ and sign-up.
 
 | Laptop | Mobile |
 | --- | --- |

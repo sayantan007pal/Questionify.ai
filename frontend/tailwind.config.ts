@@ -44,14 +44,14 @@ const config: Config = {
       keyframes: {
         rise: { from: { opacity: '0', transform: 'perspective(2200px) rotateX(16deg) translateY(60px) scale(.96)' }, to: { opacity: '1', transform: 'none' } },
         'fade-up': { from: { opacity: '0', transform: 'translateY(18px)' }, to: { opacity: '1', transform: 'none' } },
-        fill: { '0%': { width: '12%' }, '70%, 100%': { width: 'var(--to)' } },
-        arrive: { '0%, 8%': { opacity: '0', transform: 'translateY(12px)' }, '18%, 100%': { opacity: '1', transform: 'none' } },
+        marquee: { from: { transform: 'translateX(0)' }, to: { transform: 'translateX(-50%)' } },
+        grow: { from: { transform: 'scaleX(0)' }, to: { transform: 'scaleX(1)' } },
       },
       animation: {
         rise: 'rise 1.4s cubic-bezier(.2,.8,.2,1) .15s both',
         'fade-up': 'fade-up .9s cubic-bezier(.2,.8,.2,1) both',
-        fill: 'fill 4s cubic-bezier(.4,0,.2,1) infinite alternate',
-        arrive: 'arrive 6s ease-out infinite',
+        marquee: 'marquee 60s linear infinite',
+        grow: 'grow 6s linear both',
       },
     },
   },
