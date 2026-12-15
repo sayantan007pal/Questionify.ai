@@ -2,7 +2,8 @@
 node_modules/
 .pnp
 .pnp.js
-.questionify-prod.sample.env
+.questionify-prod.sample.txt
+
 # Build outputs
 dist/
 build/
