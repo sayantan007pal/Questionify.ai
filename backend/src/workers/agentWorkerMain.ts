@@ -1,5 +1,6 @@
 import logger from '../config/logger';
 import { createAgentWorkers } from './AgentWorker';
+import { startMaintenance } from './sweeper';
 import { database } from '../config/database';
 
 /**
@@ -41,10 +42,14 @@ async function startAgentWorkers(): Promise<void> {
   logger.info('  - Judge Evaluation Queue');
   logger.info('  - Feedback Queue');
 
+  // Fails stuck requests (text and coding) and pings this worker's health check
+  const stopMaintenance = startMaintenance({ sweep: true });
+
   // Handle shutdown
   const shutdown = async () => {
     if (isShuttingDown) return;
     isShuttingDown = true;
+    stopMaintenance();
     
     logger.info('Shutting down agent workers...');
     

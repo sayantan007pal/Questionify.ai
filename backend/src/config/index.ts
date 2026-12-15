@@ -77,7 +77,10 @@ const envSchema = z.object({
 
   // Logging
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('debug'),
-  LOG_FORMAT: z.string().default('dev'),
+  LOG_FORMAT: z.enum(['dev', 'json']).default('dev'),
+
+  // Healthchecks.io (or any URL that expects a GET every few minutes): the worker pings it after each successful sweep
+  HEALTHCHECK_URL: z.string().url().optional(),
 
   // Agent Configuration
   JUDGE_QUALITY_THRESHOLD: z.string().transform(Number).default('85'),
@@ -216,6 +219,10 @@ export const config = {
   logging: {
     level: env.LOG_LEVEL,
     format: env.LOG_FORMAT,
+  },
+
+  monitoring: {
+    healthcheckUrl: env.HEALTHCHECK_URL,
   },
 
   // Agent Configuration

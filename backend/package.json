@@ -11,6 +11,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "start:worker:agents": "node dist/workers/agentWorkerMain.js",
+    "start:worker:coding": "node dist/workers/codingAgentWorkerMain.js",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
     "lint": "eslint src",
