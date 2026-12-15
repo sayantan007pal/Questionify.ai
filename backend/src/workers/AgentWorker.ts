@@ -2,7 +2,7 @@ import { getQueueProvider } from '../providers/cloud';
 import { MAX_RECEIVES } from '../providers/cloud/CloudProvider';
 import { IAgent, QueueMessage } from '../services/agents/IAgent';
 import config from '../config';
-import logger from '../config/logger';
+import logger, { logContext } from '../config/logger';
 import { CodingQuestion, Question } from '../models';
 import { markRequestFailed, recordQuestionStuck } from '../services/agents/requestCompletion';
 import { getResearchAgent, getQuestionGenerationAgent, getJudgeAgent } from '../services/agents';
@@ -122,23 +122,33 @@ export class AgentWorker {
         return 0;
       }
 
-      logger.info(`${this.agent.name} received ${messages.length} messages`);
-
       for (const message of messages) {
-        try {
-          await this.agent.processMessage(message);
+        const { requestId, questionId, messageType } = message.body as Record<string, string | undefined>;
+        // Every log line written while this message is handled carries these fields
+        await logContext.run({ agent: this.agent.name, requestId, questionId, messageType }, async () => {
+          const started = Date.now();
+          const delivery = message.receiveCount ?? 1;
+          logger.info('Step started', { delivery });
+          try {
+            await this.agent.processMessage(message);
 
-          // Delete message after successful processing
-          if (message.receiptHandle) {
-            await queue.deleteMessage(this.queueUrl, message.receiptHandle);
+            // Delete message after successful processing
+            if (message.receiptHandle) {
+              await queue.deleteMessage(this.queueUrl, message.receiptHandle);
+            }
+            logger.info('Step finished', { durationMs: Date.now() - started });
+          } catch (error) {
+            const lastTry = delivery >= MAX_RECEIVES;
+            const err = error instanceof Error ? error : new Error(String(error));
+            logger.error(`Step failed${lastTry ? ', giving up' : ', will retry'}: ${err.message}`, {
+              stack: err.stack, durationMs: Date.now() - started, delivery,
+            });
+            // Message will become visible again for retry, unless this was its last delivery
+            if (lastTry) {
+              await giveUp(message, error);
+            }
           }
-        } catch (error) {
-          logger.error(`${this.agent.name} failed to process message ${message.messageId}:`, error);
-          // Message will become visible again for retry, unless this was its last delivery
-          if ((message.receiveCount ?? 1) >= MAX_RECEIVES) {
-            await giveUp(message, error);
-          }
-        }
+        });
       }
       return messages.length;
     } catch (error) {

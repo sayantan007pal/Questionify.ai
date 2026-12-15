@@ -1,51 +1,38 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import winston from 'winston';
 import config from './index';
 
-const { combine, timestamp, printf, colorize, errors } = winston.format;
+const { combine, timestamp, printf, colorize, errors, json } = winston.format;
 
-// Custom log format
-const logFormat = printf(({ level, message, timestamp, stack }) => {
-  return `${timestamp} [${level}]: ${stack || message}`;
-});
+/**
+ * Fields added to every log line written while a piece of work runs, e.g. the agent and requestId
+ * of the queue message being handled. Set it with `logContext.run({ ... }, fn)`.
+ */
+export const logContext = new AsyncLocalStorage<Record<string, string | undefined>>();
 
-// Create Winston logger
+const withContext = winston.format((info) => Object.assign(info, logContext.getStore()));
+
+// One JSON object per line (LOG_FORMAT=json), for log collectors; otherwise one readable line
+const lineFormat = config.logging.format === 'json'
+  ? json()
+  : combine(
+      colorize({ all: true }),
+      printf(({ level, message, timestamp, stack, agent, requestId }) => {
+        const context = [agent, requestId].filter(Boolean).join(' ');
+        return `${timestamp} [${level}]${context ? ` (${context})` : ''}: ${message}${stack ? `\n${stack}` : ''}`;
+      })
+    );
+
+// Console only: in a container the runtime keeps the output, and files would only fill its disk
 export const logger = winston.createLogger({
   level: config.logging.level,
   format: combine(
-    timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+    withContext(),
+    timestamp({ format: config.logging.format === 'json' ? undefined : 'YYYY-MM-DD HH:mm:ss' }),
     errors({ stack: true }),
-    logFormat
+    lineFormat
   ),
-  transports: [
-    // Console transport
-    new winston.transports.Console({
-      format: combine(
-        colorize({ all: true }),
-        timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-        errors({ stack: true }),
-        logFormat
-      ),
-    }),
-  ],
+  transports: [new winston.transports.Console()],
 });
-
-// Add file transports in production
-if (config.isProduction) {
-  logger.add(
-    new winston.transports.File({
-      filename: 'logs/error.log',
-      level: 'error',
-      maxsize: 5242880, // 5MB
-      maxFiles: 5,
-    })
-  );
-  logger.add(
-    new winston.transports.File({
-      filename: 'logs/combined.log',
-      maxsize: 5242880, // 5MB
-      maxFiles: 5,
-    })
-  );
-}
 
 export default logger;

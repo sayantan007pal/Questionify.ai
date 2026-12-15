@@ -1,6 +1,7 @@
 import logger from '../config/logger';
 import { database } from '../config/database';
 import { AgentWorker } from './AgentWorker';
+import { startMaintenance } from './sweeper';
 import {
   getJDAnalysisAgent,
   getCodingResearchAgent,
@@ -66,9 +67,13 @@ async function startCodingAgentWorkers(): Promise<void> {
   logger.info('All V3 coding agent workers started');
   workerNames.forEach(name => logger.info(`  - ${name} Worker`));
 
+  // The agents worker fails stuck requests; this one only reports dead messages and pings its health check
+  const stopMaintenance = startMaintenance({ sweep: false });
+
   const shutdown = async () => {
     if (isShuttingDown) return;
     isShuttingDown = true;
+    stopMaintenance();
 
     logger.info('Shutting down V3 coding agent workers...');
     await Promise.all(workers.map(w => w.stop()));
