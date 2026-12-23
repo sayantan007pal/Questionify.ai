@@ -225,9 +225,13 @@ export class QuestionGenerationAgent extends BaseAgent {
       {
         $set: {
           content: regeneratedQuestion.content,
+          type: regeneratedQuestion.type,
+          difficulty: regeneratedQuestion.difficulty,
+          concept: regeneratedQuestion.concept,
           explanation: regeneratedQuestion.explanation,
-          options: regeneratedQuestion.options,
-          correctAnswer: regeneratedQuestion.correctAnswer,
+          // Mongoose skips undefined in $set, which would keep the old question's answer
+          options: regeneratedQuestion.options ?? [],
+          correctAnswer: regeneratedQuestion.correctAnswer ?? '',
           status: 'reviewing',
         }
       }
