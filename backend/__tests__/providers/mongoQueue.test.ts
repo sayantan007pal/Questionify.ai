@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
+import { randomUUID } from 'crypto';
 import { MongoQueueProvider, deadMessageCount } from '../../src/providers/cloud/MongoQueueProvider';
 import { MAX_RECEIVES } from '../../src/providers/cloud/CloudProvider';
+import { createQuestionGenerated, QuestionGeneratedMessageSchema } from '../../src/types/messageTypes';
 import { connectTestDb, dropTestDb } from '../helpers/db';
 
 const queue = new MongoQueueProvider();
@@ -47,6 +49,24 @@ describe('MongoDB queue', () => {
 
     expect(await queue.receiveMessages('judge', 1)).toEqual([]);
     expect(await deadMessageCount()).toBe(1);
+  });
+
+  it('delivers a first-attempt question in a form the judge accepts', async () => {
+    // No previousFeedback, options, or additionalInstructions: these are undefined, not null
+    const message = createQuestionGenerated(
+      randomUUID(),
+      'g1',
+      { content: 'Why does the Calvin cycle stop in the dark?', type: 'short_answer', difficulty: 'easy', concept: 'Calvin cycle', options: undefined, correctAnswer: 'No ATP or NADPH.' },
+      { topic: 'Photosynthesis', concept: 'Calvin cycle', difficulty: 'easy', type: 'short_answer', tags: [] },
+      { conversationId: 'c1', messages: [], contextConfirmed: true },
+      { topic: 'Photosynthesis', useCase: 'Quiz', difficultyLevel: 'easy', outputFormats: ['json'], questionsPerFile: 1, questionTypes: ['short_answer'], additionalInstructions: undefined },
+      { existingQuestions: [], topicCoverage: {}, difficultyAnalysis: { recommendedDistribution: {}, benchmarks: [] }, sources: [], rawContent: '' }
+    );
+
+    await queue.sendMessage('judge', message as unknown as Record<string, unknown>);
+    const [received] = await queue.receiveMessages('judge', 1);
+
+    expect(QuestionGeneratedMessageSchema.safeParse(received.body).error).toBeUndefined();
   });
 
   it('hands one message to only one of two workers polling at once', async () => {

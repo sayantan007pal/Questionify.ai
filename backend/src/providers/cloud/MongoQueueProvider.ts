@@ -36,7 +36,9 @@ export class MongoQueueProvider implements IQueueProvider {
   async sendMessage(queue: string, message: Record<string, unknown>): Promise<string> {
     await ensureIndex();
     const now = new Date();
-    const { insertedId } = await messages().insertOne({ queue, body: message, visibleAt: now, receiveCount: 0, createdAt: now });
+    // Same body a JSON queue would deliver: MongoDB stores undefined as null, which the message schemas reject
+    const body = JSON.parse(JSON.stringify(message)) as Record<string, unknown>;
+    const { insertedId } = await messages().insertOne({ queue, body, visibleAt: now, receiveCount: 0, createdAt: now });
     return insertedId.toString();
   }
 
