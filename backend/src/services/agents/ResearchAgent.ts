@@ -1,6 +1,7 @@
 import { BaseAgent, QueueMessage } from './IAgent';
 import { getQueueProvider } from '../../providers/cloud';
 import { webResearchService } from '../research';
+import { aiAgentService } from '../ai';
 import config from '../../config';
 import logger from '../../config/logger';
 import { RequestTracking, Generation } from '../../models';
@@ -45,12 +46,14 @@ export class ResearchAgent extends BaseAgent {
       }
 
       const researchRequest: ResearchRequestMessage = validation.data;
-      const { generationId, clarificationData, userRequirements, topics, sourceContentPreview } = researchRequest.payload;
+      const { generationId, clarificationData, userRequirements, sourceContentPreview } = researchRequest.payload;
 
       logger.info(`${this.name}: Processing research request for generation ${generationId}`);
 
       // Update request tracking status
       await this.updateRequestStatus(researchRequest.requestId, generationId);
+
+      const topics = await this.findTopics(generationId);
 
       // Perform comprehensive research
       const researchData = await this.performResearch(
@@ -103,6 +106,21 @@ export class ResearchAgent extends BaseAgent {
       logger.warn(`${this.name}: Failed to update request tracking`, error);
       // Non-critical, continue processing
     }
+  }
+
+  /**
+   * Find the topics in the user's source text and save them on the generation
+   */
+  private async findTopics(generationId: string): Promise<string[]> {
+    const generation = await Generation.findById(generationId).select('sourceContent extractedTopics').lean();
+    if (!generation) throw new Error(`Generation ${generationId} no longer exists`);
+    // Already found by an earlier delivery or run: the source text cannot change, so save the AI call
+    if (generation.extractedTopics?.length) return generation.extractedTopics;
+
+    const result = await aiAgentService.extractTopics(generation.sourceContent);
+    const topics = Array.isArray(result?.topics) ? result.topics.map(t => t.name) : [];
+    await Generation.updateOne({ _id: generationId }, { $set: { extractedTopics: topics } });
+    return topics;
   }
 
   /**

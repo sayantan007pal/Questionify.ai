@@ -31,7 +31,7 @@ describe('retrying a failed generation', () => {
   it('starts the pipeline again and clears the old error', async () => {
     const { userId, token } = await createUser();
     const generation = await failedGeneration(userId);
-    jest.spyOn(aiAgentService, 'extractTopics').mockResolvedValue({ topics: [{ name: 'Calvin cycle' }], overallTheme: 'Photosynthesis', estimatedQuestionCount: 2 } as never);
+    const extractTopics = jest.spyOn(aiAgentService, 'extractTopics');
 
     const res = await request(app).post(`/api/generations/${generation._id}/start`).set('Authorization', `Bearer ${token}`);
 
@@ -41,6 +41,7 @@ describe('retrying a failed generation', () => {
     expect(saved?.status).toBe('researching');
     expect(saved?.errorMessage).toBeUndefined();
     expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(extractTopics).not.toHaveBeenCalled(); // slow AI work belongs in the worker, not in this request
   });
 
   it('reports progress from the newest run, not an earlier failed one', async () => {

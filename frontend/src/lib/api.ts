@@ -4,6 +4,9 @@ import { JDRequirements } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
+// Calls that wait for the AI or for code to run can take minutes; the server keeps working if we give up early
+const SLOW = { timeout: 180_000 };
+
 // Create axios instance
 const api: AxiosInstance = axios.create({
   baseURL: API_URL,
@@ -105,10 +108,10 @@ export const questionsAPI = {
     api.put(`/questions/${id}`, data),
   
   regenerate: (id: string, feedback?: string) =>
-    api.post(`/questions/${id}/regenerate`, { feedback }),
+    api.post(`/questions/${id}/regenerate`, { feedback }, SLOW),
   
   bulkRegenerate: (generationId: string, questionIds: string[]) =>
-    api.post(`/questions/generation/${generationId}/regenerate`, { questionIds }),
+    api.post(`/questions/generation/${generationId}/regenerate`, { questionIds }, SLOW),
   
   delete: (id: string) =>
     api.delete(`/questions/${id}`),
@@ -123,10 +126,10 @@ export const conversationsAPI = {
     api.get(`/conversations/${generationId}/status`),
   
   start: (generationId: string) =>
-    api.post(`/conversations/${generationId}/start`),
+    api.post(`/conversations/${generationId}/start`, undefined, SLOW),
   
   sendMessage: (generationId: string, message: string) =>
-    api.post(`/conversations/${generationId}/message`, { message }),
+    api.post(`/conversations/${generationId}/message`, { message }, SLOW),
   
   clear: (generationId: string) =>
     api.delete(`/conversations/${generationId}`),
@@ -166,9 +169,9 @@ export const codingQuestionsAPI = {
   getQuestion: (questionId: string) =>
     api.get(`/coding-questions/question/${questionId}`),
   execute: (questionId: string, language: string, customCode?: string) =>
-    api.post(`/coding-questions/question/${questionId}/execute`, { language, customCode }),
+    api.post(`/coding-questions/question/${questionId}/execute`, { language, customCode }, SLOW),
   executeAll: (questionId: string) =>
-    api.post(`/coding-questions/question/${questionId}/execute-all`),
+    api.post(`/coding-questions/question/${questionId}/execute-all`, undefined, SLOW),
   exportQuestions: (generationId: string, status = 'approved') =>
     api.get(`/coding-questions/${generationId}/export?status=${status}`, {
       responseType: 'blob',
