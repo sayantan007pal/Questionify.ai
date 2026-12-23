@@ -81,8 +81,14 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
     logger.info(`${this.name}: Generating ${totalQuestions} coding questions for ${generationId} (one at a time)`);
     logger.info(`[TRACE] CodingQuestionGeneration questionsCount: ${totalQuestions}`);
 
-    // Update tracking with expected count
-    await this.updateTrackingCount(msg.requestId, totalQuestions);
+    await this.updateTracking(msg.requestId, {
+      totalQuestions,
+      'stages.research.status': 'completed',
+      'stages.generation.status': 'in_progress',
+      'stages.generation.totalExpected': totalQuestions,
+      'stages.review.status': 'in_progress',
+      'stages.review.startedAt': new Date(),
+    });
 
     // Track already generated question titles for diversity
     const alreadyGeneratedTitles: string[] = [];
@@ -123,6 +129,10 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
           // Track for diversity in subsequent questions
           alreadyGeneratedTitles.push(question.title);
           successCount++;
+          await this.updateTracking(msg.requestId, {
+            'stages.generation.generated': successCount,
+            'stages.generation.sentToJudge': successCount,
+          });
 
           logger.info(`${this.name}: Question ${questionNumber} generated and sent to judge: ${question.title}`);
         } else {
@@ -141,12 +151,13 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       return;
     }
 
-    // Update tracking with actual count if different
-    if (successCount !== totalQuestions) {
-      await this.updateTrackingCount(msg.requestId, successCount);
-      // The judge may already have reviewed every question before the total was lowered.
-      await checkRequestComplete(msg.requestId);
-    }
+    await this.updateTracking(msg.requestId, {
+      totalQuestions: successCount,
+      'stages.generation.status': 'completed',
+      'stages.generation.totalExpected': successCount,
+    });
+    // The judge may already have reviewed every question before the total was lowered.
+    await checkRequestComplete(msg.requestId);
   }
 
   /**
@@ -617,27 +628,12 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
     logger.debug(`${this.name}: Published question ${questionId} to judge queue (attempt ${attemptNumber})`);
   }
 
-  /**
-   * Update tracking with total question count
-   */
-  private async updateTrackingCount(requestId: string, total: number): Promise<void> {
+  /** Record progress for the UI; a failure here must not stop the generation */
+  private async updateTracking(requestId: string, fields: Record<string, unknown>): Promise<void> {
     try {
-      await RequestTracking.findOneAndUpdate(
-        { requestId },
-        {
-          $set: {
-            totalQuestions: total,
-            'stages.generation.totalExpected': total,
-            'stages.generation.generated': total,
-            'stages.generation.sentToJudge': total,
-            'stages.generation.status': 'completed',
-            'stages.review.status': 'in_progress',
-            'stages.review.startedAt': new Date(),
-          }
-        }
-      );
+      await RequestTracking.updateOne({ requestId }, { $set: fields });
     } catch (error) {
-      logger.warn(`${this.name}: Failed to update tracking count`, error);
+      logger.warn(`${this.name}: Failed to update tracking`, error);
     }
   }
 }
