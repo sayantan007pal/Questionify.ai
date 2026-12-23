@@ -9,7 +9,7 @@ import config from '../config';
 import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 import { getQueueProvider, getStorageProvider } from '../providers/cloud';
-import { createJDAnalysisRequest } from '../types/messageTypes';
+import { AUTO_TOPIC, createJDAnalysisRequest } from '../types/messageTypes';
 import { JDRequirementsSchema } from '../types/codingQuestionTypes';
 
 /**
@@ -23,7 +23,7 @@ export const createGeneration = asyncHandler(async (req: Request, res: Response)
     userId: new mongoose.Types.ObjectId(req.userId),
     sourceContent,
     requirements: {
-      topic: requirements.topic || 'Auto-detect',
+      topic: requirements.topic || AUTO_TOPIC,
       useCase: requirements.useCase || 'General Assessment',
       difficultyLevel: requirements.difficultyLevel || 'auto',
       outputFormats: requirements.outputFormats || ['pdf'],

@@ -3,7 +3,7 @@ import { getQueueProvider } from '../../providers/cloud';
 import { aiAgentService } from '../ai';
 import config from '../../config';
 import logger from '../../config/logger';
-import { RequestTracking, Question } from '../../models';
+import { RequestTracking, Question, Generation } from '../../models';
 import { v4 as uuidv4 } from 'uuid';
 import { checkRequestComplete, markRequestFailed, recordQuestionStuck } from './requestCompletion';
 import {
@@ -86,6 +86,9 @@ export class QuestionGenerationAgent extends BaseAgent {
     await this.initGenerationProgress(researchMsg.requestId, totalQuestions);
 
     const researchSummary = await this.buildResearchSummary(researchData);
+    const generation = await Generation.findById(generationId).select('sourceContent').lean();
+    if (!generation) throw new Error(`Generation ${generationId} no longer exists`);
+    const chat = clarificationData.messages.map(m => `${m.role}: ${m.content}`).join('\n');
     const alreadyGeneratedConcepts: string[] = [];
     let successCount = 0;
 
@@ -100,7 +103,9 @@ export class QuestionGenerationAgent extends BaseAgent {
           researchSummary,
           questionNumber,
           totalQuestions,
-          alreadyGeneratedConcepts
+          alreadyGeneratedConcepts,
+          generation.sourceContent,
+          chat
         );
 
         if (!question) {
@@ -257,7 +262,9 @@ export class QuestionGenerationAgent extends BaseAgent {
     researchSummary: string,
     questionNumber: number,
     totalQuestions: number,
-    alreadyGeneratedConcepts: string[]
+    alreadyGeneratedConcepts: string[],
+    sourceMaterial: string,
+    chat: string
   ): Promise<GeneratedQuestion | null> {
     const maxRetries = 3;
     const diversityNote = alreadyGeneratedConcepts.length > 0
@@ -266,6 +273,7 @@ export class QuestionGenerationAgent extends BaseAgent {
 
     const additionalInstructions = [
       requirements.additionalInstructions || '',
+      chat && `What the user told us in the chat:\n${chat}\n`,
       `Generate exactly 1 question. This is question ${questionNumber} of ${totalQuestions}.`,
       diversityNote,
     ].filter(Boolean).join('\n');
@@ -276,6 +284,7 @@ export class QuestionGenerationAgent extends BaseAgent {
           requirements,
           researchData,
           researchSummary,
+          sourceMaterial,
           1,
           additionalInstructions
         );
@@ -309,6 +318,7 @@ export class QuestionGenerationAgent extends BaseAgent {
     requirements: UserRequirements,
     researchData: ResearchData,
     researchSummary: string,
+    sourceMaterial: string,
     questionCount?: number,
     additionalInstructions?: string
   ): Promise<GeneratedQuestion[]> {
@@ -338,6 +348,7 @@ export class QuestionGenerationAgent extends BaseAgent {
         questionTypes: requirements.questionTypes,
         questionCount: count,
         additionalInstructions: additionalInstructions ?? requirements.additionalInstructions,
+        sourceMaterial,
       }
     );
 

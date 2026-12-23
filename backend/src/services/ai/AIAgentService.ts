@@ -203,6 +203,7 @@ Format your response as a friendly message with numbered questions.`;
       questionTypes: string[];
       questionCount: number;
       additionalInstructions?: string;
+      sourceMaterial: string;
     }
   ): Promise<{ questions: GeneratedQuestion[] }> {
     logger.info(`Synthesizing ${requirements.questionCount} questions`);
@@ -216,6 +217,8 @@ Format your response as a friendly message with numbered questions.`;
       questionTypes: requirements.questionTypes.join(', '),
       questionCount: String(requirements.questionCount),
       additionalInstructions: requirements.additionalInstructions || 'None',
+      // shortcut: only the first 30,000 characters (of 100,000 allowed), split long sources over the questions if users paste whole books
+      sourceMaterial: requirements.sourceMaterial.substring(0, 30000),
     });
 
     return this.generateAndParseJSON<{ questions: GeneratedQuestion[] }>(prompt, SYSTEM_PROMPT, {

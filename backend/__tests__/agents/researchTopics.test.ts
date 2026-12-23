@@ -41,4 +41,14 @@ describe('the Research Agent finds the topics', () => {
     expect((await generation(generationId))?.extractedTopics).toEqual(['Light reactions', 'Calvin cycle']);
     expect(Object.keys(sendMessage.mock.calls[1][1].payload.researchData.topicCoverage)).toEqual(['Light reactions', 'Calvin cycle']);
   });
+
+  it('uses the topics it found when the user left the topic blank', async () => {
+    const { requestId, generationId } = await createRequest(1);
+    jest.spyOn(aiAgentService, 'extractTopics').mockResolvedValue({ topics: [{ name: 'Light reactions' }, { name: 'Calvin cycle' }] } as never);
+
+    const research = await run(generationId, requestId, 'Auto-detect');
+
+    expect(research).toHaveBeenLastCalledWith('Light reactions, Calvin cycle', 'easy', 'Quiz');
+    expect(sendMessage.mock.calls[0][1].payload.userRequirements.topic).toBe('Light reactions, Calvin cycle');
+  });
 });
