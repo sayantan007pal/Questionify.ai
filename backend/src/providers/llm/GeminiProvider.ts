@@ -3,6 +3,57 @@ import { BaseLLMProvider } from './LLMProvider';
 import { ILLMOptions, ILLMResponse } from '../../types';
 import config from '../../config';
 import logger from '../../config/logger';
+import { AppError, NonRetryableError } from '../../utils/AppError';
+
+const MAX_TRIES = 4;
+const TIMEOUT_MS = 120_000;
+// The per-minute limit asks for up to 60 s; the daily limit asks for hours
+const LONGEST_WAIT_MS = 65_000;
+
+/** What Google asked us to wait after a 429, e.g. "56s"; undefined if it did not say. */
+function requestedWaitMs(error: unknown): number | undefined {
+  const details = (error as { errorDetails?: Array<{ retryDelay?: string }> }).errorDetails;
+  const seconds = parseFloat(details?.find(d => d.retryDelay)?.retryDelay ?? '');
+  return Number.isNaN(seconds) ? undefined : seconds * 1000;
+}
+
+/** Rate limits, overload, timeouts and network failures pass with time; anything else will fail again. */
+function isTemporary(error: unknown): boolean {
+  const { status, name, message } = error as { status?: number; name?: string; message?: string };
+  if (status) return status === 429 || status === 408 || status >= 500;
+  // The SDK gives network errors and timeouts no status, only this text
+  return name === 'AbortError' || !!message?.includes('Error fetching from');
+}
+
+/**
+ * Run a Gemini call, waiting and trying again on temporary errors.
+ * What it finally throws is safe to show to the user when the cause is a limit or an overload.
+ */
+export async function withRetry<T>(call: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      if (!isTemporary(error)) throw error;
+
+      const asked = requestedWaitMs(error);
+      if (asked !== undefined && asked > LONGEST_WAIT_MS) {
+        logger.error('Gemini daily limit reached:', error);
+        const hours = Math.ceil(asked / 3_600_000);
+        throw new NonRetryableError(`The AI's free daily limit is used up. Please try again in about ${hours} hour${hours === 1 ? '' : 's'}.`, 429);
+      }
+      if (attempt >= MAX_TRIES) {
+        logger.error(`Gemini failed ${attempt} times, giving up:`, error);
+        throw AppError.serviceUnavailable('The AI service is busy right now. Please try again in a few minutes.');
+      }
+
+      // Random extra time, so calls that failed together do not all come back together
+      const waitMs = (asked ?? 2 ** attempt * 1000) + Math.random() * 1000;
+      logger.warn(`Gemini call failed, trying again in ${Math.round(waitMs / 1000)}s (${attempt}/${MAX_TRIES}): ${(error as Error).message}`);
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+  }
+}
 
 /**
  * Google Gemini Provider
@@ -46,7 +97,8 @@ export class GeminiProvider extends BaseLLMProvider {
         ? `${systemPrompt}\n\n${prompt}` 
         : prompt;
 
-      const result = await this.generativeModel.generateContent({
+      const model = this.generativeModel;
+      const result = await withRetry(() => model.generateContent({
         contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
         generationConfig: {
           temperature: mergedOptions.temperature,
@@ -56,7 +108,7 @@ export class GeminiProvider extends BaseLLMProvider {
             ? mergedOptions.stopSequences 
             : undefined,
         },
-      });
+      }, { signal: AbortSignal.timeout(TIMEOUT_MS) }));
 
       const response = result.response;
       const content = response.text();
