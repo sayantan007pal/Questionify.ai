@@ -37,13 +37,6 @@ export const createGeneration = asyncHandler(async (req: Request, res: Response)
 
   await generation.save();
 
-  // Create empty conversation
-  const conversation = new Conversation({
-    generationId: generation._id,
-    messages: [],
-  });
-  await conversation.save();
-
   logger.info(`Generation created: ${generation._id}`);
 
   res.status(201).json({
