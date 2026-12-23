@@ -88,7 +88,13 @@ export const checkAuth = createAsyncThunk(
       authLogger.info('Token verified successfully');
       return { user: response.data.data.user, token };
     } catch (error) {
-      authLogger.warn('Token verification failed, clearing stored auth');
+      // Only a 401 means the session is bad. If the server is down or restarting, stay signed in:
+      // the API checks the token on every request anyway
+      if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+        authLogger.warn('Could not verify the token, keeping the stored session');
+        return { user: JSON.parse(userStr) as User, token };
+      }
+      authLogger.warn('Token rejected, clearing stored auth');
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       return rejectWithValue('Token expired');
