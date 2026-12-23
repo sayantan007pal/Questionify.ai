@@ -6,6 +6,7 @@ import logger from '../../config/logger';
 import { CodingQuestion as CodingQuestionModel, RequestTracking } from '../../models';
 import { v4 as uuidv4 } from 'uuid';
 import { extractJson } from '../../utils/jsonRepair';
+import { NonRetryableError } from '../../utils/AppError';
 import { checkRequestComplete, markRequestFailed, recordQuestionStuck } from './requestCompletion';
 import {
   CodingResearchCompleteMessageSchema,
@@ -71,7 +72,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
     const validation = CodingResearchCompleteMessageSchema.safeParse(message.body);
     if (!validation.success) {
       logger.error(`${this.name}: Invalid CODING_RESEARCH_COMPLETE schema`, validation.error);
-      return;
+      throw new NonRetryableError('An internal error stopped this step. Please try again.');
     }
 
     const msg: CodingResearchCompleteMessage = validation.data;

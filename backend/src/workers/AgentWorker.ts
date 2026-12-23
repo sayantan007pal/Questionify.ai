@@ -5,6 +5,7 @@ import config from '../config';
 import logger, { logContext } from '../config/logger';
 import { CodingQuestion, Question } from '../models';
 import { markRequestFailed, recordQuestionStuck } from '../services/agents/requestCompletion';
+import { NonRetryableError } from '../utils/AppError';
 import { getResearchAgent, getQuestionGenerationAgent, getJudgeAgent } from '../services/agents';
 
 export { MAX_RECEIVES };
@@ -17,7 +18,7 @@ const PER_QUESTION_MESSAGES = new Set([
 ]);
 
 /**
- * A message failed on its last delivery and goes to the dead-letter queue.
+ * A message failed for good: on its last delivery, or with an error that trying again cannot fix.
  * Close out its question or request so the user is not left waiting forever.
  */
 export async function giveUp(message: QueueMessage, error: unknown): Promise<void> {
@@ -27,6 +28,7 @@ export async function giveUp(message: QueueMessage, error: unknown): Promise<voi
     messageType?: string;
   };
   if (!requestId) return;
+  const reason = `Generation failed: ${error instanceof Error ? error.message : String(error)}`;
 
   try {
     if (messageType && PER_QUESTION_MESSAGES.has(messageType)) {
@@ -35,10 +37,9 @@ export async function giveUp(message: QueueMessage, error: unknown): Promise<voi
       } else if (questionId) {
         await Question.updateOne({ questionId }, { $set: { status: 'rejected' } });
       }
-      await recordQuestionStuck(requestId, questionId);
+      await recordQuestionStuck(requestId, questionId, reason);
     } else {
-      const reason = error instanceof Error ? error.message : String(error);
-      await markRequestFailed(requestId, `Generation failed: ${reason}`);
+      await markRequestFailed(requestId, reason);
     }
   } catch (closeError) {
     logger.error(`Failed to close out request ${requestId} after final delivery`, closeError);
@@ -138,14 +139,18 @@ export class AgentWorker {
             }
             logger.info('Step finished', { durationMs: Date.now() - started });
           } catch (error) {
-            const lastTry = delivery >= MAX_RECEIVES;
+            const pointless = error instanceof NonRetryableError;
+            const lastTry = pointless || delivery >= MAX_RECEIVES;
             const err = error instanceof Error ? error : new Error(String(error));
             logger.error(`Step failed${lastTry ? ', giving up' : ', will retry'}: ${err.message}`, {
               stack: err.stack, durationMs: Date.now() - started, delivery,
             });
-            // Message will become visible again for retry, unless this was its last delivery
             if (lastTry) {
               await giveUp(message, error);
+            }
+            if (message.receiptHandle) {
+              if (pointless) await queue.deleteMessage(this.queueUrl, message.receiptHandle);
+              else if (!lastTry) await queue.retrySoon?.(this.queueUrl, message.receiptHandle);
             }
           }
         });

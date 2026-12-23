@@ -29,6 +29,6 @@ describe('a rejection message that cannot be read', () => {
 
     await agent.handleQuestionRejected({ body: { messageType: 'CODING_QUESTION_REJECTED', requestId, questionId: randomUUID() } });
 
-    expect(await tracking(requestId)).toMatchObject({ stuckQuestions: 1, status: 'partial' });
+    expect(await tracking(requestId)).toMatchObject({ stuckQuestions: 1, status: 'failed' });
   });
 });

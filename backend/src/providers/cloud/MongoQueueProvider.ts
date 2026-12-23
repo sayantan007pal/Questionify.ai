@@ -12,6 +12,8 @@ import { IQueueProvider, QueueMessage, MAX_RECEIVES } from './CloudProvider';
 
 // shortcut: one visibility timeout for every queue (SQS sets it per queue); raise it if one agent step can take longer than 15 minutes
 const VISIBILITY_MS = 15 * 60 * 1000;
+// Wait before a failed step runs again: long enough for a per-minute AI limit to reset
+const RETRY_MS = 60 * 1000;
 
 interface StoredMessage {
   queue: string;
@@ -62,6 +64,14 @@ export class MongoQueueProvider implements IQueueProvider {
     const [id, receiveCount] = receiptHandle.split(':');
     // A worker that held the message too long must not delete a newer delivery of it
     await messages().deleteOne({ _id: new mongoose.Types.ObjectId(id), queue, receiveCount: Number(receiveCount) });
+  }
+
+  async retrySoon(queue: string, receiptHandle: string): Promise<void> {
+    const [id, receiveCount] = receiptHandle.split(':');
+    await messages().updateOne(
+      { _id: new mongoose.Types.ObjectId(id), queue, receiveCount: Number(receiveCount) },
+      { $set: { visibleAt: new Date(Date.now() + RETRY_MS) } }
+    );
   }
 }
 

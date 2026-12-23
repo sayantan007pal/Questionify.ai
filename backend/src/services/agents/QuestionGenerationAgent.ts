@@ -5,6 +5,7 @@ import config from '../../config';
 import logger from '../../config/logger';
 import { RequestTracking, Question } from '../../models';
 import { v4 as uuidv4 } from 'uuid';
+import { NonRetryableError } from '../../utils/AppError';
 import { checkRequestComplete, markRequestFailed, recordQuestionStuck } from './requestCompletion';
 import {
   ResearchCompleteMessageSchema,
@@ -70,7 +71,7 @@ export class QuestionGenerationAgent extends BaseAgent {
     const validation = ResearchCompleteMessageSchema.safeParse(message.body);
     if (!validation.success) {
       logger.error(`${this.name}: Invalid RESEARCH_COMPLETE schema`, validation.error);
-      return;
+      throw new NonRetryableError('An internal error stopped this step. Please try again.');
     }
 
     const researchMsg: ResearchCompleteMessage = validation.data;

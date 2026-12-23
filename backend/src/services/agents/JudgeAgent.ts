@@ -5,6 +5,7 @@ import config from '../../config';
 import { requireScores } from './judgeScores';
 import logger from '../../config/logger';
 import { parseJson } from '../../utils/jsonRepair';
+import { NonRetryableError } from '../../utils/AppError';
 import { Question } from '../../models';
 import { recordJudgement } from './requestCompletion';
 import {
@@ -116,8 +117,7 @@ export class JudgeAgent extends BaseAgent {
       const validation = QuestionGeneratedMessageSchema.safeParse(message.body);
       if (!validation.success) {
         logger.error(`${this.name}: Invalid message schema`, validation.error);
-        this.recordProcessingFailure();
-        return;
+        throw new NonRetryableError('An internal error stopped this step. Please try again.');
       }
 
       const questionMsg: QuestionGeneratedMessage = validation.data;
