@@ -1,5 +1,6 @@
 import axios from 'axios';
 import config from '../../config';
+import { AppError } from '../../utils/AppError';
 import logger from '../../config/logger';
 import { CodeExecutionResult, JUDGE0_LANGUAGE_IDS, LANGUAGE_NAMES } from '../../types/codingQuestionTypes';
 import { CodingQuestion } from '../../types/codingQuestionTypes';
@@ -74,6 +75,11 @@ export class Judge0Service {
         }
       } catch (error) {
         logger.error(`Judge0: Execution failed for ${language} on test ${testCase.id}:`, error);
+        // No answer, a server error or a rate limit says nothing about the code: never report it as a failed solution
+        const status = (error as { response?: { status?: number } }).response?.status;
+        if (!status || status === 429 || status >= 500) {
+          throw AppError.serviceUnavailable('The code runner is not available right now. Please try again in a few minutes.');
+        }
         return {
           language,
           status: 'runtime_error',
@@ -118,6 +124,7 @@ export class Judge0Service {
         // Small delay to avoid rate limiting
         await new Promise(resolve => setTimeout(resolve, 500));
       } catch (error) {
+        if (error instanceof AppError) throw error;
         results.push({
           language: lang,
           status: 'runtime_error',
