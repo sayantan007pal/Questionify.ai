@@ -9,11 +9,11 @@ import { CodingQuestion } from '../../types/codingQuestionTypes';
  * Judge0 Code Execution Service
  *
  * Executes code solutions against test cases using Judge0 API.
- * Configurable via ENABLE_CODE_EXECUTION, JUDGE0_API_URL, JUDGE0_API_KEY.
+ * Configurable via ENABLE_CODE_EXECUTION, ONLINECOMPILER_API_URL, ONLINECOMPILER_API_KEY.
  *
  * Supports:
- * - Public endpoint: https://ce.judge0.com (no key, free trial server that is often down)
- * - OnlineCompiler.io, which accepts Judge0 requests: https://api.onlinecompiler.io/api/judge0 (key required, free plan)
+ * - OnlineCompiler.io, which accepts Judge0 requests: https://api.onlinecompiler.io/api/judge0 (default; key required, free plan)
+ * - Public Judge0: https://ce.judge0.com (no key, free trial server that is often down)
  * - RapidAPI hosted: https://judge0-ce.p.rapidapi.com (key required)
  * - Self-hosted: any custom URL
  */
@@ -24,8 +24,8 @@ export class Judge0Service {
   private isRapidApi: boolean;
 
   private constructor() {
-    this.apiUrl = config.codeExecution.judge0ApiUrl || 'https://ce.judge0.com';
-    this.apiKey = config.codeExecution.judge0ApiKey;
+    this.apiUrl = config.codeExecution.apiUrl;
+    this.apiKey = config.codeExecution.apiKey;
     this.isRapidApi = this.apiUrl.includes('rapidapi.com');
   }
 

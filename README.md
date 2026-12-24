@@ -69,7 +69,7 @@ The design is covered in more depth in [docs/V2_MULTI_AGENT.md](docs/V2_MULTI_AG
 | Messaging and storage | SQS (LocalStack in development) or a MongoDB queue, and S3-compatible storage |
 | LLM | Anthropic Claude, OpenAI, Google Gemini, Ollama |
 | Web search | Serper, Brave Search |
-| Code execution | Judge0 (optional) |
+| Code execution | OnlineCompiler.io (optional) |
 
 ## Getting started
 
@@ -148,8 +148,8 @@ The backend reads its settings from `backend/.env` and checks them with Zod when
 | `SQS_*_QUEUE_URL` | One URL per agent queue. The LocalStack values in `.env.example` work as they are. | none |
 | `JUDGE_QUALITY_THRESHOLD` | Lowest judge score (0–100) at which a text question is approved | `85` |
 | `CODING_JUDGE_QUALITY_THRESHOLD` | The same threshold for coding questions | `80` |
-| `ENABLE_CODE_EXECUTION` | Run coding solutions against their test cases on Judge0 | `false` |
-| `JUDGE0_API_URL`, `JUDGE0_API_KEY` | Judge0 endpoint, or one that accepts Judge0 requests such as `https://api.onlinecompiler.io/api/judge0` (free key). The public Judge0 needs no key. | `https://ce.judge0.com` |
+| `ENABLE_CODE_EXECUTION` | Run coding solutions against their test cases on OnlineCompiler.io | `false` |
+| `ONLINECOMPILER_API_URL`, `ONLINECOMPILER_API_KEY` | Code runner address and its free key. Any server that accepts Judge0 requests works. | `https://api.onlinecompiler.io/api/judge0`, none |
 | `ENABLE_SIMILARITY_CHECK` | Flag near-duplicate coding questions with OpenAI embeddings | `false` |
 | `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_REQUESTS` | API rate limit | `900000`, `100` |
 | `FRONTEND_URL` | Origin allowed by CORS outside development. In development the API allows `localhost:3000`, `3001` and `5173`. | none |
