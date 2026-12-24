@@ -1,3 +1,5 @@
+process.env.SQS_CODING_JUDGE_QUEUE_URL = 'http://localhost/test-coding-judge-queue';
+
 import { randomUUID } from 'crypto';
 import { Question, CodingQuestion } from '../../src/models';
 import { QuestionGenerationAgent } from '../../src/services/agents/QuestionGenerationAgent';
