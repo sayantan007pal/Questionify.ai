@@ -119,7 +119,7 @@ Already own a domain? Point an `A` record at the VM IP instead.
 ## 7. AI, search and code runner keys
 
 - **Gemini**: <https://aistudio.google.com/apikey> → Create API key. Keep it in a project without billing to stay on the free tier.
-  Set `GEMINI_MODEL` to a current Flash model listed in AI Studio. When its free daily limit is used up, `GEMINI_FALLBACK_MODEL` answers until the limit resets.
+  Set `GEMINI_MODEL` to a current Flash model listed in AI Studio. When one of its free limits is used up, `GEMINI_FALLBACK_MODEL` answers until the limit resets.
 - **Serper**: <https://serper.dev> → sign up → API key (free credits).
 - **OnlineCompiler.io** (runs the solutions of coding questions): <https://onlinecompiler.io> → sign in with Google → API keys → create a key of type **API**. The free plan needs no card.
 
