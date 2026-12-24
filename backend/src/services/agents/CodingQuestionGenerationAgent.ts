@@ -412,12 +412,8 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       .join(', ');
 
     const prompt = fillCodingPromptTemplate(CODING_REGENERATION_PROMPT, {
-      originalQuestion: JSON.stringify({
-        title: original.title,
-        difficulty: original.difficulty,
-        content: original.content.substring(0, 1000),
-        topic_tags: original.topic_tags,
-      }),
+      // With its solutions and tests: without them the model can only write everything again, and breaks what worked
+      originalQuestion: JSON.stringify(original),
       issues: issuesStr,
       requiredChanges: feedback.requiredChanges.join('\n'),
       suggestions: feedback.suggestions.join('\n'),
