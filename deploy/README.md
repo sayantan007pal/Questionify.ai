@@ -7,7 +7,7 @@ browser ──https──> Caddy ──/api/*──> api ──┐
                      └─────other───> frontend
                                             ├── MongoDB Atlas (free M0): data + job queue
           worker-agents, worker-coding ─────┤── Oracle Object Storage: generated files, backups
-                                            └── Gemini, Serper, Judge0 (public)
+                                            └── Gemini, Serper, OnlineCompiler.io
 ```
 
 Caddy gets the HTTPS certificate by itself. GitHub Actions deploys when you press a button.
@@ -30,6 +30,7 @@ Write these down as you go. They end up in two places: the `PROD_ENV` secret (a 
 | Bucket name, namespace, region, access key, secret key | Oracle, step 6 | `S3_*`, `AWS_*` |
 | Gemini API key | Google AI Studio, step 7 | `GEMINI_API_KEY` |
 | Serper API key | serper.dev, step 7 | `SERPER_API_KEY` |
+| Code runner key | onlinecompiler.io, step 7 | `JUDGE0_API_KEY` |
 | 2 ping URLs (optional) | Healthchecks.io, step 9 | `HEALTHCHECK_URL_AGENTS`, `HEALTHCHECK_URL_CODING` |
 | Loki URL, user, token (optional) | Grafana Cloud, step 9 | `LOKI_*` |
 | SSH deploy key + host fingerprint | your Mac, step 8 | `VM_SSH_KEY`, `VM_KNOWN_HOSTS` secrets |
@@ -115,11 +116,12 @@ Already own a domain? Point an `A` record at the VM IP instead.
      `Allow service objectstorage-<region> to manage object-family in tenancy`
    - Bucket → Lifecycle Policy Rules → Create rule: action Delete, 30 days, object name filter prefix `backups/`.
 
-## 7. AI and search keys
+## 7. AI, search and code runner keys
 
 - **Gemini**: <https://aistudio.google.com/apikey> → Create API key. Keep it in a project without billing to stay on the free tier.
   Set `GEMINI_MODEL` to a current Flash model listed in AI Studio.
 - **Serper**: <https://serper.dev> → sign up → API key (free credits).
+- **OnlineCompiler.io** (runs the solutions of coding questions): <https://onlinecompiler.io> → sign in with Google → API keys → create a key of type **API**. The free plan needs no card.
 
 ## 8. GitHub: secrets and the approval gate
 

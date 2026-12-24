@@ -12,7 +12,8 @@ import { CodingQuestion } from '../../types/codingQuestionTypes';
  * Configurable via ENABLE_CODE_EXECUTION, JUDGE0_API_URL, JUDGE0_API_KEY.
  *
  * Supports:
- * - Public endpoint: https://ce.judge0.com (no key, rate-limited)
+ * - Public endpoint: https://ce.judge0.com (no key, free trial server that is often down)
+ * - OnlineCompiler.io, which accepts Judge0 requests: https://api.onlinecompiler.io/api/judge0 (key required, free plan)
  * - RapidAPI hosted: https://judge0-ce.p.rapidapi.com (key required)
  * - Self-hosted: any custom URL
  */
@@ -75,9 +76,10 @@ export class Judge0Service {
         }
       } catch (error) {
         logger.error(`Judge0: Execution failed for ${language} on test ${testCase.id}:`, error);
-        // No answer, a server error or a rate limit says nothing about the code: never report it as a failed solution
+        // Only a refused submission can be the code's fault. No answer, a server error, a rate limit or a wrong key
+        // says nothing about the code: never report it as a failed solution
         const status = (error as { response?: { status?: number } }).response?.status;
-        if (!status || status === 429 || status >= 500) {
+        if (status !== 400 && status !== 422) {
           throw AppError.serviceUnavailable('The code runner is not available right now. Please try again in a few minutes.');
         }
         return {
@@ -154,6 +156,8 @@ export class Judge0Service {
     if (this.isRapidApi && this.apiKey) {
       headers['X-RapidAPI-Key'] = this.apiKey;
       headers['X-RapidAPI-Host'] = 'judge0-ce.p.rapidapi.com';
+    } else if (this.apiKey) {
+      headers['X-Auth-Token'] = this.apiKey;
     }
 
     const payload = {
@@ -190,7 +194,7 @@ export class Judge0Service {
 
     // Judge0 status IDs:
     // 1: In Queue, 2: Processing, 3: Accepted, 4: Wrong Answer
-    // 5: TLE, 6: Compilation Error, 7-12: Runtime Errors
+    // 5: TLE, 6: Compilation Error, 7-12: Runtime Errors, 13: Internal Error
     switch (statusId) {
       case 3: // Accepted
         return {
@@ -217,6 +221,8 @@ export class Judge0Service {
           status: 'compilation_error',
           error: compileOutput || 'Compilation error',
         };
+      case 13: // The runner itself failed, not the code
+        throw new Error(`Judge0 internal error: ${data.message || 'no details'}`);
       default:
         if (statusId && statusId >= 7) {
           return {

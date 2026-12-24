@@ -12,6 +12,14 @@ export const logContext = new AsyncLocalStorage<Record<string, string | undefine
 
 const withContext = winston.format((info) => Object.assign(info, logContext.getStore()));
 
+// A failed axios call carries the whole request, with the API key in its headers: keep only the answer
+const withoutRequest = winston.format((info) => {
+  delete info.config;
+  delete info.request;
+  if (info.response) info.response = (info.response as { data?: unknown }).data;
+  return info;
+});
+
 // One JSON object per line (LOG_FORMAT=json), for log collectors; otherwise one readable line
 const lineFormat = config.logging.format === 'json'
   ? json()
@@ -30,6 +38,7 @@ export const logger = winston.createLogger({
     withContext(),
     timestamp({ format: config.logging.format === 'json' ? undefined : 'YYYY-MM-DD HH:mm:ss' }),
     errors({ stack: true }),
+    withoutRequest(),
     lineFormat
   ),
   transports: [new winston.transports.Console()],
