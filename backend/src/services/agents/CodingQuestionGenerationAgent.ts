@@ -216,11 +216,15 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
       {
         $set: {
           title: regenerated.title,
+          difficulty: regenerated.difficulty,
+          topic_tags: regenerated.topic_tags,
           content: regenerated.content,
           testCases: regenerated.testCases,
           solutionCode: regenerated.solutionCode,
           starterCode: regenerated.starterCode,
           constraints: regenerated.constraints,
+          inputFormat: regenerated.inputFormat,
+          outputFormat: regenerated.outputFormat,
           status: 'reviewing',
         }
       }
