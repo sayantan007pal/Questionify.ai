@@ -38,6 +38,17 @@ describe('Judge0Service.executeSolution', () => {
     expect(result).toMatchObject({ status: 'accepted', testsRun: 3, testsPassed: 3 });
   });
 
+  it.each([['is down', { status: 502 }], ['is rate limiting us', { status: 429 }], ['does not answer', undefined]])(
+    'does not blame the solution when the code runner %s',
+    async (_why, response) => {
+      post.mockRejectedValue(Object.assign(new Error('request failed'), { response }));
+      const question = { testCases, solutionCode: { python: 'x', javascript: 'x', java: 'x', cpp: 'x', c: 'x' } };
+
+      await expect(judge0Service.executeAllSolutions(question as never)).rejects.toMatchObject({ statusCode: 503 });
+      expect(post).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it('stops at the first failing test case', async () => {
     post.mockResolvedValueOnce(judge0(6, ''));
 
