@@ -1,3 +1,5 @@
+process.env.SQS_QUESTION_GEN_QUEUE_URL = 'http://localhost/test-question-gen-queue';
+
 import { ResearchAgent } from '../../src/services/agents/ResearchAgent';
 import { webResearchService } from '../../src/services/research';
 import { aiAgentService } from '../../src/services/ai';
