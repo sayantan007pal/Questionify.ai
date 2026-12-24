@@ -1,3 +1,5 @@
+process.env.SQS_CODING_JUDGE_QUEUE_URL = 'http://localhost/test-coding-judge-queue';
+
 import { CodingQuestionGenerationAgent } from '../../src/services/agents/CodingQuestionGenerationAgent';
 import { createCodingResearchComplete } from '../../src/types/messageTypes';
 import { connectTestDb, dropTestDb, createRequest, tracking } from '../helpers/db';
