@@ -186,7 +186,7 @@ export interface IGeneratedFile {
   fileSize: number;
   s3Key: string;
   downloadUrl?: string;
-  expiresAt?: Date;
+  urlExpiresAt?: Date;
   createdAt: Date;
 }
 

@@ -55,7 +55,7 @@ export const generateFiles = asyncHandler(async (req: Request, res: Response) =>
         fileSize: info.fileSize,
         s3Key: info.s3Key,
         downloadUrl: info.downloadUrl,
-        expiresAt: info.downloadUrl ? new Date(Date.now() + 3600000) : undefined,
+        urlExpiresAt: info.downloadUrl ? new Date(Date.now() + 3600000) : undefined,
       });
       return file.save();
     })
@@ -134,12 +134,12 @@ export const getDownloadUrl = asyncHandler(async (req: Request, res: Response) =
   }
 
   // Check if existing URL is still valid
-  if (file.downloadUrl && file.expiresAt && file.expiresAt > new Date()) {
+  if (file.downloadUrl && file.urlExpiresAt && file.urlExpiresAt > new Date()) {
     return res.json({
       success: true,
       data: {
         downloadUrl: file.downloadUrl,
-        expiresAt: file.expiresAt,
+        expiresAt: file.urlExpiresAt,
       },
     });
   }
@@ -152,7 +152,7 @@ export const getDownloadUrl = asyncHandler(async (req: Request, res: Response) =
 
     // Update file record
     file.downloadUrl = downloadUrl;
-    file.expiresAt = expiresAt;
+    file.urlExpiresAt = expiresAt;
     await file.save();
 
     res.json({

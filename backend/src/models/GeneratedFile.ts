@@ -10,7 +10,7 @@ export interface IGeneratedFileDocument extends Document {
   fileSize: number;
   s3Key: string;
   downloadUrl?: string;
-  expiresAt?: Date;
+  urlExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -47,7 +47,8 @@ const generatedFileSchema = new Schema<IGeneratedFileDocument>(
       type: String,
       trim: true,
     },
-    expiresAt: {
+    // Not named `expiresAt`: existing databases have a TTL index on that name, which deletes the record but not its stored file
+    urlExpiresAt: {
       type: Date,
     },
   },
@@ -67,7 +68,6 @@ const generatedFileSchema = new Schema<IGeneratedFileDocument>(
 
 // Indexes for performance (s3Key index auto-created by unique: true)
 generatedFileSchema.index({ generationId: 1, format: 1 });
-generatedFileSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // TTL index
 
 export const GeneratedFile = mongoose.model<IGeneratedFileDocument>(
   'GeneratedFile',
