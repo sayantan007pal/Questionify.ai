@@ -7,6 +7,7 @@ import logger from '../../config/logger';
 import { NonRetryableError } from '../../utils/AppError';
 import { RequestTracking, Generation } from '../../models';
 import {
+  AUTO_TOPIC,
   ResearchRequestMessageSchema,
   ResearchRequestMessage,
   createResearchComplete,
@@ -46,7 +47,7 @@ export class ResearchAgent extends BaseAgent {
       }
 
       const researchRequest: ResearchRequestMessage = validation.data;
-      const { generationId, clarificationData, userRequirements, sourceContentPreview } = researchRequest.payload;
+      const { generationId, clarificationData, sourceContentPreview } = researchRequest.payload;
 
       logger.info(`${this.name}: Processing research request for generation ${generationId}`);
 
@@ -54,6 +55,11 @@ export class ResearchAgent extends BaseAgent {
       await this.updateRequestStatus(researchRequest.requestId, generationId);
 
       const topics = await this.findTopics(generationId);
+      // The user left the topic blank: use what their text is about, not the placeholder
+      const asked = researchRequest.payload.userRequirements;
+      const userRequirements = asked.topic === AUTO_TOPIC && topics.length
+        ? { ...asked, topic: topics.slice(0, 3).join(', ') }
+        : asked;
 
       // Perform comprehensive research
       const researchData = await this.performResearch(

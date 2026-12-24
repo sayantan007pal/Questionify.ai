@@ -172,6 +172,9 @@ export type QualityScore = z.infer<typeof QualityScoreSchema>;
 // Message Schemas
 // ===========================================
 
+/** Stored as the topic when the user leaves it blank */
+export const AUTO_TOPIC = 'Auto-detect';
+
 /**
  * Research Request Message
  * Sent from Orchestrator to Research Agent
