@@ -388,8 +388,8 @@ Target Difficulty: {{difficultyLevel}}
 {{existingProblems}}
 
 ## CRITICAL INSTRUCTIONS:
-1. Focus on the PRIORITY AREAS listed above - these are the lowest scoring dimensions
-2. If "Solution Correctness" is low: Provide COMPLETE, WORKING solutions in ALL 5 languages (C, C++, Java, JavaScript, Python)
+1. REPAIR the original question, do not start over: copy every solution, test case and text that no issue mentions exactly as it is. Then focus on the PRIORITY AREAS listed above - these are the lowest scoring dimensions
+2. If a solution failed: fix that solution. If several languages give the same output and only the expected output differs, work the test out by hand: the expected output is probably the wrong part
 3. If "Test Case Quality" is low: Add comprehensive test cases with edge cases (empty input, single element, large values, etc.)
 4. If "Problem Clarity" is low: Rewrite the problem statement clearly with unambiguous input/output formats
 5. Address ALL required changes listed in the feedback

@@ -46,4 +46,14 @@ describe('coding regeneration', () => {
     expect(prompt).toContain('python solution: wrong_answer on test 1');
     expect(regenerated.title).toBe('Sum v2');
   });
+
+  it('shows the model the solutions and tests it has to repair', async () => {
+    generateCompletion.mockClear().mockResolvedValue({ content: JSON.stringify(complete) });
+
+    await agent.regenerateWithFeedback(complete, feedback, score, jd, research);
+
+    const prompt = generateCompletion.mock.calls[0][0] as string;
+    expect(prompt).toContain(JSON.stringify(complete.solutionCode));
+    expect(prompt).toContain(JSON.stringify(complete.testCases));
+  });
 });
