@@ -10,6 +10,7 @@ import { CodingQuestionGenerationAgent } from '../../src/services/agents/CodingQ
 import { CodingJudgeAgent } from '../../src/services/agents/CodingJudgeAgent';
 import { AgentWorker, giveUp } from '../../src/workers/AgentWorker';
 import { aiAgentService } from '../../src/services/ai';
+import { NonRetryableError } from '../../src/utils/AppError';
 import { createResearchComplete } from '../../src/types/messageTypes';
 import { connectTestDb, dropTestDb, createRequest, tracking, generation } from '../helpers/db';
 
@@ -73,6 +74,18 @@ describe('a request never hangs', () => {
 
     expect((await tracking(requestId))?.status).toBe('failed');
     expect((await generation(generationId))?.status).toBe('failed');
+  });
+
+  it('stops asking the AI once its daily limit is used up, and tells the user why', async () => {
+    const { requestId, generationId } = await createRequest(3);
+    const synthesize = jest.spyOn(aiAgentService, 'synthesizeQuestions').mockRejectedValue(new NonRetryableError('Daily limit used up', 429));
+    receiveMessages.mockResolvedValueOnce([{ ...researchComplete(requestId, generationId, 3), receiveCount: 1 }]);
+
+    const worker = new AgentWorker(new QuestionGenerationAgent(), 'http://localhost/test-queue');
+    await (worker as unknown as { pollAndProcess(): Promise<void> }).pollAndProcess();
+
+    expect(synthesize).toHaveBeenCalledTimes(1);
+    expect(await generation(generationId)).toMatchObject({ status: 'failed', errorMessage: expect.stringContaining('Daily limit used up') });
   });
 
   it('completes when the judge approved everything before the generator lowered the total', async () => {

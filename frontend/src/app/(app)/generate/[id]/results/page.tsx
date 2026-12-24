@@ -185,8 +185,8 @@ export default function ResultsPage() {
     try {
       await dispatch(regenerateQuestion({ id: qid, feedback: text.trim() || undefined })).unwrap();
       toast.success('Question regenerated');
-    } catch {
-      toast.error('Failed to regenerate question');
+    } catch (e) {
+      toast.error(typeof e === 'string' ? e : 'Failed to regenerate question');
     } finally {
       markBusy([qid], false);
     }

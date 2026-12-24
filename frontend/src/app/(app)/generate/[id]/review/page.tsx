@@ -68,9 +68,9 @@ export default function ReviewPage() {
       .catch(() =>
         dispatch(startClarification(id))
           .unwrap()
-          .catch(() => {
+          .catch((e) => {
             setOpenFailed(true);
-            toast.error('Could not start the clarification chat');
+            toast.error(typeof e === 'string' ? e : 'Could not start the clarification chat');
           }),
       );
   }, [dispatch, id]);
@@ -110,7 +110,7 @@ export default function ReviewPage() {
     return dispatch(sendMessage({ generationId: id, message }))
       .unwrap()
       .catch((e) => {
-        toast.error('Failed to send message');
+        toast.error(typeof e === 'string' ? e : 'Failed to send message');
         throw e;
       })
       .finally(() => setPending(null));

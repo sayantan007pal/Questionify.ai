@@ -131,6 +131,10 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
         }
       } catch (error) {
         logger.error(`${this.name}: Error generating question ${questionNumber}:`, error);
+        if (error instanceof NonRetryableError) {
+          if (successCount === 0) throw error;
+          break; // keep the questions we have
+        }
         // Continue to next question - don't let one failure stop others
       }
     }
@@ -337,6 +341,7 @@ export class CodingQuestionGenerationAgent extends BaseAgent {
         }
       } catch (error) {
         logger.error(`${this.name}: LLM error on attempt ${attempt} for question ${questionNumber}:`, error);
+        if (error instanceof NonRetryableError) throw error;
         
         if (attempt < maxRetries) {
           await new Promise(resolve => setTimeout(resolve, 1000 * attempt));

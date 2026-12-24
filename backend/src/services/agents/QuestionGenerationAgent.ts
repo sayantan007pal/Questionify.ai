@@ -147,6 +147,10 @@ export class QuestionGenerationAgent extends BaseAgent {
         );
       } catch (error) {
         logger.error(`${this.name}: Error generating question ${questionNumber}:`, error);
+        if (error instanceof NonRetryableError) {
+          if (successCount === 0) throw error;
+          break; // keep the questions we have
+        }
       }
     }
 
@@ -293,6 +297,7 @@ export class QuestionGenerationAgent extends BaseAgent {
           `${this.name}: Error on attempt ${attempt} for question ${questionNumber}:`,
           error
         );
+        if (error instanceof NonRetryableError) throw error;
       }
 
       if (attempt < maxRetries) {
