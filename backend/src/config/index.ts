@@ -57,6 +57,7 @@ const envSchema = z.object({
   // Gemini
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
+  GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.5-flash-lite'),
 
   // Ollama
   OLLAMA_BASE_URL: z.string().url().optional(),
@@ -187,6 +188,7 @@ export const config = {
     gemini: {
       apiKey: env.GEMINI_API_KEY,
       model: env.GEMINI_MODEL,
+      fallbackModel: env.GEMINI_FALLBACK_MODEL,
     },
     ollama: {
       baseUrl: env.OLLAMA_BASE_URL,
