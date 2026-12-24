@@ -30,7 +30,7 @@ Write these down as you go. They end up in two places: the `PROD_ENV` secret (a 
 | Bucket name, namespace, region, access key, secret key | Oracle, step 6 | `S3_*`, `AWS_*` |
 | Gemini API key | Google AI Studio, step 7 | `GEMINI_API_KEY` |
 | Serper API key | serper.dev, step 7 | `SERPER_API_KEY` |
-| Code runner key | onlinecompiler.io, step 7 | `JUDGE0_API_KEY` |
+| Code runner key | onlinecompiler.io, step 7 | `ONLINECOMPILER_API_KEY` |
 | 2 ping URLs (optional) | Healthchecks.io, step 9 | `HEALTHCHECK_URL_AGENTS`, `HEALTHCHECK_URL_CODING` |
 | Loki URL, user, token (optional) | Grafana Cloud, step 9 | `LOKI_*` |
 | SSH deploy key + host fingerprint | your Mac, step 8 | `VM_SSH_KEY`, `VM_KNOWN_HOSTS` secrets |

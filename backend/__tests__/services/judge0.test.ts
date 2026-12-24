@@ -66,7 +66,7 @@ describe('Judge0Service.executeSolution', () => {
     ['https://judge0-ce.p.rapidapi.com', 'X-RapidAPI-Key'],
   ])('sends the key to %s in %s', async (url, header) => {
     const before = { ...config.codeExecution };
-    Object.assign(config.codeExecution, { judge0ApiUrl: url, judge0ApiKey: 'test-key' });
+    Object.assign(config.codeExecution, { apiUrl: url, apiKey: 'test-key' });
     try {
       const service = new (Judge0Service as unknown as new () => Judge0Service)();
       jest.spyOn(service, 'isEnabled').mockReturnValue(true);

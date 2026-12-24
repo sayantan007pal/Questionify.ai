@@ -94,10 +94,10 @@ const envSchema = z.object({
   SQS_CODING_JUDGE_QUEUE_URL: z.string().optional(),
   SQS_CODING_FEEDBACK_QUEUE_URL: z.string().optional(),
 
-  // V3 Code Execution (Judge0)
+  // V3 Code Execution (OnlineCompiler.io, or any server that accepts Judge0 requests)
   ENABLE_CODE_EXECUTION: z.string().default('false').transform(v => v === 'true'),
-  JUDGE0_API_URL: z.string().url().default('https://ce.judge0.com'),
-  JUDGE0_API_KEY: z.string().optional(),
+  ONLINECOMPILER_API_URL: z.string().url().default('https://api.onlinecompiler.io/api/judge0'),
+  ONLINECOMPILER_API_KEY: z.string().optional(),
 
   // V3 Similarity Check
   ENABLE_SIMILARITY_CHECK: z.string().default('false').transform(v => v === 'true'),
@@ -241,11 +241,11 @@ export const config = {
     codingFeedbackQueueUrl: env.SQS_CODING_FEEDBACK_QUEUE_URL,
   },
 
-  // V3 Code Execution (Judge0)
+  // V3 Code Execution (OnlineCompiler.io, or any server that accepts Judge0 requests)
   codeExecution: {
     enabled: env.ENABLE_CODE_EXECUTION,
-    judge0ApiUrl: env.JUDGE0_API_URL,
-    judge0ApiKey: env.JUDGE0_API_KEY,
+    apiUrl: env.ONLINECOMPILER_API_URL,
+    apiKey: env.ONLINECOMPILER_API_KEY,
   },
 
   // V3 Similarity Check
