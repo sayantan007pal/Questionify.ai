@@ -4,6 +4,7 @@ import { getSearchProvider } from '../../providers/search';
 import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
+import { NonRetryableError } from '../../utils/AppError';
 import { parseJson } from '../../utils/jsonRepair';
 import { Generation } from '../../models';
 import {
@@ -37,8 +38,7 @@ export class CodingResearchAgent extends BaseAgent {
       const validation = JDAnalysisCompleteMessageSchema.safeParse(message.body);
       if (!validation.success) {
         logger.error(`${this.name}: Invalid message schema`, validation.error);
-        this.recordProcessingFailure();
-        return;
+        throw new NonRetryableError('An internal error stopped this step. Please try again.');
       }
 
       const msg: JDAnalysisCompleteMessage = validation.data;

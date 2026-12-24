@@ -4,6 +4,7 @@ import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
 import { parseJson } from '../../utils/jsonRepair';
+import { NonRetryableError } from '../../utils/AppError';
 import { CodingQuestion as CodingQuestionModel } from '../../models';
 import {
   CodingQuestionGeneratedMessageSchema,
@@ -23,7 +24,7 @@ import {
   fillCodingPromptTemplate,
   CODING_SYSTEM_PROMPT,
 } from '../ai/codingPrompts';
-import { recordJudgement, recordQuestionStuck } from './requestCompletion';
+import { recordJudgement } from './requestCompletion';
 import { requireScores } from './judgeScores';
 
 const CODING_SCORE_KEYS = [
@@ -61,24 +62,7 @@ export class CodingJudgeAgent extends BaseAgent {
       const validation = CodingQuestionGeneratedMessageSchema.safeParse(message.body);
       if (!validation.success) {
         logger.error(`${this.name}: Invalid message schema`, validation.error);
-        this.recordProcessingFailure();
-        
-        // Try to extract questionId and mark as validation_failed
-        const body = message.body as Record<string, unknown>;
-        const questionId = body.questionId as string | undefined;
-        const requestId = body.requestId as string | undefined;
-        if (questionId) {
-          logger.warn(`${this.name}: Marking question ${questionId} as validation_failed due to schema error`);
-          await CodingQuestionModel.findOneAndUpdate(
-            { questionId },
-            { $set: { status: 'validation_failed' } }
-          );
-          // This question will never be judged: count it as stuck so the request can finish
-          if (requestId) {
-            await recordQuestionStuck(requestId, questionId);
-          }
-        }
-        return;
+        throw new NonRetryableError('An internal error stopped this step. Please try again.');
       }
 
       const msg: CodingQuestionGeneratedMessage = validation.data;

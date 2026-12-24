@@ -3,6 +3,7 @@ import { getQueueProvider } from '../../providers/cloud';
 import { webResearchService } from '../research';
 import config from '../../config';
 import logger from '../../config/logger';
+import { NonRetryableError } from '../../utils/AppError';
 import { RequestTracking, Generation } from '../../models';
 import {
   ResearchRequestMessageSchema,
@@ -40,8 +41,7 @@ export class ResearchAgent extends BaseAgent {
       const validation = ResearchRequestMessageSchema.safeParse(message.body);
       if (!validation.success) {
         logger.error(`${this.name}: Invalid message schema`, validation.error);
-        this.recordProcessingFailure();
-        return; // Don't retry invalid messages
+        throw new NonRetryableError('An internal error stopped this step. Please try again.');
       }
 
       const researchRequest: ResearchRequestMessage = validation.data;

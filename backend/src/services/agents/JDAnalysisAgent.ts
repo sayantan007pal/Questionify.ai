@@ -4,6 +4,7 @@ import { getLLMProvider } from '../../providers/llm';
 import config from '../../config';
 import logger from '../../config/logger';
 import { parseJson } from '../../utils/jsonRepair';
+import { NonRetryableError } from '../../utils/AppError';
 import { Generation } from '../../models';
 import {
   JDAnalysisRequestMessageSchema,
@@ -38,8 +39,7 @@ export class JDAnalysisAgent extends BaseAgent {
       const validation = JDAnalysisRequestMessageSchema.safeParse(message.body);
       if (!validation.success) {
         logger.error(`${this.name}: Invalid message schema`, validation.error);
-        this.recordProcessingFailure();
-        return;
+        throw new NonRetryableError('An internal error stopped this step. Please try again.');
       }
 
       const request: JDAnalysisRequestMessage = validation.data;

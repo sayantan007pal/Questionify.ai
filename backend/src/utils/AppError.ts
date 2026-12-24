@@ -57,4 +57,12 @@ export class AppError extends Error {
   }
 }
 
+/** Trying again cannot help. Workers close the question or request at once instead of redelivering its message. */
+export class NonRetryableError extends AppError {
+  constructor(message: string, statusCode: number = 500) {
+    super(message, statusCode);
+    Object.setPrototypeOf(this, NonRetryableError.prototype); // AppError's constructor sets its own
+  }
+}
+
 export default AppError;

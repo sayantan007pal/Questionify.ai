@@ -2,6 +2,12 @@ import { randomUUID } from 'crypto';
 import { RequestTracking, Question } from '../../src/models';
 import { completionStatus } from '../../src/services/agents/requestCompletion';
 import { QuestionGenerationAgent } from '../../src/services/agents/QuestionGenerationAgent';
+import { ResearchAgent } from '../../src/services/agents/ResearchAgent';
+import { JudgeAgent } from '../../src/services/agents/JudgeAgent';
+import { JDAnalysisAgent } from '../../src/services/agents/JDAnalysisAgent';
+import { CodingResearchAgent } from '../../src/services/agents/CodingResearchAgent';
+import { CodingQuestionGenerationAgent } from '../../src/services/agents/CodingQuestionGenerationAgent';
+import { CodingJudgeAgent } from '../../src/services/agents/CodingJudgeAgent';
 import { AgentWorker, giveUp } from '../../src/workers/AgentWorker';
 import { aiAgentService } from '../../src/services/ai';
 import { createResearchComplete } from '../../src/types/messageTypes';
@@ -9,8 +15,10 @@ import { connectTestDb, dropTestDb, createRequest, tracking, generation } from '
 
 const sendMessage = jest.fn();
 const receiveMessages = jest.fn();
+const deleteMessage = jest.fn();
+const retrySoon = jest.fn();
 jest.mock('../../src/providers/cloud', () => ({
-  getQueueProvider: () => ({ sendMessage, receiveMessages, deleteMessage: jest.fn() }),
+  getQueueProvider: () => ({ sendMessage, receiveMessages, deleteMessage, retrySoon }),
 }));
 
 jest.setTimeout(30000);
@@ -122,10 +130,32 @@ describe('a request never hangs', () => {
     receiveMessages.mockResolvedValueOnce(msg(1));
     await poll();
     expect((await tracking(requestId))?.status).toBe('generating');
+    expect(retrySoon).toHaveBeenCalledTimes(1);
 
     receiveMessages.mockResolvedValueOnce(msg(5));
     await poll();
     expect((await tracking(requestId))?.status).toBe('failed');
+    expect(retrySoon).toHaveBeenCalledTimes(1);
+    expect(deleteMessage).not.toHaveBeenCalled(); // kept in the queue as dead, for inspection
+  });
+
+  it.each([
+    ['RESEARCH_REQUEST', () => new ResearchAgent()],
+    ['RESEARCH_COMPLETE', () => new QuestionGenerationAgent()],
+    ['QUESTION_GENERATED', () => new JudgeAgent()],
+    ['JD_ANALYSIS_REQUEST', () => new JDAnalysisAgent()],
+    ['JD_ANALYSIS_COMPLETE', () => new CodingResearchAgent()],
+    ['CODING_RESEARCH_COMPLETE', () => new CodingQuestionGenerationAgent()],
+    ['CODING_QUESTION_GENERATED', () => new CodingJudgeAgent()],
+  ])('closes the request at once when a %s message cannot be read', async (messageType, agent) => {
+    const { requestId, generationId } = await createRequest(1);
+    const body = { messageType, requestId, questionId: randomUUID(), payload: null };
+    receiveMessages.mockResolvedValueOnce([{ messageId: 'm', receiptHandle: 'r', receiveCount: 1, body }]);
+
+    await (new AgentWorker(agent() as never, 'http://localhost/test-queue') as unknown as { pollAndProcess(): Promise<void> }).pollAndProcess();
+
+    expect(deleteMessage).toHaveBeenCalledTimes(1);
+    expect(await generation(generationId)).toMatchObject({ status: 'failed', errorMessage: expect.stringContaining('internal error') });
   });
 });
 
@@ -140,6 +170,12 @@ describe('judge decisions and stuck questions are counted once', () => {
     await recordJudgement(requestId, 'q2', 1, true);
     expect((await tracking(requestId))?.status).toBe('complete');
     expect((await generation(generationId))?.status).toBe('completed');
+  });
+
+  it('fails a run in which no question was approved, so the user can retry it', async () => {
+    const { requestId, generationId } = await createRequest(1);
+    await recordQuestionStuck(requestId, 'q1');
+    expect(await generation(generationId)).toMatchObject({ status: 'failed', errorMessage: expect.stringContaining('No question passed') });
   });
 
   it('leaves a failed request failed when a late result arrives', async () => {

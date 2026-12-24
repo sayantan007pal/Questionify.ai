@@ -40,6 +40,17 @@ describe('MongoDB queue', () => {
     expect(await queue.receiveMessages('research', 1)).toHaveLength(1);
   });
 
+  it('brings a failed message back after a minute, not after the full hold', async () => {
+    await queue.sendMessage('judge', { requestId: 'r6' });
+    const [first] = await queue.receiveMessages('judge', 1);
+
+    await queue.retrySoon('judge', first.receiptHandle);
+
+    expect(await queue.receiveMessages('judge', 1)).toEqual([]);
+    const [stored] = await mongoose.connection.collection('queue_messages').find().toArray();
+    expect(stored.visibleAt.getTime() - Date.now()).toBeLessThanOrEqual(60_000);
+  });
+
   it(`gives up after ${MAX_RECEIVES} deliveries and keeps the message as dead`, async () => {
     await queue.sendMessage('judge', { requestId: 'r3' });
     for (let i = 1; i <= MAX_RECEIVES; i++) {

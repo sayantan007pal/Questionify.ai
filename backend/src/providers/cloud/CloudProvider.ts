@@ -93,6 +93,12 @@ export interface IQueueProvider {
   deleteMessage(queueUrl: string, receiptHandle: string): Promise<void>;
 
   /**
+   * Deliver a failed message again shortly, instead of after its full visibility timeout.
+   * Optional: without it the message comes back when that timeout ends.
+   */
+  retrySoon?(queueUrl: string, receiptHandle: string): Promise<void>;
+
+  /**
    * Check if the provider is available and configured
    */
   isAvailable(): boolean;
