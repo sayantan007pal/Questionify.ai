@@ -10,6 +10,14 @@ const TIMEOUT_MS = 120_000;
 // The per-minute limit asks for up to 60 s; the daily limit asks for hours
 const LONGEST_WAIT_MS = 65_000;
 
+/** The free daily limit of one model is used up until `until` (milliseconds since 1970). */
+class DailyLimitError extends NonRetryableError {
+  constructor(message: string, readonly until: number) {
+    super(message, 429);
+    Object.setPrototypeOf(this, DailyLimitError.prototype); // NonRetryableError's constructor sets its own
+  }
+}
+
 /** What Google asked us to wait after a 429, e.g. "56s"; undefined if it did not say. */
 function requestedWaitMs(error: unknown): number | undefined {
   const details = (error as { errorDetails?: Array<{ retryDelay?: string }> }).errorDetails;
@@ -40,7 +48,7 @@ export async function withRetry<T>(call: () => Promise<T>): Promise<T> {
       if (asked !== undefined && asked > LONGEST_WAIT_MS) {
         logger.error('Gemini daily limit reached:', error);
         const hours = Math.ceil(asked / 3_600_000);
-        throw new NonRetryableError(`The AI's free daily limit is used up. Please try again in about ${hours} hour${hours === 1 ? '' : 's'}.`, 429);
+        throw new DailyLimitError(`The AI's free daily limit is used up. Please try again in about ${hours} hour${hours === 1 ? '' : 's'}.`, Date.now() + asked);
       }
       if (attempt >= MAX_TRIES) {
         logger.error(`Gemini failed ${attempt} times, giving up:`, error);
@@ -63,6 +71,8 @@ export class GeminiProvider extends BaseLLMProvider {
   protected model: string;
   private client: GoogleGenerativeAI | null = null;
   private generativeModel: GenerativeModel | null = null;
+  /** Until then the main model's daily limit is used up and the fallback model answers. */
+  private mainLimitedUntil = 0;
 
   constructor() {
     super();
@@ -83,22 +93,24 @@ export class GeminiProvider extends BaseLLMProvider {
     systemPrompt?: string,
     options?: ILLMOptions
   ): Promise<ILLMResponse> {
-    if (!this.generativeModel) {
+    const client = this.client;
+    if (!client) {
       throw new Error('Gemini provider is not configured');
     }
 
     const mergedOptions = this.mergeOptions(options);
 
     try {
-      logger.debug(`Gemini: Generating completion with model ${this.model}`);
+      const { fallbackModel } = config.llm.gemini;
+      let modelName = fallbackModel && Date.now() < this.mainLimitedUntil ? fallbackModel : this.model;
+      logger.debug(`Gemini: Generating completion with model ${modelName}`);
 
       // Combine system prompt and user prompt
       const fullPrompt = systemPrompt 
         ? `${systemPrompt}\n\n${prompt}` 
         : prompt;
 
-      const model = this.generativeModel;
-      const result = await withRetry(() => model.generateContent({
+      const generate = (name: string) => withRetry(() => client.getGenerativeModel({ model: name }).generateContent({
         contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
         generationConfig: {
           temperature: mergedOptions.temperature,
@@ -109,6 +121,14 @@ export class GeminiProvider extends BaseLLMProvider {
             : undefined,
         },
       }, { signal: AbortSignal.timeout(TIMEOUT_MS) }));
+
+      const result = await generate(modelName).catch(error => {
+        if (!(error instanceof DailyLimitError) || !fallbackModel || modelName === fallbackModel) throw error;
+        this.mainLimitedUntil = error.until;
+        logger.warn(`Gemini: using ${fallbackModel} until ${new Date(error.until).toISOString()}, the daily limit of ${modelName} is used up`);
+        modelName = fallbackModel;
+        return generate(modelName);
+      });
 
       const response = result.response;
       const content = response.text();
@@ -121,7 +141,7 @@ export class GeminiProvider extends BaseLLMProvider {
           completionTokens: usageMetadata.candidatesTokenCount || 0,
           totalTokens: usageMetadata.totalTokenCount || 0,
         } : undefined,
-        model: this.model,
+        model: modelName,
         finishReason: response.candidates?.[0]?.finishReason || undefined,
       };
     } catch (error) {
