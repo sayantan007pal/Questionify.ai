@@ -6,7 +6,7 @@ import config from '../../config';
 import logger from '../../config/logger';
 import { NonRetryableError } from '../../utils/AppError';
 import { parseJson } from '../../utils/jsonRepair';
-import { Generation } from '../../models';
+import { Generation, RequestTracking } from '../../models';
 import {
   JDAnalysisCompleteMessageSchema,
   JDAnalysisCompleteMessage,
@@ -43,6 +43,7 @@ export class CodingResearchAgent extends BaseAgent {
 
       const msg: JDAnalysisCompleteMessage = validation.data;
       const { generationId, jdRequirements, extractedTopics, companyPatterns } = msg.payload;
+      await RequestTracking.updateOne({ requestId: msg.requestId }, { $set: { 'stages.research.status': 'in_progress' } });
 
       logger.info(`${this.name}: Researching coding patterns for ${generationId}`);
       logger.info(`[TRACE] CodingResearch questionsCount: ${jdRequirements.questionsCount}`);
