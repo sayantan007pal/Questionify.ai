@@ -182,7 +182,6 @@ export const ResearchRequestMessageSchema = BaseMessageSchema.extend({
     generationId: z.string(),
     clarificationData: ClarificationDataSchema,
     userRequirements: UserRequirementsSchema,
-    topics: z.array(z.string()),
     sourceContentPreview: z.string(),
   }),
 });
@@ -277,7 +276,6 @@ export function createResearchRequest(
   generationId: string,
   clarificationData: ClarificationData,
   userRequirements: UserRequirements,
-  topics: string[],
   sourceContentPreview: string
 ): ResearchRequestMessage {
   return {
@@ -288,7 +286,6 @@ export function createResearchRequest(
       generationId,
       clarificationData,
       userRequirements,
-      topics,
       sourceContentPreview,
     },
   };

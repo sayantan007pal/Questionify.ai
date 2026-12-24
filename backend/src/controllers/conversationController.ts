@@ -136,9 +136,8 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
   // Increment round count (user sent a message and got a response)
   conversation.clarificationStatus.roundsCompleted += 1;
 
-  // Check if AI now has full context (after 1+ rounds)
-  // Ask AI if it has sufficient information to proceed
-  if (conversation.clarificationStatus.roundsCompleted >= 1) {
+  // Ask the AI if it has enough information. After 2 rounds the user can generate anyway, so skip that call
+  if (!conversation.isReadyToGenerate()) {
     try {
       const contextCheck = await aiAgentService.checkIfHasFullContext(
         {

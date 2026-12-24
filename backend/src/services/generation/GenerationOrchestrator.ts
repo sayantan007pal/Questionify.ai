@@ -1,5 +1,5 @@
 import { Generation, Question, Conversation, IGenerationDocument, IQuestionDocument, RequestTracking } from '../../models';
-import { aiAgentService, TopicExtractionResult } from '../ai';
+import { aiAgentService } from '../ai';
 import { getQueueProvider } from '../../providers/cloud';
 import config from '../../config';
 import logger from '../../config/logger';
@@ -35,36 +35,6 @@ export class GenerationOrchestrator {
       GenerationOrchestrator.instance = new GenerationOrchestrator();
     }
     return GenerationOrchestrator.instance;
-  }
-
-  /**
-   * Extract topics from source content
-   */
-  private async extractTopics(
-    generation: IGenerationDocument
-  ): Promise<TopicExtractionResult> {
-    logger.info('Extracting topics from source content');
-
-    const result = await aiAgentService.extractTopics(generation.sourceContent);
-
-    // Update generation with extracted topics (with null-safety)
-    if (result?.topics && Array.isArray(result.topics)) {
-      generation.extractedTopics = result.topics.map(t => t.name);
-    } else {
-      logger.warn('AI returned invalid topics structure, using empty array');
-      generation.extractedTopics = [];
-      // Create a default result if AI returned invalid structure
-      if (!result?.topics) {
-        (result as TopicExtractionResult).topics = [];
-      }
-    }
-    // Use atomic update to avoid VersionError
-    await Generation.updateOne(
-      { _id: generation._id },
-      { $set: { extractedTopics: generation.extractedTopics } }
-    );
-
-    return result;
   }
 
   /**
@@ -177,19 +147,19 @@ export class GenerationOrchestrator {
       // Generate unique request ID for tracking
       const requestId = uuidv4();
 
-      // Step 1: Extract topics
-      const topicAnalysis = await this.extractTopics(generation);
+      // No AI call here: it can take minutes, and the browser is waiting for this response.
+      // The Research Agent finds the topics.
 
-      // Step 2: Aggregate clarification data from conversation
+      // Step 1: Aggregate clarification data from conversation
       const clarificationData = await this.aggregateClarificationData(generationId);
 
-      // Step 3: Build user requirements from generation
+      // Step 2: Build user requirements from generation
       const userRequirements = this.buildUserRequirements(generation);
       logger.info(
         `V2 generation questionsPerFile: ${userRequirements.questionsPerFile} for ${generationId}`
       );
 
-      // Step 4: Create RequestTracking record
+      // Step 3: Create RequestTracking record
       await RequestTracking.create({
         requestId,
         userId: generation.userId,
@@ -214,22 +184,20 @@ export class GenerationOrchestrator {
         clarificationData,
         userRequirements,
         sourceContentPreview: generation.sourceContent.substring(0, 5000),
-        topics: topicAnalysis.topics.map(t => t.name),
       });
 
-      // Step 5: Update generation status
+      // Step 4: Update generation status
       await this.updateStatus(generationId, {
         status: 'researching',
         progress: 10,
       });
 
-      // Step 6: Publish to Research Agent queue
+      // Step 5: Publish to Research Agent queue
       await this.publishToResearchQueue(
         requestId,
         generationId,
         clarificationData,
         userRequirements,
-        topicAnalysis.topics.map(t => t.name),
         generation.sourceContent.substring(0, 5000)
       );
 
@@ -323,7 +291,6 @@ export class GenerationOrchestrator {
     generationId: string,
     clarificationData: ClarificationData,
     userRequirements: UserRequirements,
-    topics: string[],
     sourceContentPreview: string
   ): Promise<void> {
     const queueUrl = config.queue.researchQueueUrl;
@@ -336,7 +303,6 @@ export class GenerationOrchestrator {
       generationId,
       clarificationData,
       userRequirements,
-      topics,
       sourceContentPreview
     );
 

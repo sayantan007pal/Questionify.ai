@@ -19,7 +19,6 @@ describe('Message Types', () => {
           questionsPerFile: 10,
           questionTypes: ['mcq'],
         },
-        ['JavaScript', 'ES6'],
         'Sample source content'
       );
 
@@ -46,7 +45,6 @@ describe('Message Types', () => {
           questionsPerFile: 5,
           questionTypes: ['short_answer'],
         },
-        ['Python'],
         'Content'
       );
 
@@ -61,7 +59,6 @@ describe('Message Types', () => {
         'gen-123',
         { conversationId: 'conv-456', messages: [], extractedRequirements: '', contextConfirmed: true },
         { topic: 'Python', useCase: 'study_aid', difficultyLevel: 'easy', outputFormats: ['pdf'], questionsPerFile: 5, questionTypes: ['mcq'] },
-        ['Python'],
         'Content'
       );
 
