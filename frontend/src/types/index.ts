@@ -149,7 +149,7 @@ export interface GeneratedFile {
   fileName: string;
   fileSize: number;
   downloadUrl?: string;
-  expiresAt?: string;
+  urlExpiresAt?: string;
   createdAt: string;
 }
 

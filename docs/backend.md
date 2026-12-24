@@ -539,7 +539,7 @@ interface IGeneratedFileDocument extends Document {
   fileSize: number;
   s3Key: string;                       // Storage key
   downloadUrl?: string;                // Signed URL
-  expiresAt?: Date;                    // URL expiration (TTL index)
+  urlExpiresAt?: Date;                 // When downloadUrl stops working
 }
 ```
 
