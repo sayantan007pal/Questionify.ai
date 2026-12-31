@@ -50,7 +50,12 @@ export default function ReviewPage() {
   const ready = loaded && readyToGenerate;
   const rounds = loaded ? clarificationStatus?.roundsCompleted ?? 0 : 0;
 
-  const [pending, setPending] = useState<string | null>(null);
+  /** The message being sent, and how many messages the chat had before it. */
+  const [pending, setPending] = useState<{ text: string; after: number } | null>(null);
+  // Once the saved chat arrives it holds this message and the reply, so they must not show twice.
+  const unsaved = pending && messages.length === pending.after;
+  /** The AI's reply while it is still being written. */
+  const [reply, setReply] = useState('');
   // If the AI's opening questions fail, the user can still write first: sending creates the conversation.
   const [openFailed, setOpenFailed] = useState(false);
   const waiting = !loaded && !openFailed;
@@ -66,12 +71,13 @@ export default function ReviewPage() {
       .unwrap()
       // No conversation yet: the AI opens one with its first questions.
       .catch(() =>
-        dispatch(startClarification(id))
+        dispatch(startClarification({ generationId: id, onText: setReply }))
           .unwrap()
           .catch((e) => {
             setOpenFailed(true);
             toast.error(typeof e === 'string' ? e : 'Could not start the clarification chat');
-          }),
+          })
+          .finally(() => setReply('')),
       );
   }, [dispatch, id]);
 
@@ -99,21 +105,24 @@ export default function ReviewPage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [messages.length, pending]);
+  }, [messages.length, pending, reply]);
 
   useEffect(() => {
     if (ready) toast.success('Clarification complete. You can generate your questions now.');
   }, [ready]);
 
   const send = (message: string) => {
-    setPending(message);
-    return dispatch(sendMessage({ generationId: id, message }))
+    setPending({ text: message, after: messages.length });
+    return dispatch(sendMessage({ generationId: id, message, onText: setReply }))
       .unwrap()
       .catch((e) => {
         toast.error(typeof e === 'string' ? e : 'Failed to send message');
         throw e;
       })
-      .finally(() => setPending(null));
+      .finally(() => {
+        setPending(null);
+        setReply('');
+      });
   };
 
   const set = (patch: Partial<Requirements>) => setReq((r) => (r ? { ...r, ...patch } : r));
@@ -179,12 +188,13 @@ export default function ReviewPage() {
         </div>
 
         <Card padding="none" className="flex flex-col">
-          <div className="flex flex-col gap-5 p-4 sm:p-6" aria-live="polite">
+          <div className="flex flex-col gap-5 p-4 sm:p-6" aria-live="polite" aria-busy={!!reply}>
             {messages.map((m, i) => (
               <ChatMessage key={i} message={m} userName={userName} />
             ))}
-            {pending && <ChatMessage message={{ role: 'user', content: pending, timestamp: new Date().toISOString() }} userName={userName} />}
-            {(pending || waiting) && <TypingIndicator />}
+            {unsaved && <ChatMessage message={{ role: 'user', content: pending.text, timestamp: new Date().toISOString() }} userName={userName} />}
+            {(unsaved || waiting) &&
+              (reply ? <ChatMessage message={{ role: 'assistant', content: reply, timestamp: new Date().toISOString() }} /> : <TypingIndicator />)}
             <div ref={endRef} />
           </div>
           <div className="border-t border-line-subtle p-3 sm:p-4">

@@ -117,6 +117,25 @@ export const questionsAPI = {
     api.delete(`/questions/${id}`),
 };
 
+/** The events of a chat answer received so far; the last one may still be incomplete. */
+export const readEvents = (body: string): { text?: string; success?: boolean; message?: string; data?: unknown }[] =>
+  body.split('\n\n').slice(0, -1).map((event) => JSON.parse(event.slice('data: '.length)));
+
+/** Posts to a chat endpoint, passing on the AI's text while it is written. Resolves and rejects like `api.post`. */
+async function postChat(url: string, body: unknown, onText: (textSoFar: string) => void) {
+  const response = await api.post(url, body, {
+    ...SLOW,
+    headers: { Accept: 'text/event-stream' },
+    onDownloadProgress: ({ event }) => {
+      const text = readEvents((event.target as XMLHttpRequest).responseText).at(-1)?.text;
+      if (text) onText(text);
+    },
+  });
+  const data = readEvents(response.data).at(-1);
+  if (!data?.success) throw { response: { data } };
+  return { ...response, data };
+}
+
 // Conversations API
 export const conversationsAPI = {
   get: (generationId: string) =>
@@ -125,11 +144,11 @@ export const conversationsAPI = {
   getStatus: (generationId: string) =>
     api.get(`/conversations/${generationId}/status`),
   
-  start: (generationId: string) =>
-    api.post(`/conversations/${generationId}/start`, undefined, SLOW),
+  start: (generationId: string, onText: (textSoFar: string) => void) =>
+    postChat(`/conversations/${generationId}/start`, undefined, onText),
   
-  sendMessage: (generationId: string, message: string) =>
-    api.post(`/conversations/${generationId}/message`, { message }, SLOW),
+  sendMessage: (generationId: string, message: string, onText: (textSoFar: string) => void) =>
+    postChat(`/conversations/${generationId}/message`, { message }, onText),
   
   clear: (generationId: string) =>
     api.delete(`/conversations/${generationId}`),

@@ -110,10 +110,10 @@ export const fetchConversation = createAsyncThunk(
 
 export const startClarification = createAsyncThunk(
   'generation/startClarification',
-  async (generationId: string, { rejectWithValue }) => {
+  async ({ generationId, onText }: { generationId: string; onText: (textSoFar: string) => void }, { rejectWithValue }) => {
     try {
       generationLogger.info(`Starting clarification for generation: ${generationId}`);
-      const response = await conversationsAPI.start(generationId);
+      const response = await conversationsAPI.start(generationId, onText);
       return response.data.data as {
         conversation: Conversation;
         clarificationStatus: ClarificationStatus;
@@ -129,10 +129,13 @@ export const startClarification = createAsyncThunk(
 
 export const sendMessage = createAsyncThunk(
   'generation/sendMessage',
-  async ({ generationId, message }: { generationId: string; message: string }, { rejectWithValue }) => {
+  async (
+    { generationId, message, onText }: { generationId: string; message: string; onText: (textSoFar: string) => void },
+    { rejectWithValue },
+  ) => {
     try {
       generationLogger.debug(`Sending message for generation: ${generationId}`);
-      const response = await conversationsAPI.sendMessage(generationId, message);
+      const response = await conversationsAPI.sendMessage(generationId, message, onText);
       const result = response.data.data as {
         conversation: Conversation;
         clarificationStatus: ClarificationStatus;

@@ -15,11 +15,14 @@ export interface ILLMProvider {
    * @param prompt - The input prompt
    * @param systemPrompt - Optional system prompt for context
    * @param options - Generation options
+   * @param onText - Gets the whole text so far each time it grows. It can start over when another model takes over.
+   *   Providers may ignore it (only Gemini calls it), so always use the returned answer as the final one.
    */
   generateCompletion(
     prompt: string,
     systemPrompt?: string,
-    options?: ILLMOptions
+    options?: ILLMOptions,
+    onText?: (textSoFar: string) => void
   ): Promise<ILLMResponse>;
 
   /**
@@ -55,7 +58,8 @@ export abstract class BaseLLMProvider implements ILLMProvider {
   abstract generateCompletion(
     prompt: string,
     systemPrompt?: string,
-    options?: ILLMOptions
+    options?: ILLMOptions,
+    onText?: (textSoFar: string) => void
   ): Promise<ILLMResponse>;
 
   abstract streamCompletion(

@@ -162,7 +162,7 @@ Required JSON structure:
     useCase: string;
     difficulty: string;
     sourceContentPreview: string;
-  }): Promise<InitialQuestionsResult> {
+  }, onText?: (textSoFar: string) => void): Promise<InitialQuestionsResult> {
     logger.info('Generating initial clarifying questions');
 
     const prompt = `You are starting a conversation to gather requirements for generating assessment questions.
@@ -185,7 +185,7 @@ Be conversational and helpful. Don't ask about information that's already clearl
 Format your response as a friendly message with numbered questions.`;
 
     const provider = getLLMProvider();
-    const response = await provider.generateCompletion(prompt, SYSTEM_PROMPT);
+    const response = await provider.generateCompletion(prompt, SYSTEM_PROMPT, undefined, onText);
     
     return { questions: response.content };
   }
@@ -296,7 +296,8 @@ Required JSON structure:
       difficulty: string;
       previousClarifications: string;
     },
-    userMessage: string
+    userMessage: string,
+    onText?: (textSoFar: string) => void
   ): Promise<ILLMResponse> {
     logger.info('Continuing clarification conversation');
 
@@ -309,7 +310,7 @@ Required JSON structure:
     });
 
     const provider = getLLMProvider();
-    return provider.generateCompletion(prompt, SYSTEM_PROMPT);
+    return provider.generateCompletion(prompt, SYSTEM_PROMPT, undefined, onText);
   }
 }
 
