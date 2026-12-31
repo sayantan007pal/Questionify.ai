@@ -83,6 +83,12 @@ export const errorHandler = (
     response.error = err.message;
   }
 
+  // The chat answer had already started, so the error goes out as its last event
+  if (res.headersSent && res.get('Content-Type')?.startsWith('text/event-stream')) {
+    res.end(`data: ${JSON.stringify(response)}\n\n`);
+    return;
+  }
+
   res.status(statusCode).json(response);
 };
 

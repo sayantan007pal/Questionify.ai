@@ -6,6 +6,26 @@ import { AppError } from '../utils';
 import logger from '../config/logger';
 
 /**
+ * Answers with a stream of events when the browser asks for one: `{ text }` with the AI's whole text so far each time
+ * it grows, then the same body that other clients get as plain JSON. Errors before the first text keep their HTTP status.
+ */
+function chatAnswer(req: Request, res: Response) {
+  if (req.headers.accept !== 'text/event-stream') return { onText: undefined, done: (body: object) => void res.json(body) };
+
+  const send = (event: object) => {
+    if (!res.headersSent) res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform' });
+    res.write(`data: ${JSON.stringify(event)}\n\n`);
+  };
+  return {
+    onText: (text: string) => send({ text }),
+    done: (body: object) => {
+      send(body);
+      res.end();
+    },
+  };
+}
+
+/**
  * Get conversation for a generation
  * GET /api/conversations/:generationId
  */
@@ -79,6 +99,7 @@ export const getClarificationStatus = asyncHandler(async (req: Request, res: Res
 export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
   const { generationId } = req.params;
   const { message } = req.body;
+  const { onText, done } = chatAnswer(req, res);
 
   // Verify generation belongs to user
   const generation = await Generation.findOne({
@@ -123,7 +144,8 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
       difficulty: generation.requirements.difficultyLevel,
       previousClarifications,
     },
-    message
+    message,
+    onText
   );
 
   // Add AI response
@@ -165,7 +187,7 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
 
   const isReadyToGenerate = conversation.isReadyToGenerate();
 
-  res.json({
+  done({
     success: true,
     data: {
       userMessage: message,
@@ -183,6 +205,7 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
  */
 export const startClarification = asyncHandler(async (req: Request, res: Response) => {
   const { generationId } = req.params;
+  const { onText, done } = chatAnswer(req, res);
 
   // Verify generation belongs to user
   const generation = await Generation.findOne({
@@ -215,7 +238,7 @@ export const startClarification = asyncHandler(async (req: Request, res: Respons
       useCase: generation.requirements.useCase,
       difficulty: generation.requirements.difficultyLevel,
       sourceContentPreview: generation.sourceContent.substring(0, 3000),
-    });
+    }, onText);
 
     conversation.messages.push({
       role: 'assistant',
@@ -227,7 +250,7 @@ export const startClarification = asyncHandler(async (req: Request, res: Respons
     logger.info(`Initial clarification started for generation: ${generationId}`);
   }
 
-  res.json({
+  done({
     success: true,
     data: {
       conversation,

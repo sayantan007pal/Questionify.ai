@@ -56,8 +56,13 @@ const envSchema = z.object({
 
   // Gemini
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
+  GEMINI_MODEL: z.string().default('gemini-4-helium'),
+  GEMINI_THINKING_LEVEL: z.string().default('minimal'),
   GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.5-flash-lite'),
+
+  // OpenRouter (answers when GEMINI_MODEL fails)
+  OPENROUTER_API_KEY: z.string().optional(),
+  OPENROUTER_MODEL: z.string().default('z-ai/glm-5.3:free'),
 
   // Ollama
   OLLAMA_BASE_URL: z.string().url().optional(),
@@ -188,7 +193,12 @@ export const config = {
     gemini: {
       apiKey: env.GEMINI_API_KEY,
       model: env.GEMINI_MODEL,
+      thinkingLevel: env.GEMINI_THINKING_LEVEL,
       fallbackModel: env.GEMINI_FALLBACK_MODEL,
+    },
+    openRouter: {
+      apiKey: env.OPENROUTER_API_KEY,
+      model: env.OPENROUTER_MODEL,
     },
     ollama: {
       baseUrl: env.OLLAMA_BASE_URL,

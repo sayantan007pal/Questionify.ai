@@ -119,7 +119,8 @@ Already own a domain? Point an `A` record at the VM IP instead.
 ## 7. AI, search and code runner keys
 
 - **Gemini**: <https://aistudio.google.com/apikey> → Create API key. Keep it in a project without billing to stay on the free tier.
-  Set `GEMINI_MODEL` to a current Flash model listed in AI Studio. When one of its free limits is used up, `GEMINI_FALLBACK_MODEL` answers until the limit resets.
+  Set `GEMINI_MODEL` to a current Flash model listed in AI Studio. If it fails, is overloaded or has used up a free limit, OpenRouter answers instead, and if that fails too, `GEMINI_FALLBACK_MODEL`.
+- **OpenRouter** (optional): <https://openrouter.ai/keys> → create a key and save it as the secret `OPENROUTER_API_KEY` of the `production` environment (step 8), or put it in `PROD_ENV`. Free models allow 50 requests a day, and no card is needed.
 - **Serper**: <https://serper.dev> → sign up → API key (free credits).
 - **OnlineCompiler.io** (runs the solutions of coding questions): <https://onlinecompiler.io> → sign in with Google → API keys → create a key of type **API**. The free plan needs no card.
 
